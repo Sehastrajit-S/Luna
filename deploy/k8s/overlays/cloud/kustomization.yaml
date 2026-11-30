@@ -1,0 +1,35 @@
+# Cloud model only (Claude, OpenAI, Gemini...): no Ollama. Put the provider
+# API key in the luna-env Secret.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base
+patches:
+  - target: {kind: Deployment, name: ollama}
+    patch: |-
+      $patch: delete
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata: {name: ollama}
+  - target: {kind: Service, name: ollama}
+    patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: Service
+      metadata: {name: ollama}
+  - target: {kind: PersistentVolumeClaim, name: ollama-data}
+    patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: PersistentVolumeClaim
+      metadata: {name: ollama-data}
+  - target: {kind: NetworkPolicy, name: ollama-from-luna-only}
+    patch: |-
+      $patch: delete
+      apiVersion: networking.k8s.io/v1
+      kind: NetworkPolicy
+      metadata: {name: ollama-from-luna-only}
+  - target: {kind: ConfigMap, name: luna-config}
+    patch: |-
+      - op: remove
+        path: /data/ollama_base_url
