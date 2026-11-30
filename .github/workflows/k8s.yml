@@ -1,0 +1,69 @@
+name: Kubernetes
+
+# Validate every manifest variant against the Kubernetes schema, then deploy
+# the cloud variant (Luna without Ollama) into a kind cluster built from this
+# checkout and check that it becomes ready and answers its health route.
+
+on:
+  pull_request:
+    paths: ["deploy/k8s/**", "server/**", "Dockerfile", ".github/workflows/k8s.yml"]
+  push:
+    branches: [main]
+    paths: ["deploy/k8s/**", "server/**", "Dockerfile", ".github/workflows/k8s.yml"]
+  workflow_dispatch:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install kubeconform
+        run: |
+          curl -fsSL https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz | tar xz
+          sudo mv kubeconform /usr/local/bin/
+      - name: Render and validate
+        run: |
+          for o in base overlays/gpu overlays/cloud; do
+            echo "== $o"
+            kubectl kustomize "deploy/k8s/$o" | kubeconform -strict -summary -kubernetes-version 1.30.0
+          done
+
+  deploy-kind:
+    needs: validate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: ghcr.io/sehastrajit-s/luna:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - uses: helm/kind-action@v1
+        with:
+          cluster_name: luna
+      - name: Deploy
+        run: |
+          kind load docker-image ghcr.io/sehastrajit-s/luna:ci --name luna
+          cd deploy/k8s/overlays/cloud
+          kustomize edit set image ghcr.io/sehastrajit-s/luna=ghcr.io/sehastrajit-s/luna:ci
+          kubectl apply -k .
+          kubectl -n luna create secret generic luna-env --from-literal=background_jobs_enabled=false
+          kubectl -n luna rollout restart deploy/luna
+          kubectl -n luna rollout status deploy/luna --timeout=300s
+      - name: Health check
+        run: |
+          kubectl -n luna port-forward svc/luna 8899:8899 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8899/api/system/health && break; sleep 2; done
+          curl -fsS http://127.0.0.1:8899/api/system/health > /dev/null
+          curl -fsS http://127.0.0.1:8899/ | grep -q "<title>Luna</title>"
+          echo "Luna is running on Kubernetes."
+      - name: Diagnostics
+        if: always()
+        run: |
+          kubectl -n luna get all,pvc
+          kubectl -n luna describe deploy/luna | tail -40
+          kubectl -n luna logs deploy/luna --tail=80 || true
