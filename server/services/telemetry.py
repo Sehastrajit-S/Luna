@@ -11,6 +11,7 @@ Usage:
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import time
 import uuid
@@ -54,18 +55,26 @@ class Span:
     parent_id: Optional[str] = None
     name: str = ""
     conversation_id: Optional[int] = None
-    start_time: float = field(default_factory=time.monotonic)
+    # Wall-clock (unix) seconds, so "the last 24 hours" survives a reboot; the
+    # latency comes from the monotonic clock, which can't jump.
+    start_time: float = field(default_factory=time.time)
     end_time: Optional[float] = None
     status: str = "ok"       # ok | error
     _attrs: dict = field(default_factory=dict)
+    _mono_start: float = field(default_factory=time.monotonic)
+    _mono_end: Optional[float] = None
 
     def record(self, **kwargs: Any) -> None:
         self._attrs.update(kwargs)
 
+    def finish(self) -> None:
+        self._mono_end = time.monotonic()
+        self.end_time = self.start_time + (self._mono_end - self._mono_start)
+
     @property
     def latency_ms(self) -> float:
-        if self.end_time is not None:
-            return max(0.0, (self.end_time - self.start_time) * 1000)
+        if self._mono_end is not None:
+            return max(0.0, (self._mono_end - self._mono_start) * 1000)
         return 0.0
 
     def cost_usd(self) -> float:
@@ -88,6 +97,7 @@ class Tracer:
     """
 
     _FLUSH_EVERY = 25  # spans
+    _MAX_UNFLUSHED = 500
 
     def __init__(self) -> None:
         self._session_factory = None   # set by init()
@@ -113,10 +123,33 @@ class Tracer:
             s._attrs["error"] = str(exc)[:200]
             raise
         finally:
-            s.end_time = time.monotonic()
+            s.finish()
             self._buffer.append(s)
             if len(self._buffer) >= self._FLUSH_EVERY:
                 await self.flush()
+
+    def start(self, name: str, *, conversation_id: Optional[int] = None, **attrs: Any) -> Span:
+        """A span for code that can't wrap itself in `span()`, such as a streaming generator. Pair with end()."""
+        return Span(name=name, conversation_id=conversation_id, _attrs=dict(attrs))
+
+    def end(self, s: Span, error: BaseException | None = None) -> None:
+        """Close a span from start(). Never awaits, so it is safe in a generator's finally block."""
+        try:
+            if error is not None:
+                s.status = "error"
+                s._attrs["error"] = f"{type(error).__name__}: {error}"[:200]
+            s.finish()
+            self._buffer.append(s)
+            if self._session_factory is None:
+                # Not initialised (tests, scripts): keep only the newest spans instead of growing forever.
+                del self._buffer[:-self._MAX_UNFLUSHED]
+            elif len(self._buffer) >= self._FLUSH_EVERY:
+                try:
+                    asyncio.get_running_loop().create_task(self.flush())
+                except RuntimeError:          # no running loop: the next flush picks it up
+                    pass
+        except Exception:
+            pass  # telemetry must never break the app
 
     async def flush(self) -> None:
         if not self._buffer or self._session_factory is None:
@@ -169,7 +202,7 @@ def get_metrics(db: Session, since_hours: int = 24) -> dict:
     Keys: llm, memory, tools — each with call counts, latency percentiles,
     error rates, token totals, and cost estimates.
     """
-    cutoff = time.monotonic() - since_hours * 3600
+    cutoff = time.time() - since_hours * 3600
 
     rows = db.execute(
         text(

@@ -92,15 +92,14 @@ async def google_workspace(
                 "orderBy": "startTime",
             })
         elif action == "create_event":
-            event = {
-                "summary": args["title"],
-                "description": args.get("description", ""),
-                "start": {"dateTime": args["start"], "timeZone": args.get("time_zone", settings.weather_timezone)},
-                "end": {"dateTime": args["end"], "timeZone": args.get("time_zone", settings.weather_timezone)},
-            }
-            if args.get("attendees"):
-                event["attendees"] = [{"email": email} for email in args["attendees"]]
-            data = await _request("POST", f"{base}/calendars/{calendar_id}/events", "google", token, json_body=event)
+            # Google Calendar is Luna's read-only source of truth: never write to it.
+            # The event goes to Luna's own calendar instead.
+            from server.services.widgets import save_local_event
+            try:
+                data = await asyncio.to_thread(save_local_event, args)
+            except (ValueError, KeyError) as exc:
+                raise WorkspaceIntegrationError(f"couldn't add the event: {exc}") from exc
+            return WorkspaceResponse("google", service, action, data)
         else:
             raise WorkspaceIntegrationError(f"unsupported Google Calendar action: {action}")
     elif service == "drive":

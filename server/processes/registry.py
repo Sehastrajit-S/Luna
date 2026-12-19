@@ -26,6 +26,7 @@ PROCESS_MODULES = [
     "server.processes.proactive_followups.process",
     "server.processes.voice_runtime.process",
     "server.processes.spotify_activity.process",
+    "server.processes.delivery_watch.process",
 ]
 
 

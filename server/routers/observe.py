@@ -9,7 +9,6 @@ GET  /api/observe/memory/episodes     — recent episodic memories
 POST /api/observe/benchmark           — trigger benchmark run
 GET  /api/observe/benchmark           — benchmark history (optional ?suite=memory)
 GET  /api/observe/benchmark/latest    — most recent result per suite
-GET  /api/observe/plans               — recent persisted plans
 """
 from __future__ import annotations
 
@@ -148,7 +147,7 @@ async def memory_episodes(
 # ── Benchmark ─────────────────────────────────────────────────────────────────
 
 class BenchmarkRequest(BaseModel):
-    suite: str = "all"   # all | memory | llm | tools | planner
+    suite: str = "all"   # all | memory | llm | tools
 
 
 @router.post("/benchmark")
@@ -158,7 +157,7 @@ async def run_benchmark(
 ):
     """
     Trigger a benchmark run.  Returns results immediately.
-    Heavy suites (llm, planner) can take 10–60 seconds.
+    The llm suite can take 10–60 seconds.
     """
     from server.services.memory_manager import MemoryManager
 
@@ -207,36 +206,3 @@ async def benchmark_latest(db: Session = Depends(get_db)):
         db=db, llm_client=None, memory_manager=None, tool_executor=_tool_executor
     )
     return runner.latest_per_suite()
-
-
-# ── Plans ─────────────────────────────────────────────────────────────────────
-
-@router.get("/plans")
-async def list_plans(
-    limit: int  = Query(default=20, ge=1, le=100),
-    db: Session = Depends(get_db),
-):
-    """Recent persisted plan records from the planner-executor-critic engine."""
-    from sqlalchemy import text
-    rows = db.execute(
-        text(
-            "SELECT plan_id, goal, status, steps_json, critique_json, created_at, completed_at "
-            "FROM plan_records ORDER BY rowid DESC LIMIT :l"
-        ),
-        {"l": limit},
-    ).fetchall()
-    import json
-    return {
-        "plans": [
-            {
-                "plan_id":      r[0],
-                "goal":         r[1],
-                "status":       r[2],
-                "step_count":   len(json.loads(r[3] or "[]")),
-                "critique":     json.loads(r[4]) if r[4] else None,
-                "created_at":   r[5],
-                "completed_at": r[6],
-            }
-            for r in rows
-        ]
-    }

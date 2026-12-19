@@ -5,14 +5,13 @@ Suites:
   memory  — retrieval hit-rate, category precision, p50/p95 latency
   llm     — time-to-first-token (TTFT), total latency, success rate
   tools   — per-tool success rate and latency
-  planner — plan creation latency, step execution success rate
 
 Results are stored in benchmark_results and exposed via /api/observe/benchmark.
 Compare runs over time to track regressions and improvements.
 
 Usage:
     runner = BenchmarkRunner(db, llm_client, memory_manager, tool_executor)
-    results = await runner.run("all")   # or "memory", "llm", "tools", "planner"
+    results = await runner.run("all")   # or "memory", "llm", "tools"
 """
 from __future__ import annotations
 
@@ -181,47 +180,6 @@ async def bench_tools(tool_executor: Callable) -> BenchResult:
     return result
 
 
-# ── Planner suite ─────────────────────────────────────────────────────────────
-
-_PLANNER_GOALS = [
-    "Search for today's AI news and summarise the top 3 stories.",
-    "List my workspace files and tell me which are largest.",
-]
-
-
-async def bench_planner(planner_service) -> BenchResult:
-    start  = time.monotonic()
-    result = BenchResult(suite="planner")
-    plan_latencies, exec_successes = [], []
-
-    for goal in _PLANNER_GOALS:
-        t0 = time.monotonic()
-        try:
-            plan = await planner_service.create_plan(goal)
-            plan_latencies.append((time.monotonic() - t0) * 1000)
-            step_statuses: list[bool] = []
-            async for event in planner_service.execute(plan):
-                if event.get("type") == "step_done":
-                    step_statuses.append(True)
-                elif event.get("type") == "step_failed":
-                    step_statuses.append(False)
-            exec_successes.append(
-                round(sum(step_statuses) / max(len(step_statuses), 1), 2)
-            )
-        except Exception as exc:
-            result.errors.append(f"planner['{goal[:30]}']: {exc}")
-            plan_latencies.append((time.monotonic() - t0) * 1000)
-
-    n = len(_PLANNER_GOALS)
-    result.metrics = {
-        "goals":              n,
-        "plan_p50_ms":        round(_pct(plan_latencies, 50)),
-        "step_success_rate":  round(sum(exec_successes) / max(len(exec_successes), 1), 3),
-    }
-    result.duration_s = round(time.monotonic() - start, 2)
-    return result
-
-
 # ── Runner ────────────────────────────────────────────────────────────────────
 
 class BenchmarkRunner:
@@ -232,7 +190,7 @@ class BenchmarkRunner:
     the runner does not create its own sessions or clients.
     """
 
-    SUITES = ["memory", "llm", "tools", "planner"]
+    SUITES = ["memory", "llm", "tools"]
 
     def __init__(
         self,
@@ -240,13 +198,11 @@ class BenchmarkRunner:
         llm_client,
         memory_manager,
         tool_executor: Callable,
-        planner_service=None,
     ) -> None:
         self.db       = db
         self.llm      = llm_client
         self.memory   = memory_manager
         self.tools    = tool_executor
-        self.planner  = planner_service
 
     async def run(self, suite: str = "all") -> list[BenchResult]:
         targets = self.SUITES if suite == "all" else [suite]
@@ -260,8 +216,6 @@ class BenchmarkRunner:
                     r = await bench_llm(self.llm)
                 elif name == "tools":
                     r = await bench_tools(self.tools)
-                elif name == "planner" and self.planner is not None:
-                    r = await bench_planner(self.planner)
                 else:
                     continue
             except Exception as exc:

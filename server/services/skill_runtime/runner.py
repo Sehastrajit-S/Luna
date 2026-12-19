@@ -287,16 +287,56 @@ async def _build_cards(spec: dict, request: str, results: list, results_text: st
     return [c for c in cards if c]
 
 
+PAGES_TO_READ = 3
+GOOD_EXCERPT = 0.5     # share of the question's words found together on one page
+
+
 async def run_web_search(request: str, history: list[dict] | None = None, context: str = "",
-                         candidate: str | None = None) -> SkillRun:
+                         candidate: str | None = None, deep: bool | None = None) -> SkillRun:
     """No skill applies: resolve the request into standalone queries (one per
-    item for "links for these"), search, drop dead links, answer from results."""
+    item for "links for these"), search, drop dead links, answer from results.
+
+    For a factual question (`deep`, detected when not given) the top pages are
+    read as well, and a second search on the question's own words runs when the
+    first comes back thin: snippets alone rarely hold "how many" or "which year".
+    """
+    from server.services.command_parser.research import is_factual_lookup
     from server.services.search_query import resolve_search_queries
 
     history = history or []
+    deep = is_factual_lookup(request) if deep is None else deep
     queries = await resolve_search_queries(request, history, candidate=candidate)
     results = await sources.run_searches(queries, per_query=6 if len(queries) == 1 else 4)
+    if deep:
+        # Off-topic results (a backend answering with leaderboards or homepages) would only mislead the answer.
+        results = sources.on_topic(results, request) or results
+    excerpts = await sources.read_pages(results, request, PAGES_TO_READ) if deep else {}
+    best = max((score for _, score in excerpts.values()), default=0.0)
+    relevant = len(sources.on_topic(results, request))
+    if deep and (relevant < MIN_RESULTS or best < GOOD_EXCERPT):
+        # Search again with different words: the question itself, or its keywords when that's what was searched.
+        same = lambda q: " ".join(re.findall(r"\w+", q.lower()))  # noqa: E731
+        searched = {same(q) for q in queries}
+        retry = next((q for q in (" ".join(request.split()).rstrip("?. "), sources.keyword_query(request))
+                      if q and same(q) not in searched), None)
+        known = {r.url for r in results}
+        extra = []
+        if retry:
+            logger.info("Thin results for %r (%d on topic, best page match %.2f); searching %r",
+                        queries, relevant, best, retry)
+            extra = [r for r in sources.on_topic(await sources.run_searches([retry], per_query=6), request)
+                     if r.url not in known]
+        if extra:
+            queries = queries + [retry]
+            results = (sources.on_topic(results, request) or []) + extra
+            excerpts.update(await sources.read_pages(extra, request, PAGES_TO_READ))
+        else:
+            # Nothing new found: read further down the same results instead.
+            more = [r for r in results if not sources._SKIP_PAGE_RE.search(r.url)][PAGES_TO_READ:]
+            if more:
+                excerpts.update(await sources.read_pages(more, request, PAGES_TO_READ))
     results, removed = await sources.drop_dead(results)
     results_text = sources.format_results(results, queries, removed)
+    results_text = sources.add_page_excerpts(results_text, results, queries, excerpts)
     answer = await _answer(request, queries, results_text, context, "")
     return SkillRun(answer=answer, queries=queries, results_text=results_text, skill_id="web")

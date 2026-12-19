@@ -1,0 +1,18 @@
+# systemd user unit: ~/.config/systemd/user/luna-selffix.service on my-server
+# (systemctl --user enable --now luna-selffix; lingering is on, so it runs without a login)
+[Unit]
+Description=Luna self-fix worker (Taiga luna-self-health -> Claude Code -> approved deploys)
+After=default.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 -u /srv/luna/selffix/bin/fixer.py loop
+WorkingDirectory=/srv/luna/selffix
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+Restart=on-failure
+RestartSec=30
+MemoryMax=2G
+Nice=5
+
+[Install]
+WantedBy=default.target

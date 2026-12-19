@@ -36,6 +36,7 @@ from server.services.files.extract import (
 )
 from server.services.files import retrieval
 from server.services.llm.context_window import estimate_tokens
+from server.services.llm import targets as llm_targets
 
 logger = logging.getLogger(__name__)
 
@@ -74,7 +75,7 @@ def load_extracted(attachment_id: str) -> ExtractedFile | None:
 # ── Images: described by the local vision model ──────────────────────────────
 
 VISION_FALLBACKS = ("qwen2.5vl", "llama3.2-vision", "gemma3", "minicpm-v", "llava", "moondream")
-VISION_MAX_SIDE = 1600       # larger images cost thousands of image tokens for little gain
+VISION_MAX_SIDE = 1500       # larger images cost thousands of image tokens for little gain
 VISION_PROMPT = (
     "Describe this image thoroughly for someone who can't see it. Say what kind of image it is "
     "(photo, screenshot, chart, diagram, document, UI, etc.) and what it shows. "
@@ -88,7 +89,7 @@ VISION_PROMPT = (
 async def _installed_models() -> list[str]:
     try:
         async with httpx.AsyncClient(timeout=httpx.Timeout(5.0)) as client:
-            r = await client.get(f"{settings.ollama_base_url}/api/tags")
+            r = await client.get(f"{llm_targets.ollama_base_url()}/api/tags")
             r.raise_for_status()
             return [m.get("name", "") for m in r.json().get("models", [])]
     except (httpx.HTTPError, ValueError):
@@ -134,18 +135,18 @@ def _prepare_image(data: bytes):
 async def _vision_describe(model: str, png: bytes) -> str:
     async with httpx.AsyncClient(timeout=httpx.Timeout(300.0, connect=5.0)) as client:
         r = await client.post(
-            f"{settings.ollama_base_url}/api/generate",
+            f"{llm_targets.ollama_base_url()}/api/generate",
             json={
                 "model": model, "prompt": VISION_PROMPT, "images": [base64.b64encode(png).decode("ascii")],
                 "stream": False, "keep_alive": "2m",   # free the GPU for the chat model soon after
-                "options": {"num_predict": 700, "temperature": 0.1, "num_ctx": 8192},
+                "options": {"num_predict": 700, "temperature": 0.1, "num_ctx": 4096},
             },
         )
         r.raise_for_status()
         return r.json().get("response", "").strip()
 
 
-async def _describe_image(data: bytes, ext: str, describe: bool = True) -> ExtractedFile:
+async def _describe_image(data: bytes, ext: str, describe: bool = True, ocr_text: bool = True) -> ExtractedFile:
     """Image → exact text via OCR + a description from the vision model."""
     from server.services.files.ocr import OcrUnavailable, ocr_image
 
@@ -160,8 +161,8 @@ async def _describe_image(data: bytes, ext: str, describe: bool = True) -> Extra
     # OCR gives exact characters (numbers, code, error messages) that vision
     # models tend to paraphrase; the vision model explains everything else.
     try:
-        ocr = await asyncio.to_thread(ocr_image, img if img is not None else data)
-        if ocr.text:
+        ocr = await asyncio.to_thread(ocr_image, img if img is not None else data) if ocr_text else None
+        if ocr and ocr.text:
             out.sections.append(Section("Text in the image (OCR)", ocr.text))
     except OcrUnavailable as e:
         out.warnings.append(f"Text in the image couldn't be read exactly: {e}.")
@@ -192,7 +193,7 @@ async def _describe_image(data: bytes, ext: str, describe: bool = True) -> Extra
 # ── Upload ───────────────────────────────────────────────────────────────────
 
 async def save_upload(db: Session, filename: str, data: bytes, conversation_id: int | None = None,
-                      describe: bool = True) -> Attachment:
+                      describe: bool = True, ocr_text: bool = True) -> Attachment:
     """Store and extract an upload. Raises UnsupportedFile with a user-facing reason."""
     filename = Path(filename or "file").name[:200] or "file"
     ext = check_supported(filename)
@@ -202,7 +203,7 @@ async def save_upload(db: Session, filename: str, data: bytes, conversation_id: 
         raise UnsupportedFile(f"Files can be up to {MAX_UPLOAD_BYTES // (1024 * 1024)} MB.")
 
     if ext in IMAGE_EXT:
-        doc = await _describe_image(data, ext, describe)
+        doc = await _describe_image(data, ext, describe, ocr_text)
     else:
         doc = await asyncio.to_thread(extract_file, data, filename)
 
@@ -372,9 +373,13 @@ async def build_attachment_context(db: Session, conversation_id: int, question: 
         .order_by(Attachment.created_at.asc())
         .all()
     )
+    current = set(current_ids or [])
+    # Live-camera frames (Visual intelligence attaches one to every question) are about that moment only:
+    # used for the question they came with, never carried into later turns, where they slowed every answer
+    # and got cited ("Paris (vision-….jpg, description)").
+    rows = [a for a in rows if a.id in current or not (a.filename or "").startswith("vision-")]
     if not rows:
         return ""
-    current = set(current_ids or [])
     # Files attached to this message come first; then the most recent earlier ones.
     rows.sort(key=lambda a: (a.id not in current, -(a.created_at.timestamp() if a.created_at else 0)))
     rows = rows[:8]
@@ -407,10 +412,17 @@ async def build_attachment_context(db: Session, conversation_id: int, question: 
         )
     if not blocks:
         return ""
+    tables = [a.filename for a in rows if a.kind in {"csv", "spreadsheet"}]
+    table_rule = (
+        f"For any number computed from {', '.join(tables[:3])} (totals, averages, counts, top or bottom N, "
+        "breakdowns by a column, charts, correlations), call analyze_data with file set to its name instead of "
+        "adding up rows yourself: it computes over every row exactly, even ones not shown above.\n"
+    ) if tables else ""
     return (
         "<documents>\n" + "\n".join(blocks) + "\n</documents>\n"
         "The attached documents above are already read — answer directly and completely; never reply that you "
         "will read or review them first. Cite where facts come from with the file name and the "
         "label in brackets, e.g. (report.pdf, p. 4) or (sales.xlsx, Sheet1). If coverage is only excerpts and "
-        "the answer isn't in them, say what you'd need rather than guessing.\n\n"
+        "the answer isn't in them, say what you'd need rather than guessing.\n"
+        f"{table_rule}\n"
     )

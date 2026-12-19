@@ -17,7 +17,7 @@ class SettingsStoreTests(unittest.TestCase):
         self.personal = self.tmp / ".env.personal"
         self.env.write_text("# my comment\nUSER_NAME=friend\nollama_model=qwen2.5:7b\nweather_city=New York\n"
                             "github_token=ghp_abcdefgh12345678\n", encoding="utf-8")
-        self.personal.write_text("weather_city=Tempe\n", encoding="utf-8")
+        self.personal.write_text("weather_city=Denver\n", encoding="utf-8")
         self.patches = [
             mock.patch.object(store, "_env_files", return_value=(str(self.env), str(self.personal))),
             mock.patch.object(store, "reload_settings"),
@@ -43,11 +43,11 @@ class SettingsStoreTests(unittest.TestCase):
         self.assertEqual(fields["ollama_model"]["options"], ["qwen2.5:7b", "llama3:8b"])
 
     def test_writes_merge_into_existing_lines_and_the_defining_file(self) -> None:
-        result = self.store.update_settings({"user_name": "Sehas", "weather_city": "Phoenix",
+        result = self.store.update_settings({"user_name": "Alex", "weather_city": "Phoenix",
                                              "github_token": "", "llm_context_window": "32768"})
         env = self.env.read_text(encoding="utf-8")
         self.assertIn("# my comment", env)                               # untouched
-        self.assertIn("USER_NAME=Sehas", env)                            # file's own key casing kept
+        self.assertIn("USER_NAME=Alex", env)                            # file's own key casing kept
         self.assertIn("github_token=ghp_abcdefgh12345678", env)          # blank secret = keep
         self.assertIn("llm_context_window=32768", env)                   # new key appended
         self.assertIn("weather_city=New York", env)                      # not edited here…
@@ -64,8 +64,8 @@ class SettingsStoreTests(unittest.TestCase):
         self.assertEqual(self.env.read_text(encoding="utf-8"), before)
 
     def test_values_with_spaces_are_quoted(self) -> None:
-        self.store.update_settings({"user_name": "Sehas Selva"})
-        self.assertIn('USER_NAME="Sehas Selva"', self.env.read_text(encoding="utf-8"))
+        self.store.update_settings({"user_name": "Alex Selva"})
+        self.assertIn('USER_NAME="Alex Selva"', self.env.read_text(encoding="utf-8"))
 
     def test_token_is_created_once_and_checked(self) -> None:
         token = self.store.local_api_token()

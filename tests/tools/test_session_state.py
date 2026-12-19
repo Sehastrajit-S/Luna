@@ -101,6 +101,37 @@ class SessionStateTests(unittest.TestCase):
                                                db, conv.id))
         self.assertIn("ALPHABET", result)
 
+    def test_past_search_finds_other_conversations_but_not_this_or_temporary_ones(self) -> None:
+        from server.models.database import Conversation
+        from server.services.session_state import search_past_conversations
+
+        db = _db()
+        old = _conversation(db, [("We picked the Porto apartment, lease starts in March.", "Great choice.")])
+        old.title = "Apartment hunt"
+        secret = _conversation(db, [("Porto apartment backup plan", "Okay.")])
+        secret.temporary = True
+        current = _conversation(db, [("What did we decide about the Porto apartment?", "")])
+        db.commit()
+
+        found = search_past_conversations(db, "Porto apartment lease", exclude_conversation_id=current.id)
+        self.assertIn(f'[conversation {old.id} "Apartment hunt"', found)
+        self.assertIn("lease starts in March", found)
+        self.assertNotIn(f"conversation {current.id} ", found)
+        self.assertNotIn(f"conversation {secret.id} ", found)
+        self.assertIn("No earlier conversation matches", search_past_conversations(db, "kubernetes"))
+        self.assertIn("a few keywords", search_past_conversations(db, "the and"))
+        self.assertEqual(db.query(Conversation).count(), 3)
+
+    def test_past_search_tool_runs_through_the_executor(self) -> None:
+        from server.services.tool_runner import execute_tool_call
+
+        db = _db()
+        _conversation(db, [("Write the base62 encoder", ENCODER_REPLY)])
+        current = _conversation(db, [("hi", "Hey.")])
+        result = asyncio.run(execute_tool_call(
+            {"tool": "search_past_conversations", "args": {"query": "base62 alphabet", "days": "bad"}}, db, current.id))
+        self.assertIn("ALPHABET", result)
+
     def test_facts_are_append_only_deduplicated_and_pinned_first(self) -> None:
         from server.services.session_state import add_session_facts, session_state_block
 

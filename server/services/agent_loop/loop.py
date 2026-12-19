@@ -21,6 +21,8 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import AsyncGenerator
 
+import httpx
+
 from server.config import settings
 from server.services.agent_loop.grounding import required_calls
 from server.services.agent_loop.tool_selection import TOOL_SEARCH, search_tools, select_tools, tool_search_spec
@@ -47,7 +49,7 @@ _FAKE_DONE_NUDGE = ("You wrote that an action happened, but you didn't call a to
                     "there is no tool for it, tell the user you can't do it.")
 # "Opened whatsapp. Checked: …", "Closing 'whatsapp'.": the model copying an earlier tool result's wording.
 _CLAIMS_DONE = re.compile(
-    r"^(?:ok(?:ay)?[,.!]?\s+|done[,.!]?\s+|sure[,.!]?\s+)?(?:i(?:'ve| have)\s+)?"
+    r"^(?:(?:ok(?:ay)?|done|sure|got it|alright|great)[,.!]?\s+(?:[—–-]+\s*)?)?(?:(?:i'm|i am|now)\s+(?=playing))?(?:i(?:'ve| have)\s+)?"
     r"(?:opened|opening|closed|closing|launched|launching|started|quit|sent|sending|messaged|played|playing|"
     r"paused|stopped|set|turned|muted|unmuted|created|added|deleted|removed|scheduled)\b"
     r"|^checked:|\bchecked: [“\"]", re.IGNORECASE | re.MULTILINE)
@@ -56,6 +58,7 @@ _RESULT_ECHO = re.compile(r"\bChecks?:\s|\bScreenshot:\s*[A-Z]:[\\/]|^Sent to\b|
                           re.IGNORECASE | re.MULTILINE)
 _NOT_DONE_REPLY = ("I didn't actually do that — nothing was run or sent. Say it again with who and what "
                    "(for example “send Priya I'm late on WhatsApp”) and I'll ask you to approve it.")
+_NOT_PLAYED_REPLY = "That didn't play. Tell me the song and the artist, like “play Blinding Lights by The Weeknd”."
 _EMPTY_NUDGE ="Your last reply was empty. Answer the user's message now, in plain text, outside any <think> tags."
 _FINAL_NUDGE = "You've used the tool budget for this request. Answer the user now with what you have; no more tools."
 
@@ -65,6 +68,14 @@ class ToolOutcome:
     call: ToolCall
     content: str
     is_error: bool = False
+
+
+def _model_error(exc: Exception) -> str:
+    """What went wrong with the model, and what to do when it simply isn't there (a new install, Ollama not running)."""
+    text = f"The model request failed: {exc}"
+    if isinstance(exc, (httpx.ConnectError, httpx.ConnectTimeout, ConnectionError)):
+        text += ". Luna can't reach an AI model: start Ollama, or choose another provider in Settings → AI model."
+    return text
 
 
 def _is_error(text: str) -> bool:
@@ -226,8 +237,10 @@ class AgentLoop:
     def __init__(self, ctx, messages: list[dict]):
         self.ctx = ctx
         self.base_messages = messages          # conversation incl. the latest user message
-        self.active = select_tools(ctx.user_message, getattr(ctx, "history", None))
+        from server.services.chat_pipeline.app_context import own_words
+        self.active = select_tools(own_words(ctx.user_message), getattr(ctx, "history", None))
         self.seen: dict[str, str] = {}          # call signature → result (repeat detection)
+        self.trace: list[dict] = []             # every real tool call, its args and result (training data)
         self.cards: list[str] = []              # result cards from lookups, re-attached to the answer
         self.tools_used: list[str] = []
         self.tool_errors = 0
@@ -287,6 +300,7 @@ class AgentLoop:
             from server.services.chat_pipeline.stage_tools import gmail_widget_from_result
             self.ctx.gmail_widget_cmd = gmail_widget_from_result(content) or self.ctx.gmail_widget_cmd
         self.seen[signature] = content
+        self.trace.append({"tool": name, "args": args, "result": content[:2000], "error": bool(_is_error(content))})
         return ToolOutcome(call, content, _is_error(content))
 
     async def _lookup(self, name: str, args: dict) -> str:
@@ -450,7 +464,7 @@ class AgentLoop:
                 if not turn.tool_calls and self._claims_unrun_action(turn.content):
                     # Nudged once and still claiming it: never show a made-up "Sent …".
                     logger.warning("Model claimed an action it didn't run, twice; replacing the reply")
-                    turn.content = _NOT_DONE_REPLY
+                    turn.content = _NOT_PLAYED_REPLY if re.search(r"\bplay(?:ing|ed)\b", turn.content, re.I) else _NOT_DONE_REPLY
                 if not turn.tool_calls:
                     final = turn
                     break
@@ -487,7 +501,7 @@ class AgentLoop:
                 final = model.result()
         except Exception as e:
             logger.error("Agent loop failed: %s", e, exc_info=True)
-            yield {"type": "error", "message": f"The model request failed: {e}"}
+            yield {"type": "error", "message": _model_error(e)}
             final = AssistantTurn(content=f"I couldn't finish that: the model request failed ({e}).")
 
         text = format_luna_response(final.content or "")
@@ -503,6 +517,7 @@ class AgentLoop:
         ctx.tools_used = list(self.tools_used)
         ctx.tool_errors = self.tool_errors
         ctx.tool_outputs = list(self.seen.values())
+        ctx.tool_trace = list(self.trace)
         yield {"type": "agent_done", "steps": len(self.tools_used), "tools": self.tools_used}
 
     async def _condense_long_message(self, reserve: int) -> None:

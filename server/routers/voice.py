@@ -10,6 +10,7 @@ from fastapi import UploadFile, File
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
 
+from server.services.telemetry import tracer
 from server.services.voice import voice_service, VoiceState
 
 router = APIRouter(prefix="/api/voice", tags=["voice"])
@@ -98,7 +99,9 @@ async def transcribe_audio(audio: UploadFile = File(...)):
         if size > MAX_DICTATION_BYTES:
             return JSONResponse({"error": "That recording is too long."}, status_code=413)
         try:
-            result = await asyncio.to_thread(stt.transcribe_file, audio_path)
+            async with tracer.span("voice_hear") as span:
+                result = await asyncio.to_thread(stt.transcribe_file, audio_path)
+                span.record(audio_s=round(result.duration_s, 1), device=result.device)
         except Exception as e:
             return JSONResponse({"error": f"Transcription failed: {e}"}, status_code=500)
         return {
@@ -126,13 +129,15 @@ class SpeakRequest(BaseModel):
 async def speak_text(body: SpeakRequest):
     """Voice mode for the chat box: text in, MP3 out (same engines as the voice loop).
 
-    Uses ElevenLabs when configured, otherwise edge-tts. Playback happens in the
+    Uses the configured engine (local Kokoro, ElevenLabs), falling back to edge-tts. Playback happens in the
     client so it can be interrupted when the user starts talking.
     """
-    text = body.text.strip()
+    text = voice_service._tts_normalize(body.text)
     if not text:
         return JSONResponse({"error": "Nothing to say."}, status_code=400)
+    span = tracer.start("voice_speak", chars=len(text))
     mp3_path = await asyncio.to_thread(voice_service._synthesize, text)
+    tracer.end(span, None if mp3_path else RuntimeError("no speech engine answered"))
     if not mp3_path:
         return JSONResponse({"error": "Speech synthesis is unavailable — check the TTS settings."}, status_code=503)
     try:
@@ -143,7 +148,8 @@ async def speak_text(body: SpeakRequest):
             os.unlink(mp3_path)
         except OSError:
             pass
-    return Response(content=audio, media_type="audio/mpeg", headers={"Cache-Control": "no-store"})
+    kind = "audio/wav" if mp3_path.endswith(".wav") else "audio/mpeg"
+    return Response(content=audio, media_type=kind, headers={"Cache-Control": "no-store"})
 
 
 @router.get("/stt-status")

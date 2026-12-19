@@ -23,6 +23,81 @@ from server.services.response_formatter import strip_cards
 logger = logging.getLogger(__name__)
 
 
+async def _answer_away(ctx: ChatContext) -> bool:
+    """"I'm leaving", "good night", "I'm back", "good morning": away mode (server/services/away_mode.py), no LLM."""
+    from server.services import away_mode
+    from server.services.chat_pipeline.app_context import own_words
+
+    # The camera page sends every spoken line with a photo and camera background appended: judge the user's own
+    # words, and don't let that automatic photo count as an attachment the user meant to ask about.
+    words = own_words(ctx.user_message or "")
+    from_camera = words != (ctx.user_message or "")
+    if (ctx.attachment_ids and not from_camera) or getattr(ctx, "skill", "") or getattr(ctx, "is_business", False):
+        return False
+
+    try:
+        reply = await asyncio.to_thread(away_mode.chat, words)
+    except Exception:                       # noqa: BLE001 — never lose the message over it
+        logger.exception("Away mode failed")
+        return False
+    if not reply:
+        return False
+    ctx.small_talk = True                   # skips context build, the model and its background work
+    ctx.dispatched = True
+    ctx.direct_command_type = "away_mode"
+    ctx.full_response = reply
+    ctx.full_response_parts = [reply]
+    return True
+
+
+async def _learn_song(ctx: ChatContext) -> bool:
+    """"Yes, that's the one" after a song: learn what its name sounds like from this user (server/services/music_names.py)."""
+    from server.services import music_names, music_taste
+    from server.services.chat_pipeline.app_context import own_words
+
+    if getattr(ctx, "is_business", False):
+        return False
+    words = own_words(ctx.user_message or "")
+    try:
+        put_right = await music_taste.not_favourite(words, ctx.db)
+        learned = [] if put_right else music_names.learn(words, ctx.db)
+    except Exception:                       # noqa: BLE001 — never lose the message over it
+        logger.exception("Learning a song name failed")
+        ctx.db.rollback()
+        return False
+    if put_right:
+        ctx.small_talk = ctx.dispatched = True
+        ctx.direct_command_type = "song_learned"
+        ctx.full_response = put_right
+        ctx.full_response_parts = [put_right]
+        return True
+    if not learned:
+        return False
+    heard = " or ".join(f'"{h}"' for h, _ in learned[:2])
+    ctx.small_talk = True
+    ctx.dispatched = True
+    ctx.direct_command_type = "song_learned"
+    ctx.full_response = f"Good, I'll remember it. When I hear {heard}, I'll play {learned[0][1]}."
+    ctx.full_response_parts = [ctx.full_response]
+    return True
+
+
+async def _answer_devices(ctx: ChatContext) -> bool:
+    """"What devices can you see?": the live list (server/services/known_devices.py), no LLM."""
+    from server.services import known_devices
+    from server.services.chat_pipeline.app_context import own_words, plain_request
+
+    if getattr(ctx, "skill", "") or getattr(ctx, "is_business", False) or not known_devices.asked(plain_request(own_words(ctx.user_message or ""))):
+        return False
+    reply = await asyncio.to_thread(known_devices.answer)
+    ctx.small_talk = True
+    ctx.dispatched = True
+    ctx.direct_command_type = "devices"
+    ctx.full_response = reply
+    ctx.full_response_parts = [reply]
+    return True
+
+
 async def run_pipeline(ctx: ChatContext, background_tasks: BackgroundTasks) -> AsyncGenerator[str, None]:
     """
     Execute the chat pipeline stages in order and yield SSE events.
@@ -34,13 +109,18 @@ async def run_pipeline(ctx: ChatContext, background_tasks: BackgroundTasks) -> A
     # ── Stage 1: Persist user message ─────────────────────────────────────────
     await persist(ctx)
 
+    # Fast-router shadow mode (server/services/router_shadow.py): asked now, logged after the reply, never acted on.
+    from server.services import router_shadow
+    shadow = router_shadow.start(ctx)
+
     # Emit conversation meta
     yield _sse({"conversation_id": ctx.conv.id, "type": "meta"})
 
     # ── Small talk fast path ("hi", "good morning", "thanks") ─────────────────
     # Answered without the LLM: skips context build, dispatch, generate, tools.
-    if answer_small_talk(ctx):
-        ctx.route = "small_talk"
+    from server.services import camera_answers
+    if await camera_answers.handle(ctx) or await _answer_away(ctx) or await _answer_devices(ctx) or await _learn_song(ctx) or answer_small_talk(ctx):
+        ctx.route = f"shortcut:{ctx.direct_command_type}" if ctx.direct_command_type in ("away_mode", "devices", "camera", "song_learned") else "small_talk"
     else:
         # ── Stage 2: Build context ────────────────────────────────────────────
         await build_context(ctx)
@@ -59,8 +139,11 @@ async def run_pipeline(ctx: ChatContext, background_tasks: BackgroundTasks) -> A
             ctx.route = f"shortcut:{ctx.direct_command_type or 'unknown'}"
         if agent_loop_applies(ctx):
             ctx.route = "agent_loop"
+            page = _linked_page(ctx)
             async for event in run_agent_turn(ctx):
                 yield _sse(event)
+            if page:
+                await _show_page(ctx, page)
             for event in ctx.sse_events:
                 yield _sse(event)
             ctx.sse_events.clear()
@@ -99,6 +182,29 @@ async def run_pipeline(ctx: ChatContext, background_tasks: BackgroundTasks) -> A
     for event in ctx.sse_events:
         yield _sse(event)
     ctx.sse_events.clear()
+    router_shadow.finish(shadow, ctx)
+
+
+def _linked_page(ctx: ChatContext) -> asyncio.Task | None:
+    """"Summarize https://…": the page itself opens beside the answer. Read while the answer is written."""
+    from server.services.agent_loop.grounding import linked_page
+    from server.services.chat_pipeline.app_context import own_words
+    from server.services import page_reader
+
+    url = None if ctx.cli or getattr(ctx, "voice", False) else linked_page(own_words(ctx.user_message or ""))
+    return asyncio.create_task(page_reader.open_page(url)) if url else None
+
+
+async def _show_page(ctx: ChatContext, reading: asyncio.Task) -> None:
+    from server.services import page_reader
+
+    try:
+        page = await asyncio.wait_for(reading, 6)
+        await asyncio.to_thread(page_reader.remember, ctx.db, ctx.conv.id, page)
+        if "<!--luna-" not in (ctx.full_response or ""):
+            ctx.full_response = (ctx.full_response or "") + page_reader.widget(page)
+    except (page_reader.PageError, asyncio.TimeoutError) as e:
+        logger.info("The linked page isn't shown beside the answer: %s", e)
 
 
 async def _live(ctx: ChatContext, work) -> AsyncGenerator[str, None]:
@@ -148,6 +254,10 @@ def _build_visible_response_events(ctx: ChatContext) -> list[str]:
     else:
         visible_parts = [p.strip() for p in re.split(r"\n{2,}", visible_text) if p.strip()][:_max_parts]
 
+    # A reply with its own spoken version goes out whole: sent in pieces, voice mode read the first ones (a headline
+    # list, a page's link) out loud before it got to the piece that says what to say instead.
+    if "<!--luna-speak:" in visible_text:
+        visible_parts = [visible_text]
     if not visible_parts:
         visible_parts = [full_response] if full_response else [""]
 

@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from server.config import settings
 from server.models.database import get_db, Conversation
-from server.models.schemas import ChatRequest, ConversationOut, ConversationDetail, StatusResponse
+from server.models.schemas import ChatRequest, ConversationOut, ConversationUpdate, ConversationDetail, StatusResponse
 from server.services.permission_manager import permission_manager
 from server.services.shared_context import get_active_conversation_id, set_active_conversation_id
 from server.services.chat_pipeline import ChatContext, run_pipeline
@@ -64,9 +64,19 @@ async def chat_stream(
     )
 
     # Run the pipeline as an SSE stream
+    # Luna's memory self-test (from this machine only): she may look things up, never act.
+    read_only = bool(request.headers.get("X-Luna-Selftest")) and req.temporary and \
+        (request.client is None or request.client.host in ("127.0.0.1", "::1", "localhost", "testclient"))
+
     async def generate():
-        async for event in run_pipeline(ctx, background_tasks):
-            yield event
+        from server.services import camera_answers, read_only_turn
+        from server.services.llm.gpu_priority import chat_turn
+
+        read_only_turn.active.set(read_only)
+        looks = camera_answers.uses_vision(req.message, req.attachment_ids, req.conversation_id)
+        async with chat_turn(keep_vision=looks):                 # background camera work stays off the GPU meanwhile
+            async for event in run_pipeline(ctx, background_tasks):
+                yield event
 
     return StreamingResponse(
         generate(),
@@ -100,7 +110,7 @@ def list_conversations(limit: int = 20, db: Session = Depends(get_db)):
     conversations = (
         db.query(Conversation)
         .filter(Conversation.temporary == False)  # noqa: E712 — temporary chats never show in Recent
-        .order_by(Conversation.started_at.desc())
+        .order_by(Conversation.pinned.desc(), Conversation.started_at.desc())
         .limit(limit)
         .all()
     )
@@ -147,6 +157,24 @@ def get_conversation(conversation_id: int, db: Session = Depends(get_db)):
     conv = db.query(Conversation).filter_by(id=conversation_id).first()
     if conv is None:
         raise HTTPException(status_code=404, detail="Conversation not found")
+    return conv
+
+
+@router.patch("/conversations/{conversation_id}", response_model=ConversationOut)
+def update_conversation(conversation_id: int, body: ConversationUpdate, db: Session = Depends(get_db)):
+    """Rename a chat, or pin it to the top of the list."""
+    conv = db.query(Conversation).filter_by(id=conversation_id).first()
+    if conv is None:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+    if body.title is not None:
+        title = " ".join(body.title.split())
+        if not title:
+            raise HTTPException(status_code=422, detail="Give the chat a name.")
+        conv.title = title
+    if body.pinned is not None:
+        conv.pinned = body.pinned
+    db.commit()
+    db.refresh(conv)
     return conv
 
 

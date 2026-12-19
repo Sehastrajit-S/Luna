@@ -36,7 +36,9 @@ async def finalize(ctx: ChatContext, background_tasks: BackgroundTasks) -> None:
     """
     Persist assistant response, log, emit remaining SSE, schedule background work.
     """
-    full_response = ctx.full_response
+    # A live-camera frame cited like a document ("Paris (vision-1795….jpg, description).") means nothing to the
+    # user, and once saved the model copies the pattern into later answers. Kept out of the history.
+    full_response = re.sub(r"\s*\((?:vision-\d+\.jpe?g)[^)]*\)", "", ctx.full_response)
 
     # ── Log to chat log (never for a temporary chat) ─────────────────────────
     if not ctx.temporary:
@@ -62,6 +64,14 @@ async def finalize(ctx: ChatContext, background_tasks: BackgroundTasks) -> None:
         except Exception as e:
             logger.warning("Could not record code artifacts: %s", e)
 
+    # ── Full turn for the future unified model's training data (server/services/training_data.py) ──
+    if not ctx.temporary:
+        try:
+            from server.services.training_data import record_trace
+            record_trace(ctx, luna_msg.id)
+        except Exception as e:
+            logger.warning("Training trace failed: %s", e)
+
     # ── Routing-decision log (training data for a learned router; not for temporary chats) ──
     if not ctx.temporary:
         try:
@@ -80,6 +90,14 @@ async def finalize(ctx: ChatContext, background_tasks: BackgroundTasks) -> None:
     if commands:
         ctx.emit_sse({"type": "commands", "commands": commands})
         execute_commands(commands, ctx.db, ctx.conv.id)
+
+    # Luna was asked to check an inferred memory: if the reply asked, never ask about it again.
+    if ctx.memory_question_id and not ctx.temporary:
+        try:
+            from server.services.memory_manager.confirm import note_asked
+            note_asked(ctx.db, ctx.memory_question_id, full_response)
+        except Exception as e:  # noqa: BLE001
+            logger.warning("Could not record the memory question: %s", e)
 
     # ── Schedule background tasks ─────────────────────────────────────────────
     # A temporary chat teaches Luna nothing: no fact extraction, summaries,

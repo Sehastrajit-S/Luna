@@ -28,6 +28,7 @@ from server.services.coding import (
     tool_read_file,
     tool_write_file,
 )
+from server.services.llm import targets as llm_targets
 
 router = APIRouter(prefix="/api/coding", tags=["coding"])
 
@@ -39,7 +40,7 @@ async def coding_status():
     """Check Ollama reachability and whether the coding model is pulled."""
     try:
         async with httpx.AsyncClient(timeout=httpx.Timeout(3.0)) as client:
-            r = await client.get(f"{settings.ollama_base_url}/api/tags")
+            r = await client.get(f"{llm_targets.ollama_base_url()}/api/tags")
             r.raise_for_status()
             models = [m["name"] for m in r.json().get("models", [])]
             base = settings.coding_model.split(":")[0]
@@ -61,15 +62,15 @@ async def coding_status():
 async def get_coding_settings():
     """Return current coding agent settings — no API keys or secrets."""
     provider = settings.coding_provider.strip().lower()
-    effective = provider if provider else settings.llm_provider.strip().lower()
+    effective = provider if provider else llm_targets.primary().provider
     return {
-        "llm_provider": settings.llm_provider,
+        "llm_provider": llm_targets.primary().provider,
         "coding_provider": settings.coding_provider,
         "effective_coding_provider": effective,
         "coding_model": settings.coding_model,
         "coding_max_iterations": settings.coding_max_iterations,
         "coding_shell_timeout": settings.coding_shell_timeout,
-        "ollama_model": settings.ollama_model,
+        "ollama_model": llm_targets.ollama_model(),
         "anthropic_model": settings.anthropic_model,
         "groq_model": settings.groq_model,
         "google_model": settings.google_model,
@@ -138,7 +139,7 @@ async def list_coding_models():
     """Return all Ollama models with the current coding model highlighted."""
     try:
         async with httpx.AsyncClient(timeout=httpx.Timeout(5.0)) as client:
-            r = await client.get(f"{settings.ollama_base_url}/api/tags")
+            r = await client.get(f"{llm_targets.ollama_base_url()}/api/tags")
             r.raise_for_status()
             models = [m["name"] for m in r.json().get("models", [])]
             return {"models": models, "current": settings.coding_model}

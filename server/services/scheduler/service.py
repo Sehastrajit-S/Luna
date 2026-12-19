@@ -14,6 +14,8 @@ class LunaScheduler:
         for process in iter_processes():
             if process.register_scheduler:
                 process.register_scheduler(self.scheduler)
+        from server.services.engine_status import watch_jobs
+        watch_jobs(self.scheduler)
         self.scheduler.start()
         self._running = True
 

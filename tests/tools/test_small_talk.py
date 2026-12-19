@@ -27,11 +27,11 @@ class SmallTalkClassifierTests(unittest.TestCase):
             "see ya": "farewell",
             "cool": "ack",
             "sounds good": "ack",
-            "hey Sehas": "greeting",
+            "hey Alex": "greeting",
         }
         for message, expected in cases.items():
             with self.subTest(message=message):
-                self.assertEqual(classify_small_talk(message, user_name="Sehas"), expected)
+                self.assertEqual(classify_small_talk(message, user_name="Alex"), expected)
 
     def test_real_requests_still_go_to_the_model(self) -> None:
         from server.services.command_parser.small_talk import classify_small_talk
@@ -63,14 +63,14 @@ class SmallTalkClassifierTests(unittest.TestCase):
     def test_replies_are_time_aware_and_personal(self) -> None:
         from server.services.command_parser.small_talk import small_talk_reply
 
-        morning = small_talk_reply("greeting", "Sehas", now=datetime(2026, 9, 23, 8, 0))
-        late = small_talk_reply("greeting", "Sehas", now=datetime(2026, 9, 23, 1, 30))
+        morning = small_talk_reply("greeting", "Alex", now=datetime(2026, 9, 23, 8, 0))
+        late = small_talk_reply("greeting", "Alex", now=datetime(2026, 9, 23, 1, 30))
         self.assertTrue("morning" in morning.lower() or "what's" in morning.lower())
-        self.assertIn("Sehas", morning)
+        self.assertIn("Alex", morning)
         self.assertTrue("late" in late.lower() or "sleep" in late.lower())
         self.assertNotIn("friend", small_talk_reply("thanks", "friend").lower())
         for kind in ("morning", "afternoon", "evening", "night", "thanks", "ack", "farewell"):
-            self.assertTrue(small_talk_reply(kind, "Sehas"))
+            self.assertTrue(small_talk_reply(kind, "Alex"))
 
 
 class SmallTalkPipelineTests(unittest.TestCase):

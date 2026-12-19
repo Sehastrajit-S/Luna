@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from server.config import settings
-from server.services import github, jira, slack
+from server.services import github, jira, slack, taiga
 from server.services.audit_log import record_audit
 from server.services.coding_agent import stream_coding_agent
 
@@ -54,7 +54,7 @@ async def run_enterprise_bugfix_workflow(args: dict[str, Any]) -> EnterpriseBugf
     Gather cross-tool context, run Luna's coding agent, verify, and open a PR.
 
     Expected args:
-      bug_query, repo?, jira_key?, pr_number?, slack_query?, slack_channel?,
+      bug_query, repo?, jira_key?, taiga_ref?, pr_number?, slack_query?, slack_channel?,
       since_days?, test_command?, base_branch?, branch_name?, create_pr?,
       draft?, allow_existing_changes?
     """
@@ -156,6 +156,10 @@ async def run_enterprise_bugfix_workflow(args: dict[str, Any]) -> EnterpriseBugf
     else:
         result.steps.append(WorkflowStep("pull_request", "skipped", "create_pr=false or repo unavailable."))
 
+    taiga_ref = str(args.get("taiga_ref") or "").strip()
+    if taiga_ref:
+        result.steps.append(await _report_to_taiga(taiga_ref, branch, commit.detail, changed, test_command, result.pr))
+
     result.ok = True
     result.summary = "Enterprise bugfix workflow completed."
     record_audit("enterprise_bugfix_workflow", args=_redacted_args(args), result=json.dumps(result.as_dict())[:1000], status="ok")
@@ -184,8 +188,24 @@ async def _collect_context(args: dict[str, Any], bug_query: str, repo: str) -> d
             context_parts.append(f"Jira search results:\n{json.dumps(issues, indent=2)}")
         except Exception as exc:
             steps.append(WorkflowStep("jira_search", "failed", str(exc)))
-    else:
+    elif not taiga.is_configured():
         steps.append(WorkflowStep("jira_search", "skipped", "Jira credentials are not configured."))
+
+    # Taiga: the local tracker. A named ticket is read in full; otherwise search by the bug text.
+    taiga_ref = str(args.get("taiga_ref") or "").strip()
+    if taiga_ref or (not jira_key and taiga.is_configured() and taiga.default_project()):
+        try:
+            if taiga_ref:
+                item = await taiga.get_item(taiga_ref)
+                steps.append(WorkflowStep("taiga_item", "ok", taiga_ref, item))
+                context_parts.append(f"Taiga ticket:\n{json.dumps(item, indent=2)}")
+            else:
+                items = await taiga.search_items(bug_query, max_results=5)
+                steps.append(WorkflowStep("taiga_search", "ok", bug_query[:80], items))
+                if items:
+                    context_parts.append(f"Taiga search results:\n{json.dumps(items, indent=2)}")
+        except taiga.TaigaError as exc:
+            steps.append(WorkflowStep("taiga_item" if taiga_ref else "taiga_search", "failed", f"{exc.kind}: {exc}"))
 
     pr_number = args.get("pr_number")
     if repo and pr_number:
@@ -221,6 +241,22 @@ async def _collect_context(args: dict[str, Any], bug_query: str, repo: str) -> d
         steps.append(WorkflowStep("slack_context", "skipped", "Slack token is not configured."))
 
     return {"steps": steps, "text": "\n\n".join(context_parts)}
+
+
+async def _report_to_taiga(ref: str, branch: str, commit_msg: str, changed: list[str],
+                           test_command: str, pr: dict[str, Any] | None) -> WorkflowStep:
+    """Close the loop on the ticket: what changed, how it was checked, and where the fix is."""
+    lines = [f"Luna made a fix on branch `{branch}`: {commit_msg}", "", "Files changed:"]
+    lines += [f"- `{f}`" for f in changed[:20]]
+    lines.append("")
+    lines.append(f"Tests passed: `{test_command}`" if test_command else "No test command was configured.")
+    if pr and pr.get("url"):
+        lines.append(f"Pull request: {pr['url']}")
+    try:
+        out = await taiga.add_comment(ref, "\n".join(lines))
+        return WorkflowStep("taiga_comment", "ok", out.get("url", ref))
+    except taiga.TaigaError as exc:
+        return WorkflowStep("taiga_comment", "failed", f"{exc.kind}: {exc}")
 
 
 async def _run_coding_agent(workspace: Path, bug_query: str, context: str) -> WorkflowStep:

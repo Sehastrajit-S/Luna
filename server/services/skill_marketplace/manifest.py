@@ -14,6 +14,11 @@ Schema (skill.json fields):
   tags          (list[str])      — for marketplace search/filtering
   min_luna      (str, optional)  — minimum L.U.N.A. version this skill supports
 
+Community skills in the Agent Skills format (agentskills.io) have no skill.json:
+their SKILL.md starts with YAML frontmatter (name, description, optional license,
+allowed-tools, metadata). load_manifest reads that instead, and allowed-tools
+is mapped to Luna permissions so the same install-time warning applies.
+
 Permissions are explicit and shown to the user before install. They map to what
 the skill is allowed to ask Luna to do. Unknown permissions cause validation
 failure — additions require updating ALLOWED_PERMISSIONS below.
@@ -163,13 +168,82 @@ def validate_manifest(data: dict[str, Any]) -> SkillManifest:
     )
 
 
+_FRONTMATTER_RE = re.compile(r"\A---\s*\n(.*?)\n---\s*(?:\n|\Z)", re.DOTALL)
+
+# Agent Skills allowed-tools names (Claude-style) → Luna permissions
+_TOOL_PERMISSIONS = {
+    "bash": "shell", "shell": "shell",
+    "read": "filesystem", "write": "filesystem", "edit": "filesystem", "multiedit": "filesystem",
+    "glob": "filesystem", "grep": "filesystem", "notebookedit": "filesystem",
+    "webfetch": "web", "websearch": "web",
+}
+
+
+def split_frontmatter(text: str) -> tuple[dict[str, Any], str]:
+    """({frontmatter}, body) for a SKILL.md; ({}, text) when it has no frontmatter."""
+    text = (text or "").replace("\r\n", "\n")
+    match = _FRONTMATTER_RE.match(text)
+    if not match:
+        return {}, text
+    import yaml
+    try:
+        data = yaml.safe_load(match.group(1)) or {}
+    except yaml.YAMLError as e:
+        raise ManifestError(f"SKILL.md frontmatter is not valid YAML: {e}") from e
+    if not isinstance(data, dict):
+        raise ManifestError("SKILL.md frontmatter must be a mapping")
+    return data, text[match.end():]
+
+
+def _permissions_from_allowed_tools(value: Any) -> list[str]:
+    names = value.split() if isinstance(value, str) else [str(v) for v in value or []]
+    perms = []
+    for name in names:
+        perm = _TOOL_PERMISSIONS.get(name.split("(", 1)[0].strip().lower())
+        if perm and perm not in perms:
+            perms.append(perm)
+    return perms
+
+
+def manifest_from_skill_md(folder: Path) -> SkillManifest:
+    """A manifest for an Agent Skills folder: SKILL.md with name and description frontmatter."""
+    md = folder / "SKILL.md"
+    try:
+        front, _body = split_frontmatter(md.read_text(encoding="utf-8"))
+    except OSError as e:
+        raise ManifestError(f"Could not read SKILL.md: {e}") from e
+    if not front:
+        raise ManifestError("SKILL.md has no frontmatter (--- name/description ---)")
+    metadata = front.get("metadata") if isinstance(front.get("metadata"), dict) else {}
+    name = str(front.get("name", "")).strip()
+    return validate_manifest({
+        "id": name,
+        "name": name.replace("-", " ").title() if name else "",
+        "description": " ".join(str(front.get("description", "")).split())[:1024],
+        "version": str(metadata.get("version", "0.1.0")),
+        "author": str(metadata.get("author", "")),
+        "license": str(front.get("license", "")),
+        "permissions": _permissions_from_allowed_tools(front.get("allowed-tools")),
+    })
+
+
+def is_agent_skill(folder: Path) -> bool:
+    md = folder / "SKILL.md"
+    try:
+        return md.is_file() and bool(_FRONTMATTER_RE.match(md.read_text(encoding="utf-8")[:4096].replace("\r\n", "\n")))
+    except OSError:
+        return False
+
+
 def load_manifest(folder: Path) -> SkillManifest:
     """
-    Read and validate the skill.json inside a folder.
+    Read and validate the skill.json inside a folder, or an Agent Skills SKILL.md when there is none.
     Raises ManifestError if missing, invalid JSON, or fails schema.
     """
     manifest_file = folder / "skill.json"
     if not manifest_file.exists():
+        if is_agent_skill(folder):
+            return manifest_from_skill_md(folder)
         raise ManifestError(f"skill.json not found in {folder}")
 
     try:

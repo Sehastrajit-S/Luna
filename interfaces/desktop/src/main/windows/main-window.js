@@ -11,6 +11,9 @@ function createMainWindow() {
     minHeight: 600,
     show: false,
     backgroundColor: '#09090f',
+    // No title bar or menu bar: the page draws its own window buttons (window-controls.js, "is-frameless").
+    // macOS keeps its own frame; its menu is at the top of the screen.
+    ...(process.platform === 'darwin' ? {} : { titleBarStyle: 'hidden' }),
     webPreferences: {
       preload: path.join(__dirname, '..', '..', 'preload', 'main-preload.js'),
       contextIsolation: true,
@@ -18,6 +21,9 @@ function createMainWindow() {
       sandbox: true,
     },
   })
+
+  // The app menu still exists for its shortcuts (copy, paste, reload, zoom); it just isn't drawn.
+  if (process.platform !== 'darwin') win.setMenuBarVisibility(false)
 
   win.once('ready-to-show', () => win.show())
 

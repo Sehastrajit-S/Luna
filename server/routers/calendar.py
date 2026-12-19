@@ -1,5 +1,5 @@
 from datetime import datetime
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 from server.services.time_utils import to_utc_naive
 from server.models.database import get_db, Task, CalendarEvent
@@ -62,6 +62,15 @@ def list_events(upcoming_only: bool = False, db: Session = Depends(get_db)):
     if upcoming_only:
         q = q.filter(CalendarEvent.start_datetime >= datetime.utcnow())
     return q.order_by(CalendarEvent.start_datetime.asc()).all()
+
+
+@router.get("/month")
+async def month_calendar(year: int = Query(ge=2000, le=2100), month: int = Query(ge=1, le=12),
+                         db: Session = Depends(get_db)):
+    """One month of Google Calendar (read-only), Luna's events and open reminders. `google`: ok | reconnect | off | error."""
+    from server.services.widgets import month_items
+
+    return await month_items(db, year, month)
 
 
 @router.post("/events", response_model=EventOut)

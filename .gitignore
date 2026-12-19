@@ -24,9 +24,12 @@ data/*.sqlite
 data/*.sqlite3
 data/shared_context.json
 data/local_api_token
+data/runtime_secrets.json
+data/runtime_secrets.tmp
 data/*.log
 data/logs/
 data/screenshots/
+data/luna-browser/
 data/*.pid
 data/models/
 data/desktop-app/
@@ -95,3 +98,10 @@ dist-mobile/
 
 # Binaries fetched at build time (scripts/fetch-uv.mjs)
 interfaces/desktop/vendor/
+
+# Personal / machine-specific: never in the repo
+experiments/
+server-dashboard/
+data/memory_audit.json
+data/page_views/
+data/training/

@@ -91,6 +91,106 @@ async def browser_status():
     return await playwright_status()
 
 
+# ── Luna's view: what Luna's own browser shows and what Luna reads from it ──
+
+@router.get("/luna-browser/state")
+async def luna_browser_state():
+    from server.services import luna_browser
+    return luna_browser.view_state()
+
+
+@router.get("/luna-browser/screenshot.png")
+async def luna_browser_screenshot():
+    from fastapi import HTTPException
+    from fastapi.responses import FileResponse
+    from server.services import luna_browser
+    try:
+        path = await luna_browser.screenshot()
+    except luna_browser.BrowserError as e:
+        raise HTTPException(status_code=502, detail=e.message)
+    if path is None:
+        raise HTTPException(status_code=404, detail="Luna's browser isn't running. It starts the next time Luna opens a page.")
+    return FileResponse(path, media_type="image/png", headers={"Cache-Control": "no-store"})
+
+
+@router.get("/luna-browser/view")
+async def luna_browser_view():
+    from fastapi.responses import HTMLResponse
+    return HTMLResponse(_LUNA_VIEW_HTML, headers={"Cache-Control": "no-store"})
+
+
+_LUNA_VIEW_HTML = """<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Luna's view</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { color-scheme: dark; --bg:#0e0f12; --panel:#17191e; --line:#2a2d35; --text:#e6e6e6; --dim:#8b8f99; --accent:#8ab4ff; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.45 system-ui, sans-serif; background:var(--bg); color:var(--text); }
+  header { display:flex; align-items:center; gap:16px; padding:12px 20px; border-bottom:1px solid var(--line); }
+  h1 { font-size:16px; margin:0; font-weight:600; }
+  #status { color:var(--dim); }
+  .dot { display:inline-block; width:8px; height:8px; border-radius:50%; background:#666; margin-right:6px; }
+  .on .dot { background:#4ade80; }
+  label { color:var(--dim); margin-left:auto; }
+  main { display:grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap:16px; padding:16px 20px; }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:8px; overflow:hidden; display:flex; flex-direction:column; min-height:0; }
+  section h2 { font-size:13px; font-weight:600; margin:0; padding:10px 14px; border-bottom:1px solid var(--line); color:var(--dim); }
+  section h2 small { font-weight:400; }
+  .shot { padding:10px; text-align:center; }
+  .shot img { max-width:100%; border-radius:4px; border:1px solid var(--line); }
+  pre { margin:0; padding:12px 14px; overflow:auto; max-height:72vh; font:12px/1.5 ui-monospace, Consolas, monospace; white-space:pre-wrap; word-break:break-word; }
+  .ref { color:var(--accent); }
+  .wide { grid-column: 1 / -1; }
+  table { width:100%; border-collapse:collapse; font-size:12px; }
+  td { padding:6px 14px; border-top:1px solid var(--line); vertical-align:top; }
+  td.t { color:var(--dim); white-space:nowrap; width:70px; }
+  td.n { white-space:nowrap; width:150px; color:var(--accent); }
+  details summary { cursor:pointer; padding:10px 14px; color:var(--dim); }
+  .empty { color:var(--dim); padding:14px; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+</style></head>
+<body>
+<header><h1>Luna's view</h1><span id="status"><span class="dot"></span>checking</span>
+  <label><input type="checkbox" id="auto" checked> refresh every 5 s</label></header>
+<main>
+  <section><h2>What the page looks like <small>(screenshot for you only; Luna never sees it)</small></h2>
+    <div class="shot" id="shot"><div class="empty">No screenshot yet.</div></div></section>
+  <section><h2>What Luna reads <small>(the only thing the model gets)</small> <small id="readat"></small></h2><pre id="page" class="empty">Nothing read yet.</pre></section>
+  <section class="wide"><h2>What Luna did</h2><table id="hist"></table></section>
+  <section class="wide"><details><summary>Raw MCP snapshot (before Luna trims it)</summary><pre id="raw"></pre></details></section>
+</main>
+<script>
+const esc = s => String(s ?? "").replace(/[&<>]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+const refs = s => esc(s).replace(/\\[ref=([a-z0-9]+)\\]/g, '<span class="ref">[ref=$1]</span>');
+async function tick() {
+  const st = await fetch("state").then(r => r.json()).catch(() => null);
+  if (!st) return;
+  const s = document.getElementById("status");
+  s.className = st.running ? "on" : "";
+  s.innerHTML = '<span class="dot"></span>' + (st.running ? (st.headed ? "running, visible window" : "running, hidden") : "not running (starts when Luna opens a page)");
+  if (st.last.page) {
+    document.getElementById("page").className = "";
+    document.getElementById("page").innerHTML = refs(st.last.page);
+    document.getElementById("readat").textContent = "(read at " + st.last.at + ", " + st.last.page.length + " characters)";
+    document.getElementById("raw").textContent = st.last.raw + "\\n\\n(" + st.last.raw.length + " characters)";
+  }
+  document.getElementById("hist").innerHTML = st.history.length ? st.history.map(h =>
+    `<tr><td class="t">${esc(h.at)}</td><td class="n">${esc(h.tool.replace("luna_browser_",""))}</td>` +
+    `<td>${esc(JSON.stringify(h.args))}<br><span style="color:var(--dim)">${esc(h.result || "running")}</span></td></tr>`).join("")
+    : '<tr><td class="empty">No browser actions since Luna started.</td></tr>';
+  if (st.running) {
+    const img = new Image();
+    img.onload = () => { const box = document.getElementById("shot"); box.innerHTML = ""; box.appendChild(img); };
+    img.src = "screenshot.png?t=" + Date.now();
+  }
+}
+tick();
+setInterval(() => { if (document.getElementById("auto").checked) tick(); }, 5000);
+</script>
+</body></html>
+"""
+
+
 @router.post("/browser/open")
 def open_browser(payload: dict = Body(default={})):
     result = browser_open(payload.get("url", ""))

@@ -1,6 +1,28 @@
 """LLM-based tool result summarisation for chat pipeline."""
 from datetime import datetime
 
+from server.services.command_parser.research import is_factual_lookup
+
+
+# A question with one right answer ("in which year…", "how many…"): lead with
+# it, take it only from the results, and say so when they don't settle it. A
+# confident wrong name or date is worse than "I couldn't confirm that".
+_FACTUAL_RULES = (
+    "This is a question with one specific answer. Before the general rules below:\n"
+    "- Start with the answer itself in the first sentence, in **bold**, then one or two sentences of support. "
+    "Keep it short: no lists of loosely related results.\n"
+    "- Answer exactly what was asked: a count for \"how many\", a year or full date for \"when\"/\"what year\", "
+    "a person's full name for \"who\", the exact title or place for \"which\"/\"where\". Match the precision asked "
+    "for (day and month if the question asks for the date).\n"
+    "- Take the answer only from the web results and page excerpts above, not from memory. The page excerpts "
+    "are the most reliable part; prefer them over snippets.\n"
+    "- Check the answer fits every detail of the question (the right person, year, edition, event, country). "
+    "A result about a similar but different thing does not count.\n"
+    "- If the results don't clearly give the answer, say plainly \"I couldn't confirm that from what I found\" "
+    "and mention the closest thing found if there is one. Never guess, and never offer to search: the search "
+    "has been done.\n\n"
+)
+
 
 async def verify_tool_result(tool_name: str, args: dict, result: str, user_message: str = "",
                              context: str = "", guidelines: str = "") -> str:
@@ -32,6 +54,7 @@ async def verify_tool_result(tool_name: str, args: dict, result: str, user_messa
             f"{context_block}"
             f"The user asked: {query_hint}\n\n"
             f"Web results:\n{result}\n\n"
+            f"{_FACTUAL_RULES if is_factual_lookup(user_message) else ''}"
             "Answer the user's question thoroughly. Rules:\n"
             "- Use bullet points or numbered lists when there are multiple items\n"
             "- Include specific names, dates, numbers — no vague generalities\n"

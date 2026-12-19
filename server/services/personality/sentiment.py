@@ -45,6 +45,17 @@ _NEG_WORDS = [
 ]
 
 
+def feeling_words(text: str) -> list[str]:
+    """The words in a message that its sentiment score counts, in the order they were said."""
+    lower = text.lower()
+    found = {}
+    for w in {*_POS_WORDS, *_NEG_WORDS}:
+        # With the "not" in front of it: "not happy" isn't "happy".
+        if m := re.search(rf"(?:\b(?:not|never|no|hardly|barely|\w+n'?t)\s+(?:(?:very|really|so|feeling|that|too)\s+)?)?\b{w}\b", lower):
+            found[m.group(0)] = m.start()
+    return sorted(found, key=found.get)
+
+
 def assess_user_sentiment(text: str) -> float:
     """Sentiment score: -1.0 to 1.0. Handles negation, intensity, and word boundaries."""
     lower = text.lower()

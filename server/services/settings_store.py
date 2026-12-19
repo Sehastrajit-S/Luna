@@ -15,6 +15,7 @@ from pathlib import Path
 import httpx
 
 from server.config import BASE_DIR, DATA_DIR, _env_files, reload_settings, settings
+from server.services.llm import targets as llm_targets
 
 logger = logging.getLogger(__name__)
 
@@ -34,8 +35,8 @@ SCHEMA: list[dict] = [
      "help": "Chrome profile Luna opens websites in, so it skips Chrome's “Who's using Chrome?” screen. A profile name, "
              "account name or email domain (e.g. Work, acme). Empty: the profile you used last."},
 
-    {"key": "show_personality_panel", "label": "Personality panel", "section": "Appearance", "type": "toggle",
-     "help": "Show Luna's mood, energy and learned conversation style in the sidebar."},
+    {"key": "show_personality_panel", "label": "Luna's mood", "section": "Appearance", "type": "toggle",
+     "help": "Show Luna's mood at the bottom of the side bar. It opens the mood page."},
 
     {"key": "llm_provider", "label": "AI provider", "section": "AI model", "type": "select", "options": _LLM_PROVIDERS},
     {"key": "ollama_model", "label": "Chat model (Ollama)", "section": "AI model", "type": "select",
@@ -55,7 +56,10 @@ SCHEMA: list[dict] = [
     {"key": "stt_model", "label": "Whisper model", "section": "Voice", "type": "select", "options": _STT_MODELS,
      "restart": True, "help": "distil-large-v3.5 is the most accurate for English."},
     {"key": "tts_provider", "label": "Text-to-speech", "section": "Voice", "type": "select",
-     "options": ["edge", "elevenlabs", "pyttsx3"]},
+     "options": ["local", "edge", "elevenlabs", "pyttsx3"],
+     "help": "local = Kokoro on your GPU PC (free, fastest); edge = free online; elevenlabs = cloud, paid."},
+    {"key": "tts_local_voice", "label": "Local voice", "section": "Voice", "type": "select",
+     "options": ["af_heart", "af_bella", "af_nicole", "af_sky", "bf_emma", "bf_isabella", "am_michael", "am_fenrir", "bm_george"]},
     {"key": "elevenlabs_api_key", "label": "ElevenLabs API key", "section": "Voice", "type": "secret"},
     {"key": "elevenlabs_voice_id", "label": "ElevenLabs voice ID", "section": "Voice", "type": "text"},
 
@@ -72,7 +76,7 @@ SCHEMA: list[dict] = [
     {"key": "serpapi_api_key", "label": "SerpApi key (store prices)", "section": "Integrations", "type": "secret",
      "help": "Compares prices at Walmart, Costco, Target, Sam's Club and Safeway. Free key at serpapi.com (100 searches a month)."},
     {"key": "shopping_location", "label": "Shopping location", "section": "Integrations", "type": "text",
-     "help": "City for local prices, e.g. Phoenix, Arizona, United States. Leave empty for online prices."},
+     "help": "City for local prices, e.g. Phoenix, Colorado, United States. Leave empty for online prices."},
 ]
 _BY_KEY = {field["key"]: field for field in SCHEMA}
 TOKEN_PATH = DATA_DIR / "local_api_token"
@@ -104,7 +108,7 @@ def _mask(value: str) -> str:
 async def _ollama_models() -> list[str]:
     try:
         async with httpx.AsyncClient(timeout=4.0) as client:
-            r = await client.get(f"{settings.ollama_base_url.rstrip('/')}/api/tags")
+            r = await client.get(f"{llm_targets.ollama_base_url()}/api/tags")
             r.raise_for_status()
             return sorted(m.get("name", "") for m in r.json().get("models", []) if m.get("name"))
     except (httpx.HTTPError, ValueError):

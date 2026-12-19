@@ -50,13 +50,27 @@ class _StreamToLogger:
         self._logger = logger
         self._level = level
         self._buffer = ""
+        self._busy = False
 
     def write(self, message: str) -> int:
+        if self._busy:
+            # A write from inside logging itself (Handler.handleError reporting a failed emit): logging it
+            # again feeds the same failure back in, line by line, and blocks the server for minutes.
+            # Send it to the real stream instead.
+            try:
+                sys.__stderr__.write(message)
+            except Exception:  # noqa: BLE001 — nowhere left to report it
+                pass
+            return len(message)
         self._buffer += message
-        while "\n" in self._buffer:
-            line, self._buffer = self._buffer.split("\n", 1)
-            if line.strip():
-                self._logger.log(self._level, line)
+        self._busy = True
+        try:
+            while "\n" in self._buffer:
+                line, self._buffer = self._buffer.split("\n", 1)
+                if line.strip():
+                    self._logger.log(self._level, line)
+        finally:
+            self._busy = False
         return len(message)
 
     def flush(self) -> None:
@@ -88,6 +102,14 @@ def configure_logging() -> None:
     log_format = getattr(settings, "log_format", "text").lower()
 
     LOG_DIR.mkdir(parents=True, exist_ok=True)
+
+    # A Windows console is often cp1252: a reply with a character it lacks would make every console write
+    # fail. Keep the encoding but escape what it can't show.
+    for stream in (sys.__stdout__, sys.__stderr__):
+        try:
+            stream.reconfigure(errors="backslashreplace")
+        except (AttributeError, ValueError):
+            pass
 
     if log_format == "json":
         # JSON format for production log aggregation (ELK, CloudWatch, etc.)

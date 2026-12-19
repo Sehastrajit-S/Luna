@@ -56,6 +56,8 @@ class Settings(BaseSettings):
     app_name: str = "Luna"
     host: str = "127.0.0.1"
     port: int = 8899
+    # Where your other devices reach this server, e.g. https://my-server.tailnet.ts.net:8899. Empty = this computer only.
+    public_url: str = ""
     debug: bool = False
 
     # ── Logging ───────────────────────────────────────────────────────────────
@@ -70,6 +72,12 @@ class Settings(BaseSettings):
     ollama_base_url: str = "http://127.0.0.1:11434"
     ollama_model: str = "qwen2.5:7b"
     ollama_embed_model: str = "nomic-embed-text"
+    # Kiwix serving the Library's reference collections (Wikipedia, WikiMed, iFixit, …); see docs/library.md.
+    kiwix_url: str = "http://127.0.0.1:8098"
+    # Eval scripts (tests/evals) tag requests with X-Luna-Eval. Only the throwaway eval backend that
+    # tests/evals/run.py starts accepts them: an eval run against the live Luna once saved its test
+    # sentences ("my dog is Quillon", "I'm allergic to cashews") as real memories.
+    accept_eval_traffic: bool = False
     # Ollama server for embeddings when it differs from the chat server (blank = ollama_base_url).
     ollama_embed_base_url: str = ""
 
@@ -80,6 +88,10 @@ class Settings(BaseSettings):
     llm_ollama_servers: str = ""        # comma-separated base URLs; earlier wins ties (blank = ollama_base_url)
     llm_model_preference: str = ""      # comma-separated Ollama model names, best first (unlisted: by size)
     llm_fallback_provider: str = "openai-compatible"
+    # Cloud providers to try, in order, when the local model fails mid-request, e.g.
+    # "openai-compatible,anthropic". Empty = only llm_fallback_provider, and only with
+    # llm_auto_select on. Chats are never sent to a provider that isn't listed here.
+    llm_fallback_chain: str = ""
     llm_select_interval: int = 60       # seconds between probes
     llm_thinking_budget: int = 4096     # extra output tokens for thinking-only models (their reasoning counts too)
 
@@ -139,8 +151,12 @@ class Settings(BaseSettings):
     embedding_provider: str = "ollama"
 
     # ── Voice: STT & TTS ──────────────────────────────────────────────────────
-    # tts_provider: edge (free, local, default) | elevenlabs (cloud, higher quality, paid)
+    # tts_provider: local (Kokoro on the GPU node, free) | edge (free, Microsoft's online voices)
+    #               | elevenlabs (cloud, paid) | pyttsx3
     tts_provider: str = "edge"
+    # Local TTS: scripts/tts_server.py on the GPU PC (Kokoro-82M). Voices: af_heart, af_bella, bf_emma, am_michael…
+    tts_local_url: str = "http://127.0.0.1:8880"
+    tts_local_voice: str = "af_heart"
     # stt_provider: whisper (free, local, default) | elevenlabs (cloud Scribe model)
     stt_provider: str = "whisper"
     # Local STT (faster-whisper). distil-large-v3.5: best English accuracy in the
@@ -148,6 +164,9 @@ class Settings(BaseSettings):
     stt_model: str = "distil-large-v3.5"
     stt_cpu_model: str = "distil-small.en"
     stt_language: str = "en"
+    # Speech-to-text on the GPU PC (scripts/tts_server.py POST /transcribe), tried first; the local model is the
+    # fallback. Empty = local only. This server has no NVIDIA GPU, so local means the slow CPU model.
+    stt_remote_url: str = ""
     # elevenlabs.io → Profile → API keys
     elevenlabs_api_key: str = ""
     # elevenlabs.io → Voices → pick a voice → copy its Voice ID (default = "Rachel")
@@ -204,6 +223,9 @@ class Settings(BaseSettings):
     max_conversation_history: int = 30
     memory_retrieval_count: int = 6
     fact_extraction_interval: int = 5
+    # Most active facts kept. Nightly upkeep retires the least important, stalest ones above
+    # this (who you are and who is in your life are never retired). 0 = no limit.
+    memory_max_facts: int = 1500
 
     # ── Auth & access ─────────────────────────────────────────────────────────
     # Production: set to a long random string; used to sign per-user JWT tokens.
@@ -236,8 +258,32 @@ class Settings(BaseSettings):
     discord_public_key: str = ""           # for signature verification
     # Slack: set bot token + signing secret; Events API → /api/channels/slack
     slack_bot_token: str = ""
+    slack_user_token: str = ""              # xoxp-…: only Slack search; search.messages refuses bot tokens
     slack_signing_secret: str = ""
     slack_default_channel: str = ""         # Optional channel ID for history lookup
+    # You, on each channel: "telegram:<your user id>,discord:<your user id>". These senders get the
+    # full Luna (memory, tools, personality, a saved conversation); everyone else gets plain chat only.
+    channel_owner_ids: str = ""
+    # Other senders: "pair" = a pairing code the owner approves, no model call until then;
+    # "chat" = plain chat (no memory or tools); "ignore" = a fixed one-line reply, no model call.
+    # "auto" = chat in the business variant (a team bot), pair otherwise. Approved senders each get
+    # their own guest agent (own history and notes, sandboxed tools, none of the owner's memory).
+    channel_stranger_mode: str = "auto"
+    # Guest agents' sandbox: Python runs in this Docker image with no network, capped memory and CPU.
+    sandbox_image: str = "python:3.12-alpine"
+    sandbox_timeout_seconds: int = 20
+    # WhatsApp Cloud API (Meta): webhook /api/channels/whatsapp
+    whatsapp_access_token: str = ""
+    whatsapp_phone_number_id: str = ""
+    whatsapp_app_secret: str = ""           # verifies X-Hub-Signature-256 on every webhook
+    whatsapp_verify_token: str = ""         # any string; Meta echoes it when you register the webhook
+    # Signal through signal-cli-rest-api (github.com/bbernhard/signal-cli-rest-api), polled by Luna
+    signal_api_url: str = ""                # e.g. http://127.0.0.1:8080
+    signal_number: str = ""                 # the bot's registered number, e.g. +15551234567
+    # Telegram: the secret_token given to setWebhook; Telegram sends it back on every update.
+    telegram_webhook_secret: str = ""
+    # Generic /api/channels/webhook: callers send it in the X-Luna-Webhook-Secret header.
+    channel_webhook_secret: str = ""
     # GitHub: PAT for API calls, webhook secret for event signature verification
     github_token: str = ""                  # Personal Access Token (repo scope)
     github_webhook_secret: str = ""         # Secret set in GitHub webhook settings
@@ -250,6 +296,16 @@ class Settings(BaseSettings):
     jira_email: str = ""
     jira_api_token: str = ""
 
+    # Taiga (open source, self-hosted): Luna's local issue tracker. See docs/taiga.md.
+    taiga_base_url: str = ""                 # e.g. http://127.0.0.1:9000
+    taiga_username: str = ""                 # a Taiga user for Luna; its token stays in memory
+    taiga_password: str = ""
+    taiga_project: str = ""                  # default project slug, e.g. luna-bugs
+    taiga_public_url: str = ""               # address for links people open, when the API one is local-only
+    # Self-health: Luna files her own failures on Taiga; code bugs go to the server's Claude Code fixer.
+    self_health_enabled: bool = True
+    self_health_project: str = "luna-self-health"
+
     # Enterprise workflow defaults
     enterprise_workflow_workspace_root: str = str(BASE_DIR)
     # Your code project folders (";"-separated). Luna may read files in them (never write),
@@ -258,6 +314,12 @@ class Settings(BaseSettings):
     # Browser profile Luna opens websites in (name, account or email domain, e.g. "Work" or "acme").
     # Empty: the profile the browser used last. See server/services/browser_open.py.
     browser_profile: str = ""
+    # Luna's own browser (Playwright MCP, its own saved profile in data/luna-browser/profile).
+    # See server/services/luna_browser.py.
+    luna_browser_channel: str = "chrome"        # chrome, msedge, or chromium (Playwright's own build)
+    luna_browser_headless: bool = True          # runs out of sight; "log in to <site>" opens a window
+    luna_browser_idle_s: int = 600              # close it after this long unused
+    luna_browser_node: str = ""                 # node.exe; empty finds it on PATH or in common folders
     enterprise_workflow_base_branch: str = "main"
     enterprise_workflow_test_command: str = "python -W ignore -m unittest discover -s tests/tools -p \"test_*.py\" -v"
 
@@ -280,8 +342,11 @@ class Settings(BaseSettings):
     # Compares one product's price at Walmart, Costco, Target, Sam's Club and
     # Safeway. Free key at serpapi.com (100 searches/month).
     serpapi_api_key: str = ""
-    # Where prices are looked up, as SerpApi expects it: "Phoenix, Arizona, United States".
+    # Where prices are looked up, as SerpApi expects it: "Austin, Texas, United States".
     shopping_location: str = ""
+    # Part of the Windows audio output name of the speaker in your bathroom ("Bathroom", "JBL").
+    # When set, going for a shower with music on, Luna offers to move the music there.
+    bathroom_speaker: str = ""
     # Searches one comparison may use: 1 general + follow-ups for stores it missed.
     shopping_max_searches: int = 3
 
@@ -359,6 +424,10 @@ class Settings(BaseSettings):
     rl_learning_rate: float = 0.08
     rl_decay: float = 0.995
 
+    def public_base_url(self) -> str:
+        """The address for links opened on another device, without a trailing slash."""
+        return (self.public_url or "").strip().rstrip("/") or f"http://127.0.0.1:{self.port}"
+
     @field_validator("debug", mode="before")
     @classmethod
     def parse_debug_mode(cls, value):
@@ -376,7 +445,52 @@ class Settings(BaseSettings):
         extra = "ignore"
 
 
+# Tokens Luna gets at runtime from an OAuth sign-in. They live on the data volume and are
+# applied over the environment: in Docker, compose's env_file passes the *old* token as an
+# environment variable, which beats .env and would also be lost when the image is rebuilt,
+# so a fresh sign-in never stuck. Only these machine-managed keys are kept here.
+RUNTIME_SECRETS_PATH = DATA_DIR / "runtime_secrets.json"
+RUNTIME_SECRET_KEYS = frozenset({
+    "google_workspace_refresh_token", "google_workspace_access_token",
+    "microsoft_workspace_refresh_token", "microsoft_workspace_access_token",
+})
+
+
+def _runtime_secrets() -> dict[str, str]:
+    import json
+
+    try:
+        data = json.loads(RUNTIME_SECRETS_PATH.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return {k: str(v) for k, v in data.items() if k in RUNTIME_SECRET_KEYS and isinstance(v, str) and v}
+
+
+def _apply_runtime_secrets(target: "Settings") -> None:
+    for key, value in _runtime_secrets().items():
+        setattr(target, key, value)
+
+
+def save_runtime_secret(key: str, value: str) -> None:
+    """Persist an OAuth token on the data volume and use it now."""
+    import json
+
+    if key not in RUNTIME_SECRET_KEYS:
+        raise ValueError(f"{key} isn't a runtime secret")
+    data = _runtime_secrets()
+    data[key] = value
+    tmp = RUNTIME_SECRETS_PATH.with_suffix(".tmp")
+    tmp.write_text(json.dumps(data, indent=2), encoding="utf-8")
+    try:
+        os.chmod(tmp, 0o600)
+    except OSError:
+        pass
+    os.replace(tmp, RUNTIME_SECRETS_PATH)
+    setattr(settings, key, value)
+
+
 settings = Settings()
+_apply_runtime_secrets(settings)
 
 
 def reload_settings() -> None:
@@ -387,6 +501,7 @@ def reload_settings() -> None:
             setattr(settings, field, getattr(fresh, field))
         except Exception:
             pass
+    _apply_runtime_secrets(settings)
 
 
 def write_env_value(key: str, value: str) -> None:

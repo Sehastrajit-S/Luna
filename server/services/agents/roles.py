@@ -69,7 +69,7 @@ ROLE_DEFINITIONS: dict[AgentRole, RoleDefinition] = {
             "uncertain, label it as such. Output 3-7 bullet points followed by a "
             "list of source URLs.  Keep your output under 300 words."
         ),
-        allowed_tools=["web_search", "web_research", "web_fetch", "dataset_search"],
+        allowed_tools=["web_search", "web_research", "deep_research", "web_fetch", "dataset_search"],
         temperature=0.2,
     ),
     AgentRole.PLANNER: RoleDefinition(

@@ -282,7 +282,9 @@
           body: JSON.stringify({ approved }),
         })
         if (!response.ok) throw new Error(await errorMessage(response))
-        box.replaceChildren(el('p', 'rc-confirm-text is-answered', approved ? '✓ You allowed this.' : '✕ You said no.'))
+        const answer = el('p', 'rc-confirm-text is-answered', approved ? ' You allowed this.' : ' You said no.')
+        answer.prepend(window.lunaIcon.node(approved ? 'check' : 'x'))
+        box.replaceChildren(answer)
         setStatus(row, 'working', 'Working')
       } catch (error) {
         box.replaceChildren(el('p', 'rc-confirm-text is-error', error.message))
@@ -330,7 +332,7 @@
         const box = row.querySelector(`.rc-confirm[data-confirm-id="${CSS.escape(String(event.confirm_id || ''))}"]`)
         if (box && box.querySelector('button:not(:disabled)')) {
           box.replaceChildren(el('p', 'rc-confirm-text is-error',
-            event.approved ? '✓ Allowed on the device.' : 'No answer in time, so it wasn’t done. Ask again when you’re ready.'))
+            event.approved ? 'Allowed on the device.' : 'No answer in time, so it wasn’t done. Ask again when you’re ready.'))
           setStatus(row, 'working', 'Working')
         }
         break

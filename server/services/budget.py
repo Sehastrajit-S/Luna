@@ -26,10 +26,11 @@ FIXED_CATEGORIES = {"housing", "bills"}     # paid once a month; not extrapolate
 
 # Seeded the first time the budget is opened. Limits start unset (0) — the
 # user's budget is theirs to set, not ours to guess.
+# Icon names come from the desktop UI's icons.js (lunaIcon.BUDGET).
 DEFAULT_CATEGORIES = [
-    ("Groceries", "🛒"), ("Dining", "🍽️"), ("Transport", "🚗"), ("Housing", "🏠"),
-    ("Bills", "💡"), ("Shopping", "🛍️"), ("Health", "💊"), ("Entertainment", "🎬"),
-    ("Other", "📦"),
+    ("Groceries", "cart"), ("Dining", "dining"), ("Transport", "car"), ("Housing", "home"),
+    ("Bills", "bulb"), ("Shopping", "bag"), ("Health", "health"), ("Entertainment", "film"),
+    ("Other", "box"),
 ]
 
 
@@ -142,7 +143,7 @@ def summary(db: Session, month: str | None = None, today: date | None = None) ->
         for c in cats
     ]
     if spent_by.get(None):
-        categories.append({"id": None, "name": "Uncategorized", "icon": "•", "limit": 0,
+        categories.append({"id": None, "name": "Uncategorized", "icon": "tag", "limit": 0,
                            "spent": dollars(spent_by[None])})
     budget_cents = sum(c.limit_cents for c in cats)
 

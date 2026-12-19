@@ -1,8 +1,79 @@
-"""JSON tool call extraction and stripping from LLM response text."""
+"""Tool calls a model wrote into its reply text: finding them, and removing them from what is shown or spoken.
+
+The one place that knows every text format small models use:
+  - legacy:  {"tool_call": {"tool": "x", "args": {...}}}  and  [TOOL_CALL: {"tool": "x", ...}]
+  - tagged:  <tool_call>{"name": "x", "arguments": {...}}</tool_call>   (Qwen/Hermes chat templates)
+  - bracket: [message_contact app="whatsapp" text="Hi"]                (needs the known tool names)
+  - bare:    a reply that is only {"name": "x", "arguments": {...}}     (needs the known tool names)
+Native tool calling (server/services/llm/tool_calling.py) uses this as its fallback.
+"""
 import json
 import logging
+import re
 
 logger = logging.getLogger(__name__)
+
+_TAGGED_RE = re.compile(r"<tool_call>\s*(\{.*?\})\s*</tool_call>", re.DOTALL)
+_BRACKET_RE = re.compile(r"\[([a-z][a-z0-9_]{2,40})((?:\s+[a-z_]+\s*=\s*(?:\"[^\"]*\"|'[^']*'))+)\s*\]")
+_BRACKET_ARG_RE = re.compile(r"([a-z_]+)\s*=\s*(?:\"([^\"]*)\"|'([^']*)')")
+
+
+def parse_arguments(raw) -> dict:
+    """Tool arguments as a dict, whether the model gave a dict or a JSON string."""
+    if isinstance(raw, dict):
+        return raw
+    if isinstance(raw, str) and raw.strip():
+        try:
+            value = json.loads(raw)
+            return value if isinstance(value, dict) else {}
+        except ValueError:
+            return {}
+    return {}
+
+
+def _tagged_calls(text: str) -> list[tuple[str, dict]]:
+    calls = []
+    for match in _TAGGED_RE.finditer(text or ""):
+        try:
+            data = json.loads(match.group(1))
+        except ValueError:
+            continue
+        name = str(data.get("name") or "") if isinstance(data, dict) else ""
+        if name:
+            calls.append((name, parse_arguments(data.get("arguments"))))
+    return calls
+
+
+def find_text_tool_calls(text: str, known_tools: set[str]) -> tuple[str, list[tuple[str, dict]]]:
+    """(text with the calls removed, [(tool name, args)]) for calls to known tools written as text."""
+    text = text or ""
+    tagged = [(n, a) for n, a in _tagged_calls(text) if n in known_tools]
+    if tagged:
+        return _TAGGED_RE.sub("", text).strip(), tagged
+
+    legacy = parse_tool_call_json(text)
+    if legacy and legacy.get("tool") in known_tools:
+        return strip_tool_call_json(text).strip(), [(legacy["tool"], parse_arguments(legacy.get("args")))]
+
+    # [message_contact app="whatsapp" text="Hi" to="Arjun"]: seen live from the local model.
+    bracket = []
+    for match in _BRACKET_RE.finditer(text):
+        name = match.group(1)
+        args = {k: v1 or v2 for k, v1, v2 in _BRACKET_ARG_RE.findall(match.group(2))}
+        if name in known_tools and args:
+            bracket.append((name, args))
+    if bracket:
+        return _BRACKET_RE.sub("", text).strip(), bracket
+
+    stripped = text.strip()
+    if stripped.startswith("{") and stripped.endswith("}"):
+        try:
+            data = json.loads(stripped)
+        except ValueError:
+            data = None
+        if isinstance(data, dict) and data.get("name") in known_tools:
+            return "", [(data["name"], parse_arguments(data.get("arguments") or data.get("parameters")))]
+    return text, []
 
 
 def _scan_json_object(text: str, start: int) -> int | None:
@@ -66,12 +137,17 @@ def parse_tool_call_json(response: str) -> dict | None:
             except (json.JSONDecodeError, ValueError):
                 pass
         idx = response.find(bracket_marker, idx + 1)
+
+    tagged = _tagged_calls(response)
+    if tagged:
+        name, args = tagged[0]
+        return {"tool": name, "args": args}
     return None
 
 
 def strip_tool_call_json(response: str) -> str:
-    """Remove tool_call JSON blocks from visible text."""
-    result = response
+    """Remove tool calls written as text (legacy JSON and <tool_call> tags) from visible or spoken text."""
+    result = _TAGGED_RE.sub(" ", response or "")
     bracket_marker = '[TOOL_CALL:'
     idx = result.find(bracket_marker)
     while idx != -1:

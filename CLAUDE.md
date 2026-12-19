@@ -23,14 +23,16 @@ The expected agent behavior is to plan the work, gather context across tools, ma
 
 Use these existing Luna pieces before adding new abstractions:
 
-- Agent/planner: `server/services/planner/`, `server/services/task_planner.py`, `server/services/agent_tasks.py`
+- Agent/planner: `server/services/agent_loop/` (main tool-calling loop), `server/services/task_planner.py` (plans on the single-shot path), `server/services/agents/` (multi-agent Crew mode), `server/services/agent_tasks.py`
 - Tool router and permissions: `server/services/tool_registry.py`, `server/services/tool_runner/`, `server/services/permission_manager.py`, `server/services/audit_log.py`
 - Memory: `server/services/memory_manager/`, `server/services/memory_graph/`, `server/mcp/server_memory.py`
 - Coding agent: `server/services/coding/`, `server/skills/coding-agent/`
 - GitHub: `server/services/github.py`, `server/mcp/server_github.py`
+- Taiga (local, self-hosted issue tracker): `server/services/taiga.py`, `server/mcp/server_taiga.py`, setup in `docs/taiga.md`
 - Google Workspace/Gmail/Drive/Calendar: `server/services/workspace_integrations/google.py`, `server/mcp/server_google.py`, `server/skills/workspace-suite/`
 - Microsoft 365: `server/services/workspace_integrations/microsoft.py`, `server/mcp/server_microsoft.py`
 - Slack channel ingestion/replies: `server/routers/channels.py`, `server/services/channel_bridge.py`
+- Luna's own browser (Playwright MCP client, own saved logins, runs headless): `server/services/luna_browser.py`, tools `luna_browser_*`
 - MCP servers: `server/mcp/`
 - Observability primitives: audit log, telemetry, health routes, and tool result verification.
 
@@ -75,6 +77,11 @@ Luna already exposes FastMCP servers that Claude Desktop can launch over stdio. 
     "luna-github": {
       "command": "python",
       "args": ["-m", "server.mcp.server_github"],
+      "cwd": "E:/Luna"
+    },
+    "luna-taiga": {
+      "command": "python",
+      "args": ["-m", "server.mcp.server_taiga"],
       "cwd": "E:/Luna"
     },
     "luna-google": {
@@ -130,7 +137,7 @@ Use the repo's existing checks first:
 ```bash
 npm run test:smoke
 npm run test:tools
-npm run build --workspace=frontend
+npm run build
 ```
 
 For backend-only changes, also run targeted Python tests or import checks when available. For docs-only Claude instruction changes, `git diff --check` is sufficient.

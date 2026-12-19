@@ -15,11 +15,11 @@
   if (!root) return
 
   const VIEWS = [
-    { key: 'today', name: 'Today', icon: '☀' },
-    { key: 'upcoming', name: 'Upcoming', icon: '◷' },
-    { key: 'anytime', name: 'Anytime', icon: '◇' },
-    { key: 'all', name: 'All tasks', icon: '☰' },
-    { key: 'completed', name: 'Completed', icon: '✓' },
+    { key: 'today', name: 'Today', icon: 'sun' },
+    { key: 'upcoming', name: 'Upcoming', icon: 'clock' },
+    { key: 'anytime', name: 'Anytime', icon: 'diamond' },
+    { key: 'all', name: 'All tasks', icon: 'list' },
+    { key: 'completed', name: 'Completed', icon: 'check' },
   ]
   const PRIORITY_RANK = { high: 0, medium: 1, low: 2 }
   const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday']
@@ -139,7 +139,9 @@
       b.setAttribute('aria-selected', String(key === view))
       const count = key === 'completed' ? completedTotal : tasks.filter(t => inView(t, key)).length
       const overdue = key === 'today' ? tasks.filter(isOverdue).length : 0
-      b.append(el('span', 'tk-view-icon', icon), el('span', 'tk-view-name', name),
+      const glyph = el('span', 'tk-view-icon', icon === '#' ? '#' : null)
+      if (icon !== '#') glyph.append(window.lunaIcon.node(icon))
+      b.append(glyph, el('span', 'tk-view-name', name),
         el('span', `tk-view-count${overdue ? ' is-overdue' : ''}`, count ? String(count) : ''))
       b.addEventListener('click', () => { view = key; render(); $('tk-add-input').focus({ preventScroll: true }) })
       nav.append(b)

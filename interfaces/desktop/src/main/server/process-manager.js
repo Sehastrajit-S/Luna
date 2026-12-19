@@ -18,7 +18,9 @@ const HOST = '127.0.0.1'
 const PORT = 8899
 const HEALTH_URL = `http://${HOST}:${PORT}/api/system/health`
 const HEALTH_INTERVAL_MS = 10_000
-const STARTUP_GRACE_MS = 60_000
+// The first start after an install loads every library uncached: minutes on a slow or busy PC.
+// Until the server has answered once it counts as still starting, not as hung.
+const STARTUP_GRACE_MS = 300_000
 const MAX_HEALTH_FAILURES = 3
 const MAX_RESTARTS = 5
 const RESTART_DELAY_MS = [1000, 2000, 4000, 8000, 16000]
@@ -28,6 +30,7 @@ let spawnOpts = null
 let spawnedAt = 0
 let restarts = 0
 let healthFailures = 0
+let answered = false                 // this server process has passed a health check
 let healthTimer = null
 let intentionalShutdown = false
 
@@ -65,12 +68,14 @@ function resolvePython(cwd) {
 
 async function healthCheck() {
   if (intentionalShutdown || !child) return
-  if (Date.now() - spawnedAt < STARTUP_GRACE_MS) return
-  if (await probeHealth()) {
+  const ok = await probeHealth()
+  if (ok) {
+    answered = true
     healthFailures = 0
     restarts = 0
     return
   }
+  if (!answered && Date.now() - spawnedAt < STARTUP_GRACE_MS) return
   healthFailures += 1
   logger.warn(`Backend health check failed (${healthFailures}/${MAX_HEALTH_FAILURES})`)
   if (healthFailures >= MAX_HEALTH_FAILURES && child) {
@@ -85,6 +90,7 @@ function launch() {
   logger.info(`Starting backend: ${pythonBin} ${scriptPath}`)
   spawnedAt = Date.now()
   healthFailures = 0
+  answered = false
   child = spawn(pythonBin, [scriptPath], {
     cwd,
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -164,7 +170,7 @@ function isRunning() {
  * the window waits for this so its first requests don't fail.
  * onSlow fires once if it's still waiting after slowAfterMs.
  */
-async function waitUntilHealthy({ timeoutMs = 120_000, slowAfterMs = 2500, onSlow = () => {} } = {}) {
+async function waitUntilHealthy({ timeoutMs = STARTUP_GRACE_MS, slowAfterMs = 2500, onSlow = () => {} } = {}) {
   const started = Date.now()
   let warned = false
   while (Date.now() - started < timeoutMs) {

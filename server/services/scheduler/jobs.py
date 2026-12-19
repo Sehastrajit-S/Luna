@@ -5,6 +5,7 @@ from datetime import datetime, timedelta
 from sqlalchemy.orm import Session
 from server.models.database import SessionLocal, CalendarEvent, Task, ProactiveLog, Message
 from server.services.conversations import saved_conversation_ids
+from server.services.llm import gpu_priority
 from server.services.scheduler.notifications import send_windows_notification, proactive_queue
 
 _VISION_CHECKIN_SYSTEM = (
@@ -62,6 +63,8 @@ def vision_aware_checkin():
     calendar, conversation) and let the LLM decide whether the specific moment
     warrants Luna initiating. Pushes immediately to the SSE bus.
     """
+    if gpu_priority.pc_in_game():
+        return
     db: Session = SessionLocal()
     try:
         now = datetime.utcnow()
@@ -286,19 +289,78 @@ def sync_spotify_activity():
         db.close()
 
 
+def check_deliveries():
+    """While a delivery is being waited on, read Gmail for 'delivered' or a new ETA."""
+    db: Session = SessionLocal()
+    try:
+        from server.services import delivery_watch
+        loop = asyncio.new_event_loop()
+        try:
+            loop.run_until_complete(delivery_watch.check(db))
+        finally:
+            loop.close()
+    except Exception as e:
+        print(f"[activity] Delivery check failed: {e}")
+    finally:
+        db.close()
+
+
+def learn_quiet_conversations():
+    """Every few minutes: conversations that went quiet are learned from once (facts + summary), whatever their
+    length. Only conversations from the last day, so it never wakes the PC's model for anything old."""
+    if gpu_priority.pc_in_game():
+        return
+    db: Session = SessionLocal()
+    try:
+        from server.services.chat_background import learn_from_quiet_conversations
+        loop = asyncio.new_event_loop()
+        try:
+            loop.run_until_complete(learn_from_quiet_conversations(db))
+        finally:
+            loop.close()
+    except Exception as e:                       # noqa: BLE001 — a background job must never crash the scheduler
+        print(f"[memory] Learning from quiet conversations failed: {e}")
+    finally:
+        db.close()
+
+
+def audit_memory():
+    """Nightly: Luna reviews her memory: junk and duplicates fixed, doubtful memories flagged for the user."""
+    db: Session = SessionLocal()
+    try:
+        from server.services.memory_manager.audit import audit
+        audit(db)
+    except Exception as e:                       # noqa: BLE001 — a background job must never crash the scheduler
+        print(f"[memory] Memory audit failed: {e}")
+    finally:
+        db.close()
+
+
+def write_journal():
+    """Nightly: the day that ended goes into the Library's Journal shelf (and last week's roll-up on Mondays)."""
+    db: Session = SessionLocal()
+    try:
+        from server.services.journal import write_journal as _write
+        _write(db)
+    except Exception as e:                       # noqa: BLE001 — a background job must never crash the scheduler
+        print(f"[memory] Writing the journal failed: {e}")
+    finally:
+        db.close()
+
+
 def daily_memory_compaction():
-    """Merge redundant/duplicate facts once a day at 3am."""
+    """Overnight consolidation at 3am: repeats become habits, yesterday becomes an episode, duplicates merge."""
     db: Session = SessionLocal()
     try:
         from server.services.memory_manager import MemoryManager
         manager = MemoryManager(db)
         loop = asyncio.new_event_loop()
-        removed = loop.run_until_complete(manager.compact_facts())
+        report = loop.run_until_complete(manager.consolidate())
         loop.close()
-        if removed > 0:
-            print(f"[memory] Compaction complete — removed {removed} redundant facts.")
+        print(f"[memory] Consolidated: {len(report['habits'])} new habit(s), "
+              f"day episode {'kept' if report['day'] else 'none'}, {report['merged']} redundant facts removed.")
     except Exception as e:
-        print(f"[memory] Compaction failed: {e}")
+        print(f"[memory] Consolidation failed: {e}")
     finally:
         db.close()
 
@@ -363,6 +425,10 @@ def state_aware_proactive():
     when the state warrants it. Runs every 10 minutes alongside the existing
     companion_check_in, but state-specific messaging takes priority.
     """
+    from server.services import day_status
+
+    if day_status.hold_nudges():           # sick: no "should I set a sleep reminder?" check-ins
+        return
     db: Session = SessionLocal()
     try:
         from server.services.state_engine import state_engine
@@ -432,6 +498,12 @@ def companion_check_in():
     Let Luna initiate after a quiet stretch — message is LLM-generated from
     recent conversation context so it never repeats the same static line.
     """
+    if gpu_priority.pc_in_game():
+        return
+    from server.services import day_status
+
+    if day_status.hold_nudges():           # sick: let them rest
+        return
     db: Session = SessionLocal()
     try:
         now = datetime.utcnow()
@@ -578,12 +650,15 @@ def mine_behavioral_patterns():
             manager = MemoryManager(mem_db)
             loop = asyncio.new_event_loop()
             saved = 0
+            # Each run sees the last 30 days, so its patterns are the current truth: earlier mined patterns that
+            # no longer hold are retired (they piled up before: "most active around 3pm", "... 5pm", "... 11pm").
+            active = mem_db.query(Fact).filter(Fact.source == "pattern_mining", Fact.is_active == True).all()  # noqa: E712
+            for old in active:
+                if old.content not in patterns:
+                    old.is_active = False
+            mem_db.commit()
             for pattern in patterns:
-                already = mem_db.query(Fact).filter(
-                    Fact.content.ilike(f"%{pattern[:35]}%"),
-                    Fact.is_active == True,
-                    Fact.category == "behavior",
-                ).first()
+                already = any(old.content == pattern for old in active)
                 if not already:
                     loop.run_until_complete(
                         manager.store_fact(
@@ -611,6 +686,8 @@ def proactive_commitment_followup():
     exams, appointments, etc.). If the event has likely passed, generate a follow-up.
     Throttled to one follow-up per 24 hours.
     """
+    if gpu_priority.pc_in_game():
+        return
     db: Session = SessionLocal()
     try:
         now = datetime.utcnow()

@@ -643,7 +643,12 @@ class VoiceService:
 
     _TTS_NAMES: dict = {}
 
+    # Emojis and the marks that join them: shown in replies, never read out ("party popper").
+    _EMOJI = re.compile("[\U0001F000-\U0001FAFF\u2600-\u27BF\u2B00-\u2BFF\u2300-\u23FF\U000E0020-\U000E007F\u200D\u20E3\uFE0F]+")
+
     def _tts_normalize(self, text: str) -> str:
+        text = re.sub(r"[ \t]+([.,!?;:])", r"\1", self._EMOJI.sub(" ", text))
+        text = re.sub(r"[ \t]{2,}", " ", text).strip()
         for name, phonetic in self._TTS_NAMES.items():
             text = re.sub(rf'\b{re.escape(name)}\b', phonetic, text, flags=re.IGNORECASE)
         return text
@@ -653,7 +658,11 @@ class VoiceService:
     def _speak(self, text: str):
         from server.config import settings
 
+        if not self._tts_normalize(text):
+            return                        # only emojis: nothing to say
         engines = []
+        if settings.tts_provider == "local":
+            engines.append(self._speak_local)
         if settings.tts_provider == "elevenlabs" and settings.elevenlabs_api_key:
             engines.append(self._speak_elevenlabs)
         engines.append(self._speak_edge)
@@ -676,6 +685,13 @@ class VoiceService:
         from server.config import settings
 
         text = self._tts_normalize(text)
+        if not text:
+            return None
+        if settings.tts_provider == "local":
+            try:
+                return self._synthesize_local(text)
+            except Exception as e:
+                print(f"[voice] local TTS failed ({e}), falling back to edge-tts")
         if settings.tts_provider == "elevenlabs" and settings.elevenlabs_api_key:
             try:
                 return self._synthesize_elevenlabs(text)
@@ -745,6 +761,32 @@ class VoiceService:
             mp3 = f.name
             f.write(resp.content)
         return mp3
+
+    def _synthesize_local(self, text: str) -> str:
+        """Kokoro on the GPU PC (scripts/tts_server.py) — returns a wav path."""
+        import httpx
+        from server.config import settings
+
+        resp = httpx.post(
+            f"{settings.tts_local_url.rstrip('/')}/speak",
+            json={"text": text, "voice": settings.tts_local_voice},
+            # On the LAN a sentence takes ~0.2 s; if the PC is off, fall back quickly.
+            timeout=httpx.Timeout(connect=2.0, read=10.0, write=5.0, pool=2.0),
+        )
+        resp.raise_for_status()
+        with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as f:
+            f.write(resp.content)
+            return f.name
+
+    def _speak_local(self, text: str):
+        path = self._synthesize_local(self._tts_normalize(text))
+        try:
+            self._play_mp3(path)            # pygame plays wav too
+        finally:
+            try:
+                os.unlink(path)
+            except OSError:
+                pass
 
     def _synthesize_edge(self, text: str) -> str:
         """Raw edge-tts synthesis — expects already-normalized text, returns mp3 path."""

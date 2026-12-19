@@ -9,8 +9,10 @@ import asyncio
 import json
 import logging
 import re
+import sys
 
 from server.config import settings
+from server.services.chat_pipeline.app_context import again, own_words, plain_request
 from server.services.command_parser import (
     parse_user_launch_request,
     parse_user_spotify_request,
@@ -20,6 +22,7 @@ from server.services.command_parser import (
 from server.services.command_parser.clock import answer_clock_question, parse_clock_question
 from server.services.command_parser.research import (
     extract_explicit_web_search_query,
+    is_factual_lookup,
     is_search_request,
     refers_to_own_content,
 )
@@ -62,7 +65,36 @@ async def dispatch_direct_commands(ctx: ChatContext) -> None:
     Detect and handle direct commands that bypass LLM generation.
     Sets ctx.dispatched = True if handled.
     """
-    msg = ctx.user_message
+    from server.services import read_only_turn
+    if read_only_turn.active.get():
+        return                                   # a read-only turn (self-test) never runs a direct command
+
+    # Keyword shortcuts look only at the user's own words, never at context an app appended (camera notes).
+    msg = again(plain_request(own_words(ctx.user_message)), getattr(ctx, "history", None) or [])
+    # "Actually make it 6" → "Remind me to buy groceries tomorrow at 6 PM": everything below gets the full request.
+    if not ctx.attachment_ids and not getattr(ctx, "skill", ""):
+        from server.services.chat_pipeline.followups import change_time, set_reminder, write_out
+        if not getattr(ctx, "is_business", False) and set_reminder(ctx, msg):
+            return
+        full = await write_out(msg, getattr(ctx, "history", None) or [])
+        if full and change_time(ctx, full, msg):
+            return
+        if full:
+            ctx.user_message = full + ctx.user_message[len(own_words(ctx.user_message)):]
+            if getattr(ctx, "messages", None):
+                ctx.messages[-1] = {**ctx.messages[-1], "content": ctx.user_message}
+            msg = full
+
+    # ── "Pull up the Luna dashboard on the server", "show me the infra hub" → the server's own screen ──
+    from server.services import engine_status
+    wanted = None if getattr(ctx, "is_business", False) else engine_status.parse(msg)
+    if wanted:
+        ctx.dispatched = True
+        ctx.direct_command_type = f"server_screen:{wanted}"
+        ctx.had_tool_call = True
+        ctx.tool_succeeded, ctx.full_response = await engine_status.show(wanted, getattr(ctx.conv, "id", None))
+        ctx.full_response_parts = [ctx.full_response]
+        return
 
     # ── Research (explicit /research command only) ────────────────────────────
     # Checked first so an explicit command is never captured by a keyword fast
@@ -72,10 +104,12 @@ async def dispatch_direct_commands(ctx: ChatContext) -> None:
         ctx.dispatched = True
         ctx.direct_command_type = "research"
         ctx.had_tool_call = True
-        tc = {"tool": "web_research", "args": {"query": direct_research_query}, "speak": ""}
+        # Deep research plans, reads and writes its own cited report, so it isn't re-summarised:
+        # another pass would only cost time and risk dropping citations.
+        tc = {"tool": "deep_research", "args": {"question": direct_research_query}, "speak": ""}
         result = await execute_tool_call(tc, ctx.db, ctx.conv.id)
-        ctx.tool_succeeded = "fail" not in result and "error" not in result
-        ctx.full_response = await verify_tool_result("web_research", {"query": direct_research_query}, result, msg)
+        ctx.tool_succeeded = not result.lower().startswith(("error", "failed", "i couldn't find usable sources"))
+        ctx.full_response = result
         ctx.full_response_parts = [ctx.full_response]
         return
 
@@ -172,15 +206,54 @@ async def dispatch_direct_commands(ctx: ChatContext) -> None:
         if forced is None:
             logger.info("Ignoring unknown skill from the + menu: %r", picked[:64])
 
+    # ── "Open Slack on my PC", "pull up live news on the computer" → done on the PC ──
+    # Before the news shortcut: "the latest news on my PC" is for the PC's screen, not this chat.
+    if not ctx.is_business and forced is None and not has_files:
+        from server.services import pc_control
+
+        pc_cmd = pc_control.parse_open(msg)
+        if pc_cmd:
+            ctx.dispatched = True
+            ctx.direct_command_type = f"pc:{pc_cmd['action']}"
+            ctx.had_tool_call = True
+            ctx.full_response = await asyncio.to_thread(pc_control.run, pc_cmd)
+            ctx.tool_succeeded = not ctx.full_response.startswith(("I can't", "I couldn't"))
+            ctx.full_response_parts = [ctx.full_response]
+            return
+
     # ── "What's the news?" / "tech news" → headlines straight from the feeds ──
     # Left to the model, this turned into vague summaries of news-site homepages.
-    # News *about* something ("news about Tesla") still goes to the news-search skill.
+    # News *about* something ("news about Tesla", "AI news") is the same widget, searched for that topic.
     # A question about a linked page goes to the agent loop, which reads it
     # (grounding.linked_page) — never to a headlines shortcut or search skill.
     from server.services.agent_loop.grounding import linked_page
     asks_about_page = forced is None and not has_files and linked_page(request) is not None
     if forced is None and not has_files and not asks_about_page:
         from server.services import news_feed
+        channel = news_feed.live_request(request)
+        if channel:                                 # "live news" → the stream itself, playing in the reply
+            from server.routers.deskspace import CHANNELS
+            from server.services import widgets
+            ctx.dispatched = True
+            ctx.direct_command_type = f"live_news:{channel}"
+            ctx.had_tool_call = True
+            ctx.tool_succeeded = True
+            name = CHANNELS[channel][0]
+            ctx.full_response = (f"Live news: {name}"
+                                 + widgets.marker("live", channel=channel, channels=[{"key": k, "name": v[0]} for k, v in CHANNELS.items()])
+                                 + widgets.speak(f"Here's {name}."))
+            ctx.full_response_parts = [ctx.full_response]
+            return
+        topic = news_feed.topic_request(request)
+        if topic:                                   # "latest AI news" → the same widget, about that
+            ctx.dispatched = True
+            ctx.direct_command_type = "news:topic"
+            ctx.had_tool_call = True
+            stories = await news_feed.get_topic(topic, limit=12)
+            ctx.tool_succeeded = bool(stories)
+            ctx.full_response = news_feed.render_answer("", stories, category=news_feed.topic_category(topic))
+            ctx.full_response_parts = [ctx.full_response]
+            return
         news_category = news_feed.news_category_request(request)
         if news_category:
             ctx.dispatched = True
@@ -189,6 +262,32 @@ async def dispatch_direct_commands(ctx: ChatContext) -> None:
             stories = await news_feed.get_category(news_category, limit=12)
             ctx.tool_succeeded = bool(stories)
             ctx.full_response = news_feed.render_answer(news_category, stories)
+            ctx.full_response_parts = [ctx.full_response]
+            return
+
+    # ── A page to read and talk about, beside the chat ("pull up the Wikipedia page on black holes", a link) ──
+    if not ctx.is_business and forced is None and not has_files and not ctx.cli and not getattr(ctx, "voice", False):
+        from server.services import page_reader
+        asked = page_reader.request(request)
+        if asked and asked.get("site") == "":            # "I want their official website": of the page on screen
+            from server.services.session_state import page_title
+            asked = {"site": name} if (name := page_title(ctx.db, ctx.conv.id)) else None
+        if asked:
+            from server.services.audit_log import record_audit
+            ctx.dispatched = True
+            ctx.direct_command_type = "open_page"
+            ctx.had_tool_call = True
+            url = asked.get("url") or ""
+            try:
+                url = await page_reader.find(asked)
+                page = await (page_reader.open_site(url, ctx.conv.id) if page_reader.is_site(asked, url) else page_reader.open_page(url))
+                await asyncio.to_thread(page_reader.remember, ctx.db, ctx.conv.id, page)
+                ctx.full_response = page_reader.answer(page)
+                ctx.tool_succeeded = True
+            except page_reader.PageError as e:
+                ctx.full_response = f"{e} [Open it yourself]({url})" if url else str(e)
+            record_audit("web.open_page", tool="web", args={"url": url}, result=ctx.full_response[:120], risk="low",
+                         status="ok" if ctx.tool_succeeded else "error", conversation_id=ctx.conv.id)
             ctx.full_response_parts = [ctx.full_response]
             return
 
@@ -292,6 +391,61 @@ async def dispatch_direct_commands(ctx: ChatContext) -> None:
     if forced is None and native_tools_supported() and is_store_price_request(request) and not has_files:
         return
 
+    # ── Calendar, reminders, meetings: instant answers with a widget ──────────
+    # "what's on my calendar today", "do I have anything tomorrow", "what are my reminders",
+    # "start a meeting", "notes from my last meeting". Google Calendar is read-only here.
+    if not ctx.is_business and not has_files:
+        from server.services import widgets as _widgets
+
+        widget_reply, widget_kind = None, ""
+        try:
+            widget_reply = _widgets.meeting_answer(msg)
+            widget_kind = "meeting"
+            if not widget_reply:
+                widget_reply, widget_kind = _widgets.reminders_answer(ctx.db, msg), "reminders"
+            if not widget_reply:
+                widget_reply, widget_kind = await _widgets.agenda_answer(ctx.db, msg), "agenda"
+        except Exception as e:          # noqa: BLE001 — the model can still answer
+            logger.warning("Widget fast path failed: %s", e)
+            widget_reply = None
+        if widget_reply:
+            ctx.dispatched = True
+            ctx.direct_command_type = widget_kind
+            ctx.tool_succeeded = True
+            ctx.full_response = widget_reply
+            ctx.full_response_parts = [ctx.full_response]
+            return
+
+    # ── Travel: "where am I", "how long to the airport by bike", "coffee near me", "when should I leave" ──
+    # Before the lookup skills: "coffee near me" is a map question (real places, real distances), not a web search.
+    if not ctx.is_business:
+        from server.services import geo
+        from server.services import widgets as _widgets
+
+        try:
+            geo_out = await asyncio.to_thread(geo.ask, msg)
+        except Exception as e:          # noqa: BLE001 — httpx errors from the map services
+            logger.warning("Map lookup failed: %s", e)
+            geo_out = {"say": "The map service isn't answering right now — try again in a moment."}
+        geo_reply = None
+        if geo_out:
+            geo_reply = geo_out.get("say") or ""
+            if geo_out.get("map"):
+                m = dict(geo_out["map"])
+                route = m.get("route") or []
+                if len(route) > 160:                       # keep the widget payload small
+                    step = len(route) / 160
+                    m["route"] = [route[int(i * step)] for i in range(160)] + [route[-1]]
+                m.pop("summary", None)
+                geo_reply += _widgets.marker("map", say=geo_out.get("say") or "", map=m, links=geo_out.get("links"))
+        if geo_reply:
+            ctx.dispatched = True
+            ctx.direct_command_type = "travel"
+            ctx.tool_succeeded = True
+            ctx.full_response = geo_reply
+            ctx.full_response_parts = [ctx.full_response]
+            return
+
     # ── Lookups: a matching skill (server/skills/*) or a grounded web search ─────────
     # Answering these from the model alone produced invented results and URLs.
     # Explicit search phrasing may use any skill; otherwise only "strong"
@@ -300,17 +454,25 @@ async def dispatch_direct_commands(ctx: ChatContext) -> None:
     explicit = forced is not None or (is_search_request(request) and not _GMAIL_INTENT_RE.search(request))
     about_own_content = refers_to_own_content(request) or (has_files and not carried)
     skill = forced or (pick_search_skill(request, strong_only=not explicit) if (explicit or not about_own_content) else None)
+    # "Who won the 2015 Maine pumpkin weigh-off?" is searched even unasked: from
+    # memory alone the model invents names and dates, or offers to look it up.
+    lookup = forced is None and not explicit and not about_own_content and is_factual_lookup(request)
     # "What's the news today?" has no topic to search for: today's headlines
     # come from the news feeds (daily_news in the agent loop). News *about*
     # something still goes to the news-search skill.
     from server.services.agent_loop.grounding import is_general_news
     if forced is None and skill is not None and skill.id == "news-search" and is_general_news(request) and native_tools_supported():
         return
+    # "Remind me to buy groceries at 5" is a reminder, not shopping. Searched, it came back as "I've set a reminder"
+    # with nothing saved.
+    from server.services.command_parser.schedule import ADD_REQUEST_RE
+    if forced is None and len(request) <= 300 and ADD_REQUEST_RE.search(request):
+        explicit, skill, lookup = False, None, False
     if explicit and skill is None:
         # No skill's patterns matched ("find me good ramen"): let the model pick
         # from the skills' descriptions before falling back to a plain search.
         skill = await choose_skill_with_model(request, history)
-    if explicit or skill:
+    if explicit or skill or lookup:
         ctx.dispatched = True
         context, documents = await _search_answer_context(ctx, history, request)
         if skill:
@@ -342,16 +504,130 @@ async def dispatch_direct_commands(ctx: ChatContext) -> None:
         ctx.full_response_parts = [ctx.full_response]
         return
 
+    # ── Sleep timer for music ("turn it off in an hour if I'm sleeping") ───────
+    if not ctx.is_business:
+        from server.services import media_timers
+
+        timer_cmd = media_timers.parse_command(msg)
+        if timer_cmd:
+            ctx.dispatched = True
+            ctx.direct_command_type = "media_timer"
+            ctx.tool_succeeded = True
+            if timer_cmd["action"] == "cancel":
+                n = media_timers.timers.cancel_all()
+                ctx.full_response = "Sleep timer cancelled." if n else "There's no sleep timer running."
+            else:
+                timer = media_timers.timers.add(timer_cmd["mode"], timer_cmd["delay"], timer_cmd["require_sleep"])
+                media_timers.ensure_running()
+                ctx.full_response = f"Okay. {timer.describe()}"
+                if timer.require_sleep:
+                    _, _, watching = media_timers._body()
+                    if not watching:
+                        ctx.full_response += " Keep the camera on in Visual intelligence so I can tell when you're asleep."
+            ctx.full_response_parts = [ctx.full_response]
+            return
+
+    # ── "What did I do today?": from the day's record (the model alone invented appointments) ──
+    if not ctx.is_business:
+        from server.services import day_log
+
+        day_reply = await asyncio.to_thread(day_log.fast_answer, msg)
+        if day_reply:
+            ctx.dispatched = True
+            ctx.direct_command_type = "my_day"
+            ctx.tool_succeeded = True
+            ctx.full_response = day_reply
+            ctx.full_response_parts = [ctx.full_response]
+            return
+
+    # ── Room questions the camera's memory answers exactly ("where are my keys?") ──
+    if not ctx.is_business:
+        from server.services import room_answers
+
+        room_reply = await asyncio.to_thread(room_answers.fast_answer, msg)
+        if room_reply:
+            ctx.dispatched = True
+            ctx.direct_command_type = "room_memory"
+            ctx.tool_succeeded = True
+            ctx.full_response = room_reply
+            ctx.full_response_parts = [ctx.full_response]
+            return
+
+    # ── Screens: "put Chrome on the left monitor", "live news on the TV", "turn off the screens" ──
+    if not ctx.is_business:
+        from server.services import pc_control
+
+        screen_cmd = pc_control.parse(msg)
+        if screen_cmd:
+            ctx.dispatched = True
+            ctx.direct_command_type = "pc_screens"
+            ctx.full_response = await asyncio.to_thread(pc_control.run, screen_cmd)
+            ctx.tool_succeeded = not ctx.full_response.startswith(("I couldn't", "I can't"))
+            ctx.full_response_parts = [ctx.full_response]
+            return
+
+    # ── Stepping away inside the home ("I'm going to take a bath") and the music offer's "yes" ──
+    if not ctx.is_business:
+        from server.services import away_plans
+
+        away_reply = await asyncio.to_thread(away_plans.fast_answer, msg)
+        if away_reply:
+            ctx.dispatched = True
+            ctx.direct_command_type = "away_plan"
+            ctx.tool_succeeded = True
+            ctx.full_response = away_reply
+            ctx.full_response_parts = [ctx.full_response]
+            return
+
+    # ── Weather right now: live, no model ("what's the weather", "is it cold outside") ──
+    if not ctx.is_business:
+        from server.services.dashboard import weather as _weather
+
+        try:
+            weather_reply = await _weather.fast_answer(msg)
+        except Exception as e:          # noqa: BLE001 — the model can still answer (or say it can't)
+            logger.warning("Weather fast path failed: %s", e)
+            weather_reply = None
+        if weather_reply:
+            ctx.dispatched = True
+            ctx.direct_command_type = "weather"
+            ctx.tool_succeeded = True
+            ctx.full_response = weather_reply
+            ctx.full_response_parts = [ctx.full_response]
+            return
+
     # ── Spotify ───────────────────────────────────────────────────────────────
     if not ctx.is_business:
         from server.services.spotify import spotify_service
         spotify_track = None if ctx.cli else spotify_service.get_current()
         direct_spotify_cmd = parse_user_spotify_request(msg, spotify_track)
+        if not direct_spotify_cmd:
+            # "The song is called Jujubi", right after the wrong one started, is a request to play it.
+            from server.services.music_names import name_given
+            given = name_given(msg)
+            direct_spotify_cmd = {"action": "play", "query": given} if given else None
+        if direct_spotify_cmd and direct_spotify_cmd.get("query"):
+            # "my favourite song" and "that" are not titles: find out which song is meant first.
+            from server.services import music_taste
+            pick = music_taste.resolve(direct_spotify_cmd["query"], ctx.db, history)
+            if pick and pick.query:
+                direct_spotify_cmd = {**direct_spotify_cmd, "query": pick.query, "named": pick.query}
+            elif pick and pick.why == "context":
+                direct_spotify_cmd = None           # not a song anyone just named: the model reads the conversation
+            elif pick:
+                ctx.dispatched = True
+                ctx.direct_command_type = "spotify"
+                ctx.full_response = music_taste.unknown_reply(pick)
+                ctx.full_response_parts = [ctx.full_response]
+                return
 
         if direct_spotify_cmd:
             ctx.dispatched = True
             ctx.direct_command_type = "spotify"
             ctx.full_response = await _handle_spotify(direct_spotify_cmd, ctx)
+            if spotify_service.is_connected and direct_spotify_cmd.get("action") != "queue":
+                from server.services.widgets import marker as _marker
+                ctx.full_response += _marker("music")
             ctx.full_response_parts = [ctx.full_response]
             return
 
@@ -368,12 +644,28 @@ async def dispatch_direct_commands(ctx: ChatContext) -> None:
                 ctx.full_response = "Nothing's playing on Spotify right now."
             else:
                 ctx.full_response = "Spotify isn't connected yet."
+            if spotify_service.is_connected:
+                from server.services.widgets import marker as _marker
+                ctx.full_response += _marker("music")
             ctx.full_response_parts = [ctx.full_response]
             return
 
     # ── App Launch ────────────────────────────────────────────────────────────
     if not ctx.is_business:
         direct_launch_app = parse_user_launch_request(msg)
+        if direct_launch_app and sys.platform != "win32":
+            # Luna's server runs in Docker: it has no apps of its own to open. "Open Slack" means the PC.
+            from server.services import pc_control
+
+            pc_cmd = pc_control.parse_open(msg, pc_only=True)
+            if pc_cmd:
+                ctx.dispatched = True
+                ctx.direct_command_type = f"pc:{pc_cmd['action']}"
+                ctx.had_tool_call = True
+                ctx.full_response = await asyncio.to_thread(pc_control.run, pc_cmd)
+                ctx.tool_succeeded = not ctx.full_response.startswith(("I can't", "I couldn't"))
+                ctx.full_response_parts = [ctx.full_response]
+                return
         if direct_launch_app:
             ctx.dispatched = True
             ctx.direct_command_type = "launch"
@@ -515,10 +807,13 @@ async def _handle_spotify(cmd: dict, ctx: ChatContext) -> str:
 
     action = cmd["action"]
     if action == "play":
-        ok = spotify_service.play(cmd.get("query"))
+        where = cmd.get("device")
+        ok = spotify_service.play(cmd.get("query"), on=where) if where else spotify_service.play(cmd.get("query"))
         if ok:
             ctx.tool_succeeded = True
-            return "Playing."
+            on = spotify_service.started if cmd.get("query") else None
+            there = f" on {spotify_service.played_on}" if where and spotify_service.played_on else ""
+            return f'Playing "{on["title"]}" by {on["artist"]}{there}.' if on else f"Playing{there}."
         elif spotify_service.needs_auth:
             import webbrowser
             auth_url = spotify_service.get_auth_url()
@@ -527,12 +822,22 @@ async def _handle_spotify(cmd: dict, ctx: ChatContext) -> str:
             return "Spotify needs to be connected first. I opened the authorization page in your browser."
         elif not spotify_service._ready:
             return "Spotify isn't configured. Add spotify_client_id and spotify_client_secret to your .env file."
+        elif where:
+            return f"I couldn't play that on your {where}. Open Spotify on it, then ask again."
         else:
             return "Spotify is configured, but playback is not available. Open Spotify on a device, then try again."
+    elif action == "album":
+        album = await asyncio.to_thread(spotify_service.play_album, cmd["query"])
+        ctx.tool_succeeded = bool(album)
+        if album:
+            return f'Playing the album "{album["title"]}" by {album["artist"]}.'
+        return "I couldn't play that album. Open Spotify on a device, or tell me its name again."
     elif action == "queue":
         ok = spotify_service.queue(cmd.get("query") or "")
         ctx.tool_succeeded = ok
-        return "Queued." if ok else "I couldn't queue that."
+        if ok:
+            return f"Queued {cmd['named']}." if cmd.get("named") else "Queued."
+        return "I couldn't queue that."
     elif action == "pause":
         ok = spotify_service.pause()
         ctx.tool_succeeded = ok
@@ -545,6 +850,23 @@ async def _handle_spotify(cmd: dict, ctx: ChatContext) -> str:
         ok = spotify_service.prev_track()
         ctx.tool_succeeded = ok
         return "Going back." if ok else "I couldn't go back."
+    elif action == "transfer":
+        from server.services.audit_log import record_audit
+
+        result = await asyncio.to_thread(spotify_service.transfer, cmd.get("device") or "")
+        ctx.tool_succeeded = result["ok"]
+        record_audit("spotify.transfer_playback", tool="spotify", args={"to": cmd.get("device")},
+                     result=result.get("device") or result.get("error"), risk="low",
+                     status="ok" if result["ok"] else "error", conversation_id=ctx.conv.id)
+        if result["ok"]:
+            return f"It's already on {result['device']}." if result.get("already") else f"Moved to {result['device']}."
+        if result["error"] == "no_device":
+            return (f"I can't see your {cmd.get('device')} in Spotify. Open Spotify on it, then ask again.")
+        if result["error"] == "not_connected":
+            return "Spotify isn't connected."
+        if result["error"] == "not_confirmed":
+            return f"I asked Spotify to move it to {result['device']}, but it hasn't switched yet."
+        return "Spotify didn't take the switch. Try again in a moment."
     return "I couldn't handle that Spotify command."
 
 
@@ -619,7 +941,7 @@ def _extract_pr_author(msg: str) -> str:
 
 
 async def _handle_github(ctx: ChatContext) -> None:
-    msg = ctx.user_message
+    msg = own_words(ctx.user_message)
     low = msg.lower()
     repo = _extract_repo(msg)
     author = _extract_pr_author(msg)

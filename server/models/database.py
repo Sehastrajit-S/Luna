@@ -80,6 +80,10 @@ class Conversation(Base):
     message_count = Column(Integer, default=0)
     # Temporary chat: hidden from Recent, never mined for memory, deleted when the user leaves it.
     temporary = Column(Boolean, nullable=False, default=False, server_default="0")
+    # Kept at the top of the chat list.
+    pinned = Column(Boolean, nullable=False, default=False, server_default="0")
+    # Messages already learned from (facts + summary), so a conversation that goes quiet is learned from once.
+    learned_count = Column(Integer, nullable=False, default=0, server_default="0")
     messages = relationship("Message", back_populates="conversation", cascade="all, delete")
 
 
@@ -132,6 +136,17 @@ class Attachment(Base):
     message = relationship("Message", back_populates="attachments")
 
 
+class HeardName(Base):
+    """A song name as speech recognition writes it for this user, and the song they confirmed it means."""
+    __tablename__ = "heard_names"
+    id = Column(Integer, primary_key=True)
+    sound = Column(String, unique=True, index=True, nullable=False)
+    heard = Column(String, nullable=False)
+    title = Column(String, nullable=False)
+    artist = Column(String, default="")
+    times = Column(Integer, default=1)
+
+
 class Fact(Base):
     __tablename__ = "facts"
     id = Column(Integer, primary_key=True, index=True)
@@ -149,6 +164,13 @@ class Fact(Base):
     source = Column(String, default="inferred")       # explicit|inferred|observed
     superseded_by = Column(Integer, ForeignKey("facts.id"), nullable=True)  # conflict resolution
     memory_type = Column(String, default="long")      # "short" | "long" | "persistent"
+    # How far Luna trusts it: None = in use (said outright, or inferred and fine), "confirmed" = the user said yes,
+    # "unconfirmed" = an inferred identity, health or people fact waiting for a yes or a second mention,
+    # "candidate" = an inferred interest waiting to come up on another day. Waiting facts are inactive (no prompt
+    # sees them) until promoted, and expire after 30 days if nothing backs them up.
+    trust = Column(String, nullable=True)
+    asked_at = Column(DateTime, nullable=True)        # when Luna asked the user about it (asked once, never again)
+    review = Column(String, nullable=True)            # why the nightly audit isn't sure about it ("Luna isn't sure")
 
 
 class FactRelationship(Base):
@@ -209,6 +231,30 @@ class PersonalityState(Base):
     updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
 
 
+class MoodEvent(Base):
+    """Why Luna's mood is what it is: one row per message that set it (never for temporary chats).
+    Holds the feeling words that counted, not the message."""
+    __tablename__ = "mood_events"
+    id = Column(Integer, primary_key=True)
+    mood = Column(String, nullable=False)
+    previous = Column(String, nullable=True)
+    intensity = Column(Float, nullable=False)
+    energy = Column(Float, nullable=False)
+    cause = Column(String, nullable=False)          # words | voice | lately | held | correction | thanks | work | health | time (older: soothed | spark)
+    sentiment = Column(Float, nullable=False)       # of the message, -1 to 1
+    words = Column(JSON, nullable=True)
+    voice_emotion = Column(String, nullable=True)
+    time_mood = Column(String, nullable=False)      # what the hour alone suggested
+    message_id = Column(Integer, nullable=True)     # the message itself stays in its chat, and goes when that does
+    feeling = Column(String, nullable=True)         # how the user seemed to feel (personality/feeling.py)
+    confidence = Column(Float, nullable=True)
+    sure = Column(Boolean, nullable=True)
+    read_by = Column(String, nullable=True)         # model | words
+    felt = Column(String, nullable=True)            # the user's correction
+    inputs = Column(JSON, nullable=True)            # everything weighed (personality/affect.py)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), index=True)
+
+
 class FeedbackLog(Base):
     __tablename__ = "feedback_log"
     id = Column(Integer, primary_key=True, index=True)
@@ -262,7 +308,7 @@ class Trace(Base):
     parent_id       = Column(String, nullable=True)
     name            = Column(String, nullable=False)       # llm_call | memory_retrieve | tool_call | …
     conversation_id = Column(Integer, ForeignKey("conversations.id"), nullable=True)
-    start_time      = Column(Float, nullable=False)        # monotonic seconds
+    start_time      = Column(Float, nullable=False)        # unix seconds (rows from before were monotonic)
     end_time        = Column(Float, nullable=True)
     latency_ms      = Column(Float, nullable=True)
     status          = Column(String, default="ok")         # ok | error
@@ -384,6 +430,9 @@ def init_db():
                 ("source",         "VARCHAR DEFAULT 'inferred'"),
                 ("superseded_by",  "INTEGER"),
                 ("memory_type",    "VARCHAR DEFAULT 'long'"),
+                ("trust",          "VARCHAR"),
+                ("asked_at",       "DATETIME"),
+                ("review",         "VARCHAR"),
             ]:
                 try:
                     conn.execute(text(f"ALTER TABLE facts ADD COLUMN {col} {definition}"))
@@ -393,6 +442,16 @@ def init_db():
             for table, column, definition in [
                 ("tasks", "list_name", "VARCHAR"),
                 ("conversations", "temporary", "BOOLEAN NOT NULL DEFAULT 0"),
+                ("activities", "pc_seen_at", "DATETIME"),
+                ("conversations", "learned_count", "INTEGER NOT NULL DEFAULT 0"),
+                ("conversations", "pinned", "BOOLEAN NOT NULL DEFAULT 0"),
+                ("mood_events", "message_id", "INTEGER"),
+                ("mood_events", "feeling", "VARCHAR"),
+                ("mood_events", "confidence", "REAL"),
+                ("mood_events", "sure", "BOOLEAN"),
+                ("mood_events", "read_by", "VARCHAR"),
+                ("mood_events", "felt", "VARCHAR"),
+                ("mood_events", "inputs", "JSON"),
             ]:
                 try:
                     conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {definition}"))

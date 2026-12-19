@@ -54,8 +54,15 @@ class LLMSelectorTests(unittest.TestCase):
         self._tmp = __import__("tempfile").TemporaryDirectory()
         self._override_patch = mock.patch.object(selector, "OVERRIDE_PATH", __import__("pathlib").Path(self._tmp.name) / "o.json")
         self._override_patch.start()
+        self.original_after_setup = {k: getattr(settings, k) for k in keys}
+
+    def active(self) -> tuple[str, str, str]:
+        from server.services.llm.targets import primary
+        t = primary()
+        return (t.provider, t.base_url, t.model)
 
     def tearDown(self) -> None:
+        self.selector.state = self.selector.SelectorState()
         self._override_patch.stop()
         self._tmp.cleanup()
         for k, v in self.original.items():
@@ -82,9 +89,9 @@ class LLMSelectorTests(unittest.TestCase):
             self.PC: [{"name": "qwen3:8b", "size": "8.2B", "caps": ["completion", "tools"]}],
             self.FRIEND: [{"name": "qwen3:14b", "size": "14.8B", "caps": ["completion", "tools"]}],
         })
-        self.assertEqual(self.settings.llm_provider, "ollama")
-        self.assertEqual(self.settings.ollama_base_url, self.FRIEND)
-        self.assertEqual(self.settings.ollama_model, "qwen3:14b")
+        self.assertEqual(self.active(), ("ollama", self.FRIEND, "qwen3:14b"))
+        # The choice lives in the selector, never in settings.
+        self.assertEqual({k: getattr(self.settings, k) for k in self.original}, self.original_after_setup)
 
     def test_preference_list_beats_size(self) -> None:
         self.settings.llm_model_preference = "qwen3:8b"
@@ -92,7 +99,7 @@ class LLMSelectorTests(unittest.TestCase):
             self.PC: [{"name": "qwen3:8b", "size": "8.2B", "caps": ["completion", "tools"]}],
             self.FRIEND: [{"name": "llama3:70b", "size": "70B", "caps": ["completion", "tools"]}],
         })
-        self.assertEqual((self.settings.ollama_base_url, self.settings.ollama_model), (self.PC, "qwen3:8b"))
+        self.assertEqual(self.active()[1:], (self.PC, "qwen3:8b"))
 
     def test_tool_support_beats_size_and_embeddings_are_skipped(self) -> None:
         self._select({
@@ -102,28 +109,28 @@ class LLMSelectorTests(unittest.TestCase):
             ],
             self.FRIEND: [{"name": "gemma:27b", "size": "27B", "caps": ["completion"]}],
         })
-        self.assertEqual(self.settings.ollama_model, "qwen3:8b")
+        self.assertEqual(self.active()[2], "qwen3:8b")
 
     def test_same_model_tie_prefers_first_server(self) -> None:
         same = [{"name": "qwen3:8b", "size": "8.2B", "caps": ["completion", "tools"]}]
         self._select({self.PC: same, self.FRIEND: same})
-        self.assertEqual(self.settings.ollama_base_url, self.PC)
+        self.assertEqual(self.active()[1], self.PC)
 
     def test_unreachable_server_is_skipped(self) -> None:
         state = self._select({
             self.PC: [{"name": "qwen3:8b", "size": "8.2B", "caps": ["completion", "tools"]}],
             self.FRIEND: [{"name": "qwen3:32b", "size": "32B", "caps": ["completion", "tools"]}],
         }, down={self.FRIEND})
-        self.assertEqual(self.settings.ollama_base_url, self.PC)
+        self.assertEqual(self.active()[1], self.PC)
         self.assertEqual(state.unreachable, [self.FRIEND])
 
     def test_falls_back_only_when_no_ollama_model(self) -> None:
         self._select({self.PC: [{"name": "nomic-embed-text", "size": "137M", "caps": ["embedding"]}]}, down={self.FRIEND})
-        self.assertEqual(self.settings.llm_provider, "openai-compatible")
+        self.assertEqual(self.selector.state.provider, "openai-compatible")
         self.assertEqual(self.selector.state.source, "fallback")
         # and switches back as soon as a model is served again
         self._select({self.PC: [{"name": "qwen3:8b", "size": "8.2B", "caps": ["completion", "tools"]}]})
-        self.assertEqual(self.settings.llm_provider, "ollama")
+        self.assertEqual(self.active()[0], "ollama")
         self.assertEqual(self.selector.state.source, "ollama")
 
     def _override(self, models, down=frozenset(), **body):
@@ -143,13 +150,13 @@ class LLMSelectorTests(unittest.TestCase):
             self.FRIEND: [{"name": "qwen3:14b", "size": "14.8B", "caps": ["completion", "tools"]}],
         }
         self._override(models, mode="ollama", server=self.PC, model="qwen3:8b")
-        self.assertEqual((self.settings.ollama_base_url, self.settings.ollama_model), (self.PC, "qwen3:8b"))
+        self.assertEqual(self.active()[1:], (self.PC, "qwen3:8b"))
         self.assertEqual(self.selector.status()["mode"], "manual")
         # a later probe keeps the manual choice
         self._select(models)
-        self.assertEqual(self.settings.ollama_model, "qwen3:8b")
+        self.assertEqual(self.active()[2], "qwen3:8b")
         self._override(models, mode="auto")
-        self.assertEqual(self.settings.ollama_model, "qwen3:14b")
+        self.assertEqual(self.active()[2], "qwen3:14b")
         self.assertEqual(self.selector.status()["mode"], "auto")
 
     def test_manual_fallback_needs_api_key(self) -> None:
@@ -160,7 +167,7 @@ class LLMSelectorTests(unittest.TestCase):
                 self._override({}, mode="fallback")
             self.settings.openai_api_key = "sk-test"
             self._override({self.PC: [{"name": "qwen3:8b", "size": "8.2B", "caps": ["completion", "tools"]}]}, mode="fallback")
-            self.assertEqual(self.settings.llm_provider, "openai-compatible")
+            self.assertEqual(self.selector.state.provider, "openai-compatible")
         finally:
             self.settings.openai_api_key = original
 

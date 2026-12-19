@@ -19,7 +19,7 @@ def parse_commands(response: str, user_message: str = "") -> list[dict]:
     def _emit_away(msg: str, resp: str):
         _bedtime_words = frozenset({"bed", "sleep", "night", "nap"})
         is_bedtime = any(w in msg.lower() for w in _bedtime_words) or response_is_farewell(resp)
-        commands.append({"type": "away", "action": "on", "label": "bedtime" if is_bedtime else "away"})
+        commands.append({"type": "away", "action": "on", "label": "bedtime" if is_bedtime else "away", "message": msg})
 
     from server.config import settings as _cfg
     if _cfg.luna_variant == "personal":
@@ -238,8 +238,11 @@ def execute_commands(commands: list[dict], db: Session, conversation_id: int) ->
     for cmd in commands:
         try:
             if cmd["type"] == "away":
-                from server.services.away_state import set_away
-                set_away(True, label=cmd.get("label", "away"))
+                # Only a clear "I'm leaving" / "good night" (away_mode.parse); "I'm going to take a bath" isn't away.
+                from server.services import away_mode
+                kind = away_mode.parse(cmd.get("message") or "")
+                if kind in ("out", "sleep"):
+                    away_mode.enter(kind, "said")
 
             elif cmd["type"] == "browse":
                 url = cmd.get("url", "")
@@ -250,8 +253,11 @@ def execute_commands(commands: list[dict], db: Session, conversation_id: int) ->
                 pass
 
             elif cmd["type"] == "spotify":
+                from server.services import music_taste
                 from server.services.spotify import spotify_service
-                spotify_service.play(cmd.get("query") or None)
+                pick = music_taste.resolve(cmd.get("query"), db)
+                if not pick or pick.query:
+                    spotify_service.play((pick.query if pick else cmd.get("query")) or None)
 
             elif cmd["type"] == "spotify_queue":
                 from server.services.spotify import spotify_service

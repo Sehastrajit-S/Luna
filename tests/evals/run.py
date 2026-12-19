@@ -31,11 +31,24 @@ EVAL_DATA = ROOT / ".tmp" / "luna-eval-data"
 RESULTS = ROOT / ".tmp" / "evals"
 PORT = 8898
 SUITES = {"scenarios": "scenarios.py", "deep": "deep_thread.py", "long": "long_context.py"}   # fastest first
+# Run on an empty database instead of a copy of the real one: the suite plants its own made-up facts and moves
+# the clock, and the real memories would only blur what it measures. Not part of "all".
+FRESH_SUITES = {"life": "memory_life.py", "week": "week.py", "week2": "week2.py"}
+# Suites that run the backend on a simulated clock (server/services/eval_clock.py), starting here.
+CLOCK_SUITES = {"week": "2026-12-14T07:00:00-07:00",     # a Monday, 7 am in Phoenix
+                "week2": "2026-12-21T07:00:00-07:00"}    # the next Monday (Christmas week)
+# A fresh backend acts as nobody: no mail, chat channels or repos of the real user, whatever .env holds.
+NO_ACCOUNTS = {k: "" for k in (
+    "GOOGLE_WORKSPACE_REFRESH_TOKEN", "GOOGLE_WORKSPACE_ACCESS_TOKEN", "MICROSOFT_WORKSPACE_REFRESH_TOKEN",
+    "MICROSOFT_WORKSPACE_ACCESS_TOKEN", "SLACK_BOT_TOKEN", "TELEGRAM_BOT_TOKEN", "DISCORD_BOT_TOKEN", "GITHUB_TOKEN",
+    "GOOGLE_FIT_ACCESS_TOKEN", "GOOGLE_FIT_REFRESH_TOKEN")}
 
 
-def snapshot() -> None:
+def snapshot(fresh: bool = False) -> None:
     shutil.rmtree(EVAL_DATA, ignore_errors=True)
     EVAL_DATA.mkdir(parents=True)
+    if fresh:
+        return
     src, dst = sqlite3.connect(DATA / "luna.db"), sqlite3.connect(EVAL_DATA / "luna.db")
     src.backup(dst)
     dst.close()
@@ -47,9 +60,14 @@ def snapshot() -> None:
             shutil.copy(DATA / name, EVAL_DATA / name)
 
 
-def start_backend() -> subprocess.Popen:
+def start_backend(suite: str | None = None) -> subprocess.Popen:
     env = {**os.environ, "LUNA_DATA_DIR": str(EVAL_DATA), "PORT": str(PORT), "BACKGROUND_JOBS_ENABLED": "false",
+           "ACCEPT_EVAL_TRAFFIC": "true",       # this throwaway backend takes eval requests; the live one refuses them
            "DECISION_LOG_ENABLED": "true"}   # logged in the eval data dir: shows each turn's route
+    if suite in FRESH_SUITES:
+        env.update(NO_ACCOUNTS)
+    if suite in CLOCK_SUITES:
+        env.update({"LUNA_EVAL_MODE": "1", "LUNA_EVAL_CLOCK": CLOCK_SUITES[suite]})
     log = open(RESULTS / "eval-backend.log", "w", encoding="utf-8")
     proc = subprocess.Popen([sys.executable, str(ROOT / "server" / "server.py")], cwd=ROOT, env=env,
                             stdout=log, stderr=subprocess.STDOUT)
@@ -94,19 +112,20 @@ def scorecard(suite: str, path: Path) -> list[str]:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Run Luna's conversation evals on an isolated backend.")
-    parser.add_argument("--suite", choices=[*SUITES, "all"], default="all")
+    parser.add_argument("--suite", choices=[*SUITES, *FRESH_SUITES, "all"], default="all")
     args = parser.parse_args(argv)
     suites = list(SUITES) if args.suite == "all" else [args.suite]
+    fresh = args.suite in FRESH_SUITES
 
     RESULTS.mkdir(parents=True, exist_ok=True)
-    snapshot()
-    proc = start_backend()
+    snapshot(fresh)
+    proc = start_backend(args.suite if fresh else None)
     report = []
     try:
         for suite in suites:
             out = RESULTS / f"{suite}-{datetime.now():%Y%m%d-%H%M%S}.json"
             print(f"running {suite} …", flush=True)
-            subprocess.run([sys.executable, "-u", str(Path(__file__).with_name(SUITES[suite])), str(out)],
+            subprocess.run([sys.executable, "-u", str(Path(__file__).with_name({**SUITES, **FRESH_SUITES}[suite])), str(out)],
                            cwd=ROOT, check=False, env={**os.environ, "LUNA_API": f"http://127.0.0.1:{PORT}",
                                                        "LUNA_EVAL_DB": str(EVAL_DATA / "luna.db")})
             if out.exists():

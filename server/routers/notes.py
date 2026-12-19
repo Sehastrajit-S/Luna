@@ -10,6 +10,7 @@ Errors: {"detail": {"kind", "message"}}.
 """
 from __future__ import annotations
 
+import logging
 from datetime import datetime, timezone
 from typing import Optional
 
@@ -21,6 +22,19 @@ from sqlalchemy.orm import Session
 from server.models.database import Note, get_db
 
 router = APIRouter(prefix="/api/notes", tags=["notes"])
+logger = logging.getLogger(__name__)
+
+
+def _library_sync(note: Optional[Note] = None, removed: Optional[int] = None) -> None:
+    """Keep the note's copy on the library's Notes shelf current. Never fails the request."""
+    try:
+        from server.services.knowledge import ingest
+        if removed is not None:
+            ingest.remove_note(removed)
+        elif note is not None:
+            ingest.sync_note(note)
+    except Exception as e:  # noqa: BLE001 — the note is saved either way
+        logger.warning("Library sync for note failed: %s", e)
 
 MAX_BODY = 200_000
 PREVIEW_CHARS = 140
@@ -96,6 +110,7 @@ def add_note(body: NoteIn, db: Session = Depends(get_db)):
     db.add(n)
     db.commit()
     db.refresh(n)
+    _library_sync(n)
     return note_dict(n)
 
 
@@ -117,6 +132,8 @@ def edit_note(note_id: int, body: NotePatch, db: Session = Depends(get_db)):
         n.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
     db.commit()
     db.refresh(n)
+    if edited:
+        _library_sync(n)
     return note_dict(n)
 
 
@@ -124,4 +141,5 @@ def edit_note(note_id: int, body: NotePatch, db: Session = Depends(get_db)):
 def delete_note(note_id: int, db: Session = Depends(get_db)):
     db.delete(_get(db, note_id))
     db.commit()
+    _library_sync(removed=note_id)
     return Response(status_code=204)

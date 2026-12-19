@@ -38,6 +38,17 @@ def _read_skill(folder: Path, ui: UIVariant = "electron") -> dict[str, Any] | No
             meta = {}
 
     base_body = md.read_text(encoding="utf-8", errors="replace") if md.exists() else ""
+    # Agent Skills format (agentskills.io): name and description live in SKILL.md's frontmatter.
+    from server.services.skill_marketplace.manifest import ManifestError, split_frontmatter
+    try:
+        front, base_body = split_frontmatter(base_body)
+    except ManifestError:
+        front = {}
+    for field in ("name", "description"):
+        if not meta.get(field) and isinstance(front.get(field), str):
+            meta[field] = " ".join(front[field].split())
+    if not meta.get("id") and isinstance(front.get("name"), str):
+        meta["id"] = front["name"].strip()
 
     # Load UI-specific override file and append it to the base instructions
     ui_file = folder / f"{ui}.md"
@@ -111,6 +122,14 @@ def is_skill_relevant(skill: dict[str, Any], message: str) -> bool:
         return True
     message_stems = {_stem(w) for w in _WORD_RE.findall(lower) if len(w) >= 4 and w not in _STOPWORDS}
     return len(message_stems & _skill_terms(skill)) >= 2
+
+
+def get_skill_steps(ui: UIVariant, message: str) -> str:
+    """The full instructions of the skills this message is about ("" for none), apart from the list: they change
+    with every message, and the list is in the part of the prompt that stays the same."""
+    parts = [f"- {s['id']}:\n{(s.get('body') or '').strip()[:1200].strip()}" for s in list_skills(ui=ui)
+             if not s.get("trigger") and not s.get("lookup") and (s.get("body") or "").strip() and is_skill_relevant(s, message)]
+    return "## Instructions of the skills that fit this message\n" + "\n".join(parts) if parts else ""
 
 
 def get_skills_prompt(ui: UIVariant = "electron", message: str | None = None) -> str:

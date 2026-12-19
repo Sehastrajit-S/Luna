@@ -108,6 +108,18 @@ class ToolCallingFormatTests(unittest.TestCase):
         _, calls = calls_from_text('See [note title="x"] and [link](http://a)', known)
         self.assertEqual(calls, [])
 
+    def test_single_shot_and_voice_paths_understand_tagged_calls_too(self) -> None:
+        # One parser for every path: a <tool_call> tag must never be shown or spoken.
+        from server.services.tool_runner import parse_tool_call_json, strip_tool_call_json
+
+        reply = 'On it. <tool_call>{"name": "web_search", "arguments": "{\\"query\\": \\"weather\\"}"}</tool_call>'
+        self.assertEqual(parse_tool_call_json(reply), {"tool": "web_search", "args": {"query": "weather"}})
+        self.assertEqual(strip_tool_call_json(reply), "On it.")
+        legacy = 'Sure. {"tool_call": {"tool": "create_task", "args": {"title": "a"}}}'
+        self.assertEqual(parse_tool_call_json(legacy)["tool"], "create_task")
+        self.assertEqual(strip_tool_call_json(legacy), "Sure.")
+        self.assertIsNone(parse_tool_call_json("Just a normal reply with {braces}."))
+
     def test_assistant_and_tool_messages(self) -> None:
         from server.services.llm.tool_calling import tool_result_message
 

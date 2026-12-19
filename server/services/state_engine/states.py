@@ -6,6 +6,7 @@ class UserState(str, Enum):
     SLEEPING       = "SLEEPING"
     JUST_WOKE_UP   = "JUST_WOKE_UP"
     AWAY           = "AWAY"
+    OUT            = "OUT"
     BACK_FROM_WORK = "BACK_FROM_WORK"
     FOCUS_MODE     = "FOCUS_MODE"
     RELAXING       = "RELAXING"
@@ -37,6 +38,15 @@ STATE_POLICIES: dict[UserState, dict] = {
         "prompt_note": (
             "The user just came back after being away for a while. "
             "Greet them warmly and offer a brief summary if useful."
+        ),
+    },
+    UserState.OUT: {
+        "tone": "brief",
+        "behavior": "The user is out of the house. Only respond when they message. No room or PC nudges.",
+        "prompt_note": (
+            "The user is out of the house (their phone is away from home, or they said they were leaving). "
+            "If they message you, they're on their phone: keep it short, and don't assume they can see the "
+            "PC or hear the room. Whoever is using the PC or in the room now isn't them."
         ),
     },
     UserState.BACK_FROM_WORK: {
@@ -75,8 +85,9 @@ STATE_POLICIES: dict[UserState, dict] = {
         "tone": "soft and caring",
         "behavior": "Match their low energy. Short sentences, warm tone. Don't push anything.",
         "prompt_note": (
-            "The user seems low-energy or emotionally tired based on their voice. "
-            "Keep responses short, soft, and caring. Don't push tasks."
+            "The user's last spoken message sounded low-energy or tired (voice tone, volume, pace). "
+            "Keep responses short, soft, and caring. Don't push tasks. Don't tell them how they sound or "
+            "feel unless they ask; if they typed instead of speaking, you didn't hear them at all."
         ),
     },
     UserState.NORMAL: {

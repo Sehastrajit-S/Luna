@@ -432,3 +432,149 @@ def format_results(results: list[Result], queries: list[str], removed: int = 0) 
         blocks.append("\n\n".join(lines))
     note = f"\n\n(Removed {removed} result(s) whose pages no longer exist.)" if removed else ""
     return "\n\n".join(blocks) + note + "\n\nReferences:\n" + "\n".join(refs)
+
+
+# ── Reading the pages (factual questions) ─────────────────────────────────────
+# Snippets are a sentence or two cut from wherever the engine liked; the answer
+# to "how many …" or "in which year …" is usually a paragraph further down.
+
+PAGE_READ_TIMEOUT_S = 8.0
+PAGE_READ_BYTES = 1_500_000
+_SKIP_PAGE_RE = re.compile(r"\.(?:pdf|zip|mp[34]|jpe?g|png|gif)(?:$|\?)|youtube\.com|youtu\.be|tiktok\.com|instagram\.com|facebook\.com",
+                           re.IGNORECASE)
+_EXCERPT_STOPWORDS = frozenset(
+    "a an the of in on at to for from by with and or but is are was were be been being did do does has have had "
+    "what which who whom whose when where why how many much this that these those it its as into than then "
+    "name give tell me please year date number first last".split()
+)
+
+
+def _page_text(html_text: str) -> str:
+    import html as html_lib
+
+    html_text = re.sub(r"(?is)<(script|style|noscript|svg|nav|header|footer|aside|form)\b[^>]*>.*?</\1>", " ", html_text)
+    html_text = re.sub(r"(?i)<br\s*/?>|</(?:p|div|li|tr|h[1-6]|td|th|dd|dt)>", "\n", html_text)
+    text = html_lib.unescape(re.sub(r"<[^>]+>", " ", html_text))
+    text = re.sub(r"\[\d+\]|\[citation needed\]|\[edit\]", "", text)
+    return "\n".join(" ".join(line.split()) for line in text.splitlines() if line.strip())
+
+
+_QUERY_STOPWORDS = frozenset(
+    "a an the of at to by is are was were be been being did do does has have had what which who whom whose when "
+    "where why how this that these those it its please tell me can you could".split()
+)
+
+
+def keyword_query(question: str) -> str:
+    """The question as search keywords: "Who won the 2015 X at Y?" -> "won 2015 X Y". A second query that isn't
+    just the first one again, for when the question's own wording brings back nothing useful."""
+    words = re.findall(r"[\w'’.&-]+", question or "")
+    return " ".join(w for w in words if w.lower() not in _QUERY_STOPWORDS).strip(" .")
+
+
+def on_topic(results: list["Result"], question: str) -> list["Result"]:
+    """Results whose title or snippet shares at least two of the question's words (one for a short question).
+    Search backends sometimes answer a long question with unrelated pages (leaderboards, puzzles, homepages)."""
+    terms = question_terms(question)
+    need = 1 if len(terms) <= 3 else 2
+    out = []
+    for r in results:
+        words = set(re.findall(r"[a-z0-9][a-z0-9'’.-]*", f"{r.title} {r.snippet}".lower()))
+        words |= {w.strip(".'’") for w in words}
+        if len(terms & words) >= need:
+            out.append(r)
+    return out
+
+
+def question_terms(question: str) -> set[str]:
+    words = re.findall(r"[a-z0-9][a-z0-9'’.-]*", (question or "").lower())
+    return {w.strip(".'’") for w in words if w not in _EXCERPT_STOPWORDS and len(w.strip(".'’")) > 1}
+
+
+def best_excerpt(text: str, terms: set[str], limit: int = 1400) -> tuple[str, float]:
+    """The passages that share the most of the question's words, in page order."""
+    if not text or not terms:
+        return "", 0.0
+    pieces = [p for p in re.split(r"(?<=[.!?])\s+|\n+", text) if 25 <= len(p) <= 800]
+    scored = []
+    for i, piece in enumerate(pieces):
+        words = set(re.findall(r"[a-z0-9][a-z0-9'’.-]*", piece.lower()))
+        words |= {w.strip(".'’") for w in words}
+        hits = len(terms & words)
+        if hits:
+            # A number or year near the question's words is often the answer itself.
+            scored.append((hits + (0.5 if re.search(r"\d", piece) else 0), i))
+    if not scored:
+        return "", 0.0
+    scored.sort(reverse=True)
+    keep, size = set(), 0
+    for score, i in scored:
+        if score < max(1.0, scored[0][0] * 0.5):
+            break
+        for j in (i - 1, i, i + 1):                 # a sentence of context either side
+            if 0 <= j < len(pieces) and j not in keep:
+                if size + len(pieces[j]) > limit:
+                    break
+                keep.add(j)
+                size += len(pieces[j]) + 1
+        if size >= limit:
+            break
+    excerpt = " ".join(pieces[j] for j in sorted(keep))
+    return excerpt, scored[0][0] / max(1, len(terms))
+
+
+async def read_pages(results: list[Result], question: str, limit: int = 3) -> dict[str, tuple[str, float]]:
+    """Open the top `limit` readable result pages at once and return
+    {url: (question-relevant excerpt, match score)} for the pages that had one."""
+    picks = [r for r in results if not _SKIP_PAGE_RE.search(r.url)][:limit]
+    if not picks:
+        return {}
+    terms = question_terms(question)
+
+    async def one(client: httpx.AsyncClient, result: Result) -> tuple[str, tuple[str, float]] | None:
+        try:
+            async with client.stream("GET", result.url) as r:
+                if r.status_code >= 400 or "html" not in r.headers.get("content-type", "html"):
+                    return None
+                body = b""
+                async for chunk in r.aiter_bytes():
+                    body += chunk
+                    if len(body) >= PAGE_READ_BYTES:
+                        break
+            excerpt, score = best_excerpt(_page_text(body.decode(r.encoding or "utf-8", "replace")), terms)
+            return (result.url, (excerpt, score)) if excerpt else None
+        except Exception as e:  # a slow or blocked page is skipped, not fatal
+            logger.info("Page read failed for %s: %s", result.url, e)
+            return None
+
+    async with httpx.AsyncClient(timeout=PAGE_READ_TIMEOUT_S, follow_redirects=True,
+                                 headers={"User-Agent": _UA, "Accept-Language": "en"}) as client:
+        try:
+            got = await asyncio.wait_for(asyncio.gather(*(one(client, r) for r in picks)), PAGE_READ_TIMEOUT_S + 2)
+        except asyncio.TimeoutError:
+            logger.info("Page reads timed out for %r", question[:80])
+            return {}
+    found = dict(g for g in got if g)
+    print(f"[web] read {len(found)}/{len(picks)} pages for {ascii(question[:60])}")
+    return found
+
+
+def add_page_excerpts(results_text: str, results: list[Result], queries: list[str],
+                      excerpts: dict[str, tuple[str, float]]) -> str:
+    """Put each page's excerpt in the results under the same [n] as its result,
+    before the References block, so citations still line up."""
+    if not excerpts:
+        return results_text
+    numbering, n = {}, 0
+    for query in queries:                           # format_results' numbering
+        for r in results:
+            if r.query == query:
+                n += 1
+                numbering.setdefault(r.url, n)
+    lines = [f"[{numbering[r.url]}] {r.title} ({r.host}):\n{excerpts[r.url][0]}"
+             for r in results if r.url in excerpts and r.url in numbering]
+    if not lines:
+        return results_text
+    block = "From the pages themselves (read just now):\n\n" + "\n\n".join(lines)
+    head, sep, refs = results_text.rpartition("\n\nReferences:\n")
+    return f"{head}\n\n{block}{sep}{refs}" if sep else f"{results_text}\n\n{block}"

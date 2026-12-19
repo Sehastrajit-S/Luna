@@ -3,11 +3,18 @@ Messaging channel webhooks — Telegram, Discord, Slack, GitHub, generic HTTP.
 
 Setup summary
 ─────────────
+Every inbound route verifies the sender (signature or shared secret) and is off
+until its secret is set. Who gets what (server/services/channel_bridge.py): the
+owner (channel_owner_ids) gets the full Luna. Anyone else gets a pairing code
+(channel_stranger_mode, personal variant); once the owner approves it, that
+sender gets their own sandboxed guest agent. The business variant answers
+everyone with plain chat.
+
 Telegram
-  1. Set  telegram_bot_token  in .env
-  2. Register webhook:
-       curl "https://api.telegram.org/bot<TOKEN>/setWebhook?url=https://YOUR_HOST/api/channels/telegram"
-  3. Luna replies to every text message sent to the bot.
+  1. Set  telegram_bot_token  and  telegram_webhook_secret  (any long random string) in .env
+  2. Register webhook with the same secret:
+       curl "https://api.telegram.org/bot<TOKEN>/setWebhook?url=https://YOUR_HOST/api/channels/telegram&secret_token=<SECRET>"
+  3. Message the bot once; the log shows your id. Add  telegram:<id>  to  channel_owner_ids.
 
 Discord
   1. Set  discord_bot_token  and  discord_public_key  in .env
@@ -31,8 +38,18 @@ GitHub
   4. Optionally set github_notify_slack_channel or github_notify_telegram_chat_id
      in .env to forward event summaries to a notification channel.
 
+WhatsApp (Cloud API)
+  1. Set  whatsapp_access_token, whatsapp_phone_number_id, whatsapp_app_secret  and
+     whatsapp_verify_token  (any string) in .env
+  2. Meta App → WhatsApp → Configuration → Callback URL  https://YOUR_HOST/api/channels/whatsapp
+     with the same verify token; subscribe to  messages.
+
+Signal
+  Run signal-cli-rest-api (github.com/bbernhard/signal-cli-rest-api) with a registered number,
+  set  signal_api_url  and  signal_number. Luna polls it, so no public URL is needed.
+
 Generic webhook
-  POST /api/channels/webhook
+  POST /api/channels/webhook   (header X-Luna-Webhook-Secret: <channel_webhook_secret>)
   Body: { "user_id": "...", "user_name": "...", "text": "..." }
   Returns: { "reply": "..." }
 """
@@ -42,7 +59,7 @@ import json
 import time
 
 from fastapi import APIRouter, BackgroundTasks, Header, HTTPException, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, PlainTextResponse
 
 from server.config import settings
 from server.services.channel_bridge import (
@@ -50,18 +67,34 @@ from server.services.channel_bridge import (
     send_telegram,
     send_discord,
     send_slack,
+    send_whatsapp,
 )
 
 router = APIRouter(prefix="/api/channels", tags=["channels"])
 
 
+def _require_secret(setting: str, presented: str) -> None:
+    """Every inbound route proves it came from the real service. No secret configured = the route is off:
+    these paths skip Luna's own access token (core/access.py), so an unverified mode would be open to anyone."""
+    expected = str(getattr(settings, setting, "") or "")
+    if not expected:
+        raise HTTPException(503, f"Not configured: set {setting} in .env")
+    if not hmac.compare_digest(expected.encode(), (presented or "").encode()):
+        raise HTTPException(401, "Invalid secret")
+
+
 # ── Telegram ──────────────────────────────────────────────────────────────────
 
 @router.post("/telegram")
-async def telegram_webhook(request: Request, background_tasks: BackgroundTasks):
-    """Telegram Bot API update endpoint."""
+async def telegram_webhook(
+    request: Request,
+    background_tasks: BackgroundTasks,
+    x_telegram_bot_api_secret_token: str = Header(default=""),
+):
+    """Telegram Bot API update endpoint. Only Telegram knows the secret set with setWebhook."""
     if not settings.telegram_bot_token:
         raise HTTPException(503, "Telegram not configured")
+    _require_secret("telegram_webhook_secret", x_telegram_bot_api_secret_token)
 
     body = await request.json()
     message = body.get("message") or body.get("edited_message")
@@ -92,7 +125,7 @@ async def telegram_webhook(request: Request, background_tasks: BackgroundTasks):
 
 def _verify_discord_signature(body: bytes, signature: str, timestamp: str) -> bool:
     if not settings.discord_public_key:
-        return True
+        return False
     try:
         from nacl.signing import VerifyKey
         from nacl.exceptions import BadSignatureError
@@ -111,8 +144,8 @@ async def discord_webhook(
     x_signature_timestamp: str = Header(default=""),
 ):
     """Discord interactions endpoint."""
-    if not settings.discord_bot_token:
-        raise HTTPException(503, "Discord not configured")
+    if not settings.discord_bot_token or not settings.discord_public_key:
+        raise HTTPException(503, "Not configured: set discord_bot_token and discord_public_key in .env")
 
     raw = await request.body()
 
@@ -160,8 +193,11 @@ async def discord_webhook(
 
 def _verify_slack_signature(body: bytes, timestamp: str, signature: str) -> bool:
     if not settings.slack_signing_secret:
-        return True
-    if abs(time.time() - int(timestamp)) > 300:
+        return False
+    try:
+        if abs(time.time() - int(timestamp)) > 300:      # replayed or stale
+            return False
+    except (TypeError, ValueError):
         return False
     base = f"v0:{timestamp}:{body.decode()}"
     computed = "v0=" + hmac.new(
@@ -180,8 +216,8 @@ async def slack_webhook(
     x_slack_signature: str = Header(default=""),
 ):
     """Slack Events API endpoint."""
-    if not settings.slack_bot_token:
-        raise HTTPException(503, "Slack not configured")
+    if not settings.slack_bot_token or not settings.slack_signing_secret:
+        raise HTTPException(503, "Not configured: set slack_bot_token and slack_signing_secret in .env")
 
     raw = await request.body()
 
@@ -217,12 +253,66 @@ async def slack_webhook(
     return {"ok": True}
 
 
+# ── WhatsApp ──────────────────────────────────────────────────────────────────
+
+def _verify_meta_signature(body: bytes, signature: str) -> bool:
+    if not settings.whatsapp_app_secret:
+        return False
+    expected = "sha256=" + hmac.new(settings.whatsapp_app_secret.encode(), body, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(expected, signature or "")
+
+
+@router.get("/whatsapp")
+def whatsapp_verify(request: Request):
+    """Meta's one-time webhook check: echo hub.challenge when the verify token matches."""
+    params = request.query_params
+    if params.get("hub.mode") != "subscribe":
+        raise HTTPException(400, "Expected hub.mode=subscribe")
+    _require_secret("whatsapp_verify_token", params.get("hub.verify_token", ""))
+    return PlainTextResponse(params.get("hub.challenge", ""))
+
+
+@router.post("/whatsapp")
+async def whatsapp_webhook(
+    request: Request,
+    background_tasks: BackgroundTasks,
+    x_hub_signature_256: str = Header(default=""),
+):
+    """WhatsApp Cloud API messages. Every request is signed with the app secret."""
+    if not (settings.whatsapp_access_token and settings.whatsapp_phone_number_id and settings.whatsapp_app_secret):
+        raise HTTPException(503, "Not configured: set whatsapp_access_token, whatsapp_phone_number_id "
+                                 "and whatsapp_app_secret in .env")
+    raw = await request.body()
+    if not _verify_meta_signature(raw, x_hub_signature_256):
+        raise HTTPException(401, "Invalid WhatsApp signature")
+
+    body = json.loads(raw)
+    for entry in body.get("entry", []):
+        for change in entry.get("changes", []):
+            value = change.get("value", {})
+            names = {c.get("wa_id"): c.get("profile", {}).get("name", "") for c in value.get("contacts", [])}
+            for message in value.get("messages", []):
+                if message.get("type") != "text":
+                    continue
+                text = (message.get("text", {}).get("body") or "").strip()
+                sender = str(message.get("from", ""))
+                if not text or not sender:
+                    continue
+
+                async def _reply(sender=sender, text=text):
+                    reply = await handle_channel_message("whatsapp", sender, names.get(sender) or f"+{sender}", text)
+                    await send_whatsapp(sender, reply)
+
+                background_tasks.add_task(_reply)
+    return {"ok": True}
+
+
 # ── Generic webhook ───────────────────────────────────────────────────────────
 
 @router.post("/webhook")
-async def generic_webhook(request: Request):
+async def generic_webhook(request: Request, x_luna_webhook_secret: str = Header(default="")):
     """
-    Generic HTTP webhook for any integration.
+    Generic HTTP webhook for any integration. Send channel_webhook_secret in X-Luna-Webhook-Secret.
 
     Request body (JSON):
       { "user_id": "string", "user_name": "string", "text": "string" }
@@ -230,7 +320,9 @@ async def generic_webhook(request: Request):
     Response:
       { "reply": "string" }
 
+    The caller picks user_id, so only a caller holding the secret may use this route.
     """
+    _require_secret("channel_webhook_secret", x_luna_webhook_secret)
     body = await request.json()
     user_id = str(body.get("user_id", "webhook_user"))
     user_name = str(body.get("user_name", user_id))
@@ -248,7 +340,7 @@ async def generic_webhook(request: Request):
 def _verify_github_signature(body: bytes, signature: str) -> bool:
     """Verify the X-Hub-Signature-256 header from GitHub."""
     if not settings.github_webhook_secret:
-        return True
+        return False
     expected = "sha256=" + hmac.new(
         settings.github_webhook_secret.encode(),
         body,
@@ -322,12 +414,13 @@ async def github_webhook(
     x_hub_signature_256: str = Header(default=""),
 ):
     """GitHub webhook — push, pull_request, issues, issue_comment, release."""
-    if not settings.github_token and not settings.github_webhook_secret:
-        raise HTTPException(503, "GitHub not configured")
+    if not settings.github_webhook_secret:
+        # Without it anyone could post fake events, which are forwarded to Slack/Telegram.
+        raise HTTPException(503, "Not configured: set github_webhook_secret in .env")
 
     raw = await request.body()
 
-    if settings.github_webhook_secret and not _verify_github_signature(raw, x_hub_signature_256):
+    if not _verify_github_signature(raw, x_hub_signature_256):
         raise HTTPException(401, "Invalid GitHub signature")
 
     body = json.loads(raw)
@@ -358,9 +451,12 @@ async def github_webhook(
 def channel_status():
     """Returns which channels are configured."""
     return {
-        "telegram": bool(settings.telegram_bot_token),
+        "telegram": bool(settings.telegram_bot_token and settings.telegram_webhook_secret),
         "discord":  bool(settings.discord_bot_token and settings.discord_public_key),
         "slack":    bool(settings.slack_bot_token and settings.slack_signing_secret),
-        "github":   bool(settings.github_token or settings.github_webhook_secret),
-        "webhook":  True,
+        "github":   bool(settings.github_webhook_secret),
+        "webhook":  bool(settings.channel_webhook_secret),
+        "whatsapp": bool(settings.whatsapp_access_token and settings.whatsapp_phone_number_id
+                         and settings.whatsapp_app_secret),
+        "signal":   bool(settings.signal_api_url and settings.signal_number),
     }

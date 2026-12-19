@@ -64,6 +64,7 @@ def _clean_title(title: str) -> str:
             break
 
     noisy_suffixes = [
+        " | Netflix",
         " - Netflix",
         " - Prime Video",
         " - YouTube",
@@ -82,7 +83,7 @@ def _clean_title(title: str) -> str:
 def _score_title(title: str) -> float:
     lower = title.lower()
     score = 0.0
-    if any(hint in lower for hint in MEDIA_TITLE_HINTS):
+    if any(re.search(rf"(?<![\w+]){re.escape(hint)}(?![\w])", lower) for hint in MEDIA_TITLE_HINTS):
         score += 0.55
     if re.search(r"\b(?:s\d{1,2}\s*e\d{1,2}|season\s+\d+|episode\s+\d+|ep\.?\s*\d+)\b", lower):
         score += 0.35
@@ -101,8 +102,17 @@ def get_foreground_window_title() -> str:
         return ""
 
 
+def is_media_title(title: str) -> bool:
+    return _score_title(title or "") >= 0.3
+
+
 def get_watching_context() -> WatchingContext:
-    title = get_foreground_window_title()
+    # The PC reporter's window title first: Luna's server usually isn't the PC (on Linux there is no window to
+    # read at all). The local window only when no PC has reported recently.
+    from server.services import dataset_recorder
+
+    pc = dataset_recorder.pc_state()
+    title = (pc or {}).get("title") or ("" if pc else get_foreground_window_title())
     if not title:
         return WatchingContext("", "", "", 0.0)
 

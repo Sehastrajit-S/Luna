@@ -125,10 +125,16 @@ class StoreFactTests(MemoryTestBase):
         self.assertEqual(self.col.rows[f"fact_{first}"][1], "User's dog Quillon is a 3-year-old border collie",
                          "the vector is re-indexed with the fuller wording")
 
-    def test_a_change_of_fact_is_kept_for_the_contradiction_check(self) -> None:
+    def test_a_new_home_replaces_the_old_one_at_once(self) -> None:
+        # Where you live is a one-value profile slot (memory_manager/profile.py): no model call needed.
         self.store("User lives in Porto")
-        new = self.store("User lives in Lisbon")
-        self.assertEqual(self.active(), ["User lives in Porto", "User lives in Lisbon"])
+        self.store("User lives in Lisbon")
+        self.assertEqual(self.active(), ["User lives in Lisbon"])
+
+    def test_a_change_of_fact_is_kept_for_the_contradiction_check(self) -> None:
+        self.store("User's favourite drink is tea")
+        new = self.store("User's favourite drink is coffee")
+        self.assertEqual(self.active(), ["User's favourite drink is tea", "User's favourite drink is coffee"])
         self.last_check.assert_called_once()
         self.assertEqual(self.last_check.call_args.args[0], new)
 
@@ -197,24 +203,24 @@ class BackgroundCheckTests(MemoryTestBase):
         self.assertNotIn("1. ", prompt)
 
     def test_contradiction_retires_the_old_fact(self) -> None:
-        old, new = self.two_facts("User lives in Porto", "User lives in Lisbon")
+        old, new = self.two_facts("User's favourite drink is tea", "User's favourite drink is coffee")
         with mock.patch("server.services.contradiction_store.add") as note:
             self.run_check(json.dumps({"id": old, "relation": "contradicts", "note": "moved"}), new)
-        self.assertEqual(self.active(), ["User lives in Lisbon"])
-        self.assertIn("Porto", note.call_args.args[0])
+        self.assertEqual(self.active(), ["User's favourite drink is coffee"])
+        self.assertIn("tea", note.call_args.args[0])
 
     def test_older_reply_shape_still_works(self) -> None:
-        old, new = self.two_facts("User lives in Porto", "User lives in Lisbon")
+        old, new = self.two_facts("User's favourite drink is tea", "User's favourite drink is coffee")
         with mock.patch("server.services.contradiction_store.add"):
             self.run_check(json.dumps({"contradicts_id": old, "note": ""}), new)
-        self.assertEqual(self.active(), ["User lives in Lisbon"])
+        self.assertEqual(self.active(), ["User's favourite drink is coffee"])
 
     def test_unknown_id_or_no_relation_changes_nothing(self) -> None:
-        old, new = self.two_facts("User lives in Porto", "User lives in Lisbon")
+        old, new = self.two_facts("User's favourite drink is tea", "User's favourite drink is coffee")
         self.run_check(json.dumps({"id": 999, "relation": "contradicts"}), new)
         self.run_check(json.dumps({"id": old, "relation": None}), new)
         self.run_check("not json at all", new)
-        self.assertEqual(self.active(), ["User lives in Porto", "User lives in Lisbon"])
+        self.assertEqual(self.active(), ["User's favourite drink is tea", "User's favourite drink is coffee"])
 
 
 class RankingTests(MemoryTestBase):
@@ -251,6 +257,38 @@ class RankingTests(MemoryTestBase):
         core = MemoryManager(self.db).get_core_facts()
         self.assertEqual(core[:2], ["User is allergic to peanuts", "User's daughter is Mia"])
         self.assertEqual(len(core), 10)
+
+
+class FactLimitTests(MemoryTestBase):
+    def test_limit_retires_lowest_value_facts_but_never_core_ones(self) -> None:
+        old = datetime.utcnow() - timedelta(days=400)
+        rows = [
+            Fact(category="personal", content="User is allergic to peanuts", importance=0.1, created_at=old, updated_at=old),
+            Fact(category="relationship", content="User's daughter is Mia", importance=0.1, created_at=old, updated_at=old),
+            Fact(category="context", content="User had pasta once", importance=0.1, created_at=old, updated_at=old),
+            Fact(category="context", content="User is moving to Porto", importance=0.9),
+            Fact(category="preference", content="User liked a meme", importance=0.2, created_at=old, updated_at=old),
+            Fact(category="goal", content="User is learning Rust", importance=0.7),
+        ]
+        self.db.add_all(rows)
+        self.db.commit()
+        for f in rows:
+            self.col.upsert([f"fact_{f.id}"], [self.vector], [f.content], [{"type": "fact", "fact_id": f.id}])
+
+        retired = self.memory().enforce_fact_limit(4)
+
+        self.assertEqual(retired, 2)
+        self.assertEqual(self.active(), ["User is allergic to peanuts", "User's daughter is Mia",
+                                         "User is moving to Porto", "User is learning Rust"])
+        self.assertNotIn(f"fact_{rows[2].id}", self.col.rows)            # vector dropped too
+        self.assertEqual(self.memory().enforce_fact_limit(4), 0)          # already within the limit
+        self.assertEqual(self.memory().enforce_fact_limit(0), 0)          # 0 = no limit
+
+    def test_core_facts_alone_can_exceed_the_limit(self) -> None:
+        self.db.add_all([Fact(category="personal", content=f"User fact {i}", importance=0.5) for i in range(3)])
+        self.db.commit()
+        self.assertEqual(self.memory().enforce_fact_limit(1), 0)
+        self.assertEqual(len(self.active()), 3)
 
 
 class ExtractionImportanceTests(MemoryTestBase):

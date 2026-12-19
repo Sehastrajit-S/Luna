@@ -4,6 +4,9 @@ from server.services.scheduler.jobs import (
     check_upcoming_events,
     check_overdue_tasks,
     daily_memory_compaction,
+    learn_quiet_conversations,
+    write_journal,
+    audit_memory,
     daily_personality_decay,
     morning_greeting,
     confidence_decay,
@@ -14,6 +17,7 @@ from server.services.scheduler.jobs import (
     proactive_commitment_followup,
     vision_aware_checkin,
     sync_spotify_activity,
+    check_deliveries,
 )
 from server.services.scheduler.service import LunaScheduler, luna_scheduler
 
@@ -23,6 +27,9 @@ __all__ = [
     "check_upcoming_events",
     "check_overdue_tasks",
     "daily_memory_compaction",
+    "learn_quiet_conversations",
+    "write_journal",
+    "audit_memory",
     "daily_personality_decay",
     "morning_greeting",
     "confidence_decay",
@@ -33,6 +40,7 @@ __all__ = [
     "proactive_commitment_followup",
     "vision_aware_checkin",
     "sync_spotify_activity",
+    "check_deliveries",
     "LunaScheduler",
     "luna_scheduler",
 ]

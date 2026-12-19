@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Luna · Training data</title>
+<style>
+  :root {
+    --bg: #0b0b0e; --panel: #131318; --line: #24242c; --text: #ececf1; --dim: #9a9aa6; --faint: #5d5d68;
+    --good: #43d48b; --bad: #ff6b6b; --warn: #f5b74f; --accent: #8b8bff;
+    font: 15px/1.55 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); }
+  header { position: sticky; top: 0; z-index: 2; background: rgba(11, 11, 14, .92); backdrop-filter: blur(8px);
+           border-bottom: 1px solid var(--line); padding: 14px 24px 12px; }
+  .top { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  h1 { font-size: 17px; font-weight: 600; margin: 0; letter-spacing: .01em; }
+  h1 a { color: var(--dim); text-decoration: none; font-weight: 400; margin-right: 10px; }
+  .progress { flex: 1; min-width: 220px; display: flex; align-items: center; gap: 10px; color: var(--dim); font-size: 13px; }
+  .bar { flex: 1; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+  .bar i { display: block; height: 100%; background: linear-gradient(90deg, #6e6eff, #43d48b); width: 0; transition: width .4s; }
+  .row { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; align-items: center; }
+  .chip { border: 1px solid var(--line); background: transparent; color: var(--dim); border-radius: 999px;
+          padding: 4px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+  .chip.on { background: var(--text); color: var(--bg); border-color: var(--text); }
+  .chip .n { opacity: .65; margin-left: 4px; }
+  input[type=search] { background: var(--panel); border: 1px solid var(--line); color: var(--text); border-radius: 8px;
+                       padding: 5px 10px; font: inherit; font-size: 13px; min-width: 200px; margin-left: auto; }
+  main { max-width: 920px; margin: 0 auto; padding: 22px 24px 120px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 20px 22px; }
+  .meta { display: flex; gap: 10px; align-items: center; color: var(--faint); font-size: 12.5px; flex-wrap: wrap; }
+  .kind { text-transform: uppercase; letter-spacing: .08em; font-weight: 600; color: var(--dim); }
+  .score { border-radius: 999px; padding: 1px 9px; font-weight: 600; font-size: 12px; }
+  .reasons { color: var(--dim); }
+  .label { color: var(--faint); font-size: 12px; text-transform: uppercase; letter-spacing: .08em; margin: 18px 0 6px; }
+  .msg { white-space: pre-wrap; word-wrap: break-word; }
+  .user { font-size: 17px; }
+  .answer { border-left: 3px solid var(--accent); padding-left: 12px; }
+  .wrong { border-left: 3px solid var(--bad); padding-left: 12px; color: var(--dim); text-decoration: line-through; text-decoration-color: rgba(255,107,107,.5); }
+  details { margin-top: 14px; color: var(--dim); font-size: 13.5px; }
+  details summary { cursor: pointer; color: var(--faint); }
+  .hist { margin-top: 8px; display: grid; gap: 6px; }
+  .hist div { white-space: pre-wrap; }
+  .hist b { color: var(--faint); font-weight: 600; margin-right: 6px; }
+  .tool { background: #0e0e12; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin-top: 8px;
+          font: 12.5px/1.5 "Cascadia Mono", Consolas, monospace; white-space: pre-wrap; word-break: break-word; max-height: 220px; overflow: auto; }
+  .tool.err { border-color: rgba(255,107,107,.4); }
+  img.frame, video.frame { width: 100%; border-radius: 10px; display: block; margin-top: 12px; background: #000; }
+  .objs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .objs span { background: #1c1c23; border-radius: 6px; padding: 2px 8px; font-size: 12.5px; color: var(--dim); }
+  textarea { width: 100%; min-height: 130px; background: #0e0e12; color: var(--text); border: 1px solid var(--accent);
+             border-radius: 10px; padding: 10px 12px; font: inherit; resize: vertical; }
+  .actions { position: fixed; left: 0; right: 0; bottom: 0; background: rgba(11,11,14,.94); border-top: 1px solid var(--line);
+             padding: 12px 24px; display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
+  .actions button { font: inherit; font-size: 14px; border-radius: 10px; padding: 8px 16px; cursor: pointer;
+                    border: 1px solid var(--line); background: var(--panel); color: var(--text); }
+  .actions button kbd { font: 11px/1 "Cascadia Mono", Consolas, monospace; color: var(--faint); border: 1px solid var(--line);
+                        border-radius: 4px; padding: 2px 5px; margin-left: 8px; }
+  .actions .approve { background: rgba(67,212,139,.14); border-color: rgba(67,212,139,.5); }
+  .actions .reject { background: rgba(255,107,107,.12); border-color: rgba(255,107,107,.45); }
+  .actions button:disabled { opacity: .4; cursor: default; }
+  .empty { text-align: center; color: var(--dim); padding: 80px 0; }
+  .pos { color: var(--faint); font-size: 12.5px; text-align: center; margin-top: 12px; }
+  .toast { position: fixed; top: 76px; left: 50%; transform: translateX(-50%); background: #1d1d25; border: 1px solid var(--line);
+           padding: 8px 16px; border-radius: 10px; font-size: 13.5px; opacity: 0; transition: opacity .25s; pointer-events: none; }
+  .toast.on { opacity: 1; }
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <h1><a href="/">← Luna</a>Training data</h1>
+    <div class="progress"><span id="approved">0 approved</span><div class="bar"><i id="barfill"></i></div><span id="target"></span></div>
+    <button class="chip" id="export" title="Write approved examples to the training file">Export</button>
+  </div>
+  <div class="row" id="statuses"></div>
+  <div class="row" id="kinds"><input type="search" id="q" placeholder="Search…"></div>
+</header>
+<main>
+  <div id="view"></div>
+  <div class="pos" id="pos"></div>
+</main>
+<div class="actions">
+  <button id="back">Back<kbd>K</kbd></button>
+  <button class="reject" id="reject">Reject<kbd>R</kbd></button>
+  <button id="edit">Edit<kbd>E</kbd></button>
+  <button id="suggest">Suggest better<kbd>S</kbd></button>
+  <button class="approve" id="approve">Approve<kbd>A</kbd></button>
+  <button id="skip">Skip<kbd>J</kbd></button>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+const STATUSES = [['pending', 'To review'], ['auto_low', 'Auto-rejected'], ['approved', 'Approved'], ['rejected', 'Rejected']]
+const KINDS = [['', 'All'], ['chat', 'Chats'], ['correction', 'Corrections'], ['video', 'Video'], ['vision', 'Camera']]
+const state = { status: 'pending', kind: '', q: '', items: [], index: 0, total: 0, editing: false, stats: null }
+const $ = id => document.getElementById(id)
+const el = (tag, props = {}, ...kids) => {
+  const n = Object.assign(document.createElement(tag), props)
+  for (const k of kids) if (k != null) n.append(k)
+  return n
+}
+
+function toast(text) {
+  const t = $('toast'); t.textContent = text; t.classList.add('on')
+  clearTimeout(toast.timer); toast.timer = setTimeout(() => t.classList.remove('on'), 1600)
+}
+
+async function api(path, options = {}) {
+  const r = await fetch(`/api/training${path}`, { headers: { 'Content-Type': 'application/json' }, ...options })
+  const data = await r.json().catch(() => ({}))
+  if (!r.ok) throw new Error(data.error || `HTTP ${r.status}`)
+  return data
+}
+
+function chips() {
+  const s = state.stats
+  const count = (status, kind) => {
+    if (!s) return ''
+    const kinds = kind ? (kind === 'chat' ? ['chat', 'trace'] : [kind]) : Object.keys(s.by_kind)
+    return kinds.reduce((n, k) => n + ((s.by_kind[k] || {})[status] || 0), 0)
+  }
+  $('statuses').replaceChildren(...STATUSES.map(([key, label]) => {
+    const b = el('button', { className: 'chip' + (state.status === key ? ' on' : '') }, label, el('span', { className: 'n', textContent: count(key, state.kind) }))
+    b.onclick = () => { state.status = key; load() }
+    return b
+  }))
+  const q = $('q')
+  $('kinds').replaceChildren(...KINDS.map(([key, label]) => {
+    const b = el('button', { className: 'chip' + (state.kind === key ? ' on' : '') }, label)
+    b.onclick = () => { state.kind = key; load() }
+    return b
+  }), q)
+  if (s) {
+    $('approved').textContent = `${s.approved} approved`
+    $('target').textContent = `goal ${s.target}`
+    $('barfill').style.width = `${Math.min(100, s.approved / s.target * 100)}%`
+  }
+}
+
+async function loadStats() { state.stats = await api('/stats'); chips() }
+
+async function load() {
+  state.editing = false
+  chips()
+  const params = new URLSearchParams({ status: state.status, kind: state.kind, q: state.q, limit: 100 })
+  const data = await api(`/candidates?${params}`)
+  state.items = data.items; state.total = data.total; state.index = 0
+  render()
+}
+
+function scoreColor(s) { return s >= .7 ? 'var(--good)' : s >= .4 ? 'var(--warn)' : 'var(--bad)' }
+
+function render() {
+  const view = $('view')
+  const c = state.items[state.index]
+  const buttons = ['back', 'reject', 'edit', 'suggest', 'approve', 'skip']
+  if (!c) {
+    view.replaceChildren(el('div', { className: 'empty', textContent: state.status === 'pending' ? 'Nothing left to review here. Nice.' : 'Nothing here.' }))
+    $('pos').textContent = ''
+    buttons.forEach(b => { $(b).disabled = true })
+    return
+  }
+  buttons.forEach(b => { $(b).disabled = false })
+  $('suggest').disabled = c.kind === 'vision' || c.kind === 'video'
+  const card = el('div', { className: 'card' })
+  const pill = el('span', { className: 'score', textContent: `${Math.round(c.score * 100)}` })
+  pill.style.background = `color-mix(in srgb, ${scoreColor(c.score)} 18%, transparent)`
+  pill.style.color = scoreColor(c.score)
+  card.append(el('div', { className: 'meta' },
+    el('span', { className: 'kind', textContent: c.kind === 'trace' ? 'chat' : c.kind }), pill,
+    el('span', { textContent: c.source || '' }),
+    el('span', { textContent: c.at ? new Date(c.at).toLocaleString() : '' }),
+    c.route ? el('span', { textContent: c.route }) : null))
+  if ((c.reasons || []).length) card.append(el('div', { className: 'meta reasons', textContent: c.reasons.join(' · ') }))
+  if (c.pc && c.pc.app) card.append(el('div', { className: 'meta', textContent: `On screen: ${c.pc.app}${c.pc.title ? ' — ' + c.pc.title : ''}${c.pc.call ? ' · in a call' : ''}` }))
+
+  if (c.kind === 'video') {
+    const [session, n] = c.frame.split('/')
+    card.append(el('video', { className: 'frame', src: `/api/training/clip/${session}/${n}`, controls: true, autoplay: true,
+                               loop: true, muted: true, playsInline: true }))
+    const d = c.description || {}
+    if ((d.objects_used || []).length) card.append(el('div', { className: 'label', textContent: 'Things used' }),
+      el('div', { className: 'objs' }, ...d.objects_used.map(o => el('span', { textContent: o }))))
+    card.append(el('div', { className: 'label', textContent: `What happened${c.clip_seconds ? ` (${Math.round(c.clip_seconds)} s clip)` : ''} — what the model learns to say` }))
+  } else if (c.kind === 'vision') {
+    const [session, n] = c.frame.split('/')
+    card.append(el('img', { className: 'frame', src: `/api/training/frame/${session}/${n}`, alt: 'Camera frame' }))
+    const d = c.description || {}
+    if (d.activity) card.append(el('div', { className: 'label', textContent: 'Activity' }), el('div', { className: 'msg', textContent: d.activity }))
+    if ((d.objects || []).length) card.append(el('div', { className: 'label', textContent: 'Objects' }),
+      el('div', { className: 'objs' }, ...d.objects.map(o => el('span', { textContent: [o.color, o.name, o.state && `(${o.state})`].filter(Boolean).join(' ') }))))
+    if ((d.qa || []).length) {
+      const qa = el('details', {}, el('summary', { textContent: `${d.qa.length} questions & answers` }))
+      d.qa.forEach(x => qa.append(el('div', { className: 'hist' }, el('div', {}, el('b', { textContent: 'Q' }), x.q), el('div', {}, el('b', { textContent: 'A' }), x.a))))
+      card.append(qa)
+    }
+    card.append(el('div', { className: 'label', textContent: 'Description (what the model learns to say)' }))
+  } else {
+    if ((c.history || []).length) {
+      const h = el('details', {}, el('summary', { textContent: `Earlier in the conversation (${c.history.length})` }))
+      h.append(el('div', { className: 'hist' }, ...c.history.map(m => el('div', {}, el('b', { textContent: m.role === 'user' ? 'You' : 'Luna' }), m.content))))
+      card.append(h)
+    }
+    card.append(el('div', { className: 'label', textContent: 'You said' }), el('div', { className: 'msg user', textContent: c.user }))
+    if ((c.trace || []).length) {
+      const t = el('details', { open: true }, el('summary', { textContent: `Tools used (${c.trace.length})` }))
+      c.trace.forEach(x => t.append(el('div', { className: 'tool' + (x.error ? ' err' : ''),
+        textContent: `${x.tool}(${JSON.stringify(x.args)})\n→ ${x.result}` })))
+      card.append(t)
+    }
+    if (c.kind === 'correction') {
+      card.append(el('div', { className: 'label', textContent: 'First answer' }), el('div', { className: 'msg wrong', textContent: c.wrong_answer }),
+                  el('div', { className: 'label', textContent: 'You corrected' }), el('div', { className: 'msg', textContent: c.correction }))
+    }
+    card.append(el('div', { className: 'label', textContent: c.kind === 'correction' ? 'Answer after the correction (what the model learns)' : 'Luna answered' }))
+  }
+  const answer = c.edited || c.answer || ''
+  if (state.editing) {
+    const ta = el('textarea', { id: 'ta', value: answer })
+    card.append(ta, el('div', { className: 'meta', textContent: 'Ctrl+Enter: save and approve · Esc: cancel' }))
+    setTimeout(() => { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length) })
+  } else {
+    card.append(el('div', { className: 'msg answer', textContent: answer }))
+    if (c.edited) card.append(el('div', { className: 'meta', textContent: 'Edited by you' }))
+  }
+  view.replaceChildren(card)
+  $('pos').textContent = `${state.index + 1} of ${state.total}`
+}
+
+async function decide(status, answer) {
+  const c = state.items[state.index]
+  if (!c) return
+  try {
+    await api(`/${c.id}/review`, { method: 'POST', body: JSON.stringify({ status, answer: answer ?? null }) })
+    toast(status === 'approved' ? 'Approved' : status === 'rejected' ? 'Rejected' : 'Back to review')
+    state.items.splice(state.index, 1); state.total -= 1
+    if (state.index >= state.items.length) state.index = Math.max(0, state.items.length - 1)
+    state.editing = false
+    render(); loadStats()
+  } catch (e) { toast(e.message) }
+}
+
+async function suggest() {
+  const c = state.items[state.index]
+  if (!c || c.kind === 'vision' || c.kind === 'video') return
+  $('suggest').disabled = true
+  toast('Asking Luna for a better answer…')
+  try {
+    const { answer } = await api(`/${c.id}/suggest`, { method: 'POST' })
+    c.edited = answer; state.editing = true; render()
+    toast('Suggestion ready: edit, then Ctrl+Enter to approve')
+  } catch (e) { toast(e.message) } finally { $('suggest').disabled = false }
+}
+
+$('approve').onclick = () => state.editing ? decide('approved', $('ta').value) : decide('approved', state.items[state.index]?.edited)
+$('reject').onclick = () => decide('rejected')
+$('edit').onclick = () => { state.editing = true; render() }
+$('suggest').onclick = suggest
+$('skip').onclick = () => { if (state.index < state.items.length - 1) { state.index += 1; state.editing = false; render() } }
+$('back').onclick = () => { if (state.index > 0) { state.index -= 1; state.editing = false; render() } }
+$('export').onclick = async () => {
+  try { const r = await api('/export', { method: 'POST' }); toast(`Exported ${r.examples} examples from ${r.approved} approved`) }
+  catch (e) { toast(e.message) }
+}
+let qTimer
+$('q').oninput = e => { clearTimeout(qTimer); qTimer = setTimeout(() => { state.q = e.target.value; load() }, 300) }
+
+addEventListener('keydown', e => {
+  if (state.editing) {
+    if (e.key === 'Escape') { state.editing = false; render() }
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); decide('approved', $('ta').value) }
+    return
+  }
+  if (e.target.tagName === 'INPUT') return
+  const k = e.key.toLowerCase()
+  if (k === 'a') $('approve').click()
+  else if (k === 'r') $('reject').click()
+  else if (k === 'e') { e.preventDefault(); $('edit').click() }
+  else if (k === 's') $('suggest').click()
+  else if (k === 'j' || e.key === 'ArrowRight') $('skip').click()
+  else if (k === 'k' || e.key === 'ArrowLeft') $('back').click()
+})
+
+loadStats().then(load).catch(e => { $('view').replaceChildren(el('div', { className: 'empty', textContent: `Couldn't load: ${e.message}` })) })
+</script>
+</body>
+</html>

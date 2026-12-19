@@ -3,7 +3,7 @@ Coding agent main loop — plan + ReAct execution.
 
 Supports all Luna LLM providers (Ollama, Anthropic, Groq, Google, etc.).
 The provider used is determined by settings.coding_provider (falls back to
-settings.llm_provider when empty).
+the active LLM provider, llm/targets.py, when empty).
 
 Events emitted:
   {"type": "workspace_index", "summary": str}
@@ -30,6 +30,7 @@ from server.services.coding.parser import extract_plan, parse_tool_call, strip_t
 from server.services.coding.prompts import PLAN_PROMPT, SYSTEM
 from server.services.coding.tools import WORKSPACE_ROOT, execute_coding_tool
 from server.services.llm import ollama as llm
+from server.services.llm import targets as llm_targets
 
 _TIMEOUT = httpx.Timeout(connect=10.0, read=300.0, write=30.0, pool=5.0)
 
@@ -43,7 +44,7 @@ _JSON_TRIGGERS = ('{"tool_call"', '{"plan"')
 
 def _effective_provider() -> str:
     p = settings.coding_provider.strip().lower()
-    return p if p else settings.llm_provider.strip().lower()
+    return p if p else llm_targets.primary().provider
 
 
 async def _resolve_ollama_model() -> str:
@@ -52,11 +53,11 @@ async def _resolve_ollama_model() -> str:
     try:
         async with httpx.AsyncClient(timeout=httpx.Timeout(5.0)) as client:
             r = await client.post(
-                f"{settings.ollama_base_url}/api/chat",
+                f"{llm_targets.ollama_base_url()}/api/chat",
                 json={"model": model, "messages": [{"role": "user", "content": "hi"}], "stream": False},
             )
             if r.status_code == 404:
-                return settings.ollama_model
+                return llm_targets.ollama_model()
     except Exception:
         pass
     return model
@@ -87,7 +88,7 @@ async def _stream_ollama_tokens(
     async with httpx.AsyncClient(timeout=_TIMEOUT) as client:
         async with client.stream(
             "POST",
-            f"{settings.ollama_base_url}/api/chat",
+            f"{llm_targets.ollama_base_url()}/api/chat",
             json=payload,
         ) as resp:
             resp.raise_for_status()
@@ -136,7 +137,7 @@ async def _complete_provider(
             "options": {"temperature": 0.1, "num_ctx": 16384, "num_predict": predict},
         }
         async with httpx.AsyncClient(timeout=_TIMEOUT) as client:
-            r = await client.post(f"{settings.ollama_base_url}/api/chat", json=payload)
+            r = await client.post(f"{llm_targets.ollama_base_url()}/api/chat", json=payload)
             if r.status_code == 200:
                 return r.json().get("message", {}).get("content", "")
         return ""
@@ -200,6 +201,8 @@ async def stream_coding_agent(
 
     # ── Phase 1+: ReAct tool loop ─────────────────────────────────────────────
     last_plan_step = -1  # last step index for which we emitted "running"
+    seen_calls: set[str] = set()
+    repeats = 0
     for _iteration in range(max_iter):
         full_response = ""
         in_possible_json = False
@@ -282,6 +285,27 @@ async def stream_coding_agent(
 
         yield {"type": "tool_call", "tool": tool_name, "args": args}
 
+        # Small models loop on the same call once they have what they need: don't
+        # run it again, point them at the earlier result, and stop if they persist.
+        signature = _call_signature(tool_name, args)
+        if signature in seen_calls:
+            repeats += 1
+            if repeats >= _MAX_REPEATS:
+                yield {"type": "tool_result", "tool": tool_name,
+                       "result": "Stopped: the same call was repeated without progress."}
+                yield {"type": "token", "content": "\n\nStopped: I kept repeating the same step, so I ended here."}
+                break
+            yield {"type": "tool_result", "tool": tool_name, "result": "Already done; result is above."}
+            loop_messages.append({"role": "assistant", "content": full_response})
+            loop_messages.append({"role": "user", "content": (
+                f"You already called {tool_name} with these arguments; the result is earlier in this "
+                "conversation. Do something different, or if the task is done, reply with a short "
+                "summary and no tool call."
+            )})
+            continue
+        seen_calls.add(signature)
+        repeats = 0
+
         result, needs_confirm = await execute_coding_tool(tool_name, args, workspace_root)
 
         if needs_confirm and not auto_confirm_shell:
@@ -299,8 +323,12 @@ async def stream_coding_agent(
         loop_messages.append({"role": "assistant", "content": full_response})
         loop_messages.append({
             "role": "user",
-            "content": f"Tool result for {tool_name}:\n{result}\n\nContinue with the next step.",
+            "content": (f"Tool result for {tool_name}:\n{result}\n\n"
+                        "Continue with the next step. If the task is done, reply with a short summary "
+                        "and no tool call."),
         })
+    else:
+        yield {"type": "token", "content": f"\n\nStopped after {max_iter} tool steps without finishing."}
 
     if plan_steps and last_plan_step >= 0:
         yield {"type": "plan_step", "index": last_plan_step, "status": "done"}
@@ -308,6 +336,16 @@ async def stream_coding_agent(
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
+
+_MAX_REPEATS = 3
+
+
+def _call_signature(tool_name: str, args: dict) -> str:
+    try:
+        return f"{tool_name}:{json.dumps(args, sort_keys=True, default=str)}"
+    except (TypeError, ValueError):
+        return f"{tool_name}:{args!r}"
+
 
 def _build_system_prompt(workspace_root: Path | None, ws_index: str) -> str:
     parts = [SYSTEM]

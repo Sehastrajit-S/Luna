@@ -78,10 +78,13 @@ async def google_oauth_callback(code: str = "", error: str = ""):
     tokens = resp.json()
     refresh = tokens.get("refresh_token", "")
     access  = tokens.get("access_token", "")
+    from server.config import save_runtime_secret
     if refresh:
         _patch_env("google_workspace_refresh_token", refresh)
+        save_runtime_secret("google_workspace_refresh_token", refresh)      # survives restarts and Docker env
     if access:
         _patch_env("google_workspace_access_token", access)
+        save_runtime_secret("google_workspace_access_token", access)
     # Use the new sign-in now, not after a restart.
     from server.config import reload_settings
     from server.services.workspace_integrations import base as integration_base
@@ -90,6 +93,84 @@ async def google_oauth_callback(code: str = "", error: str = ""):
     return HTMLResponse("""
         <html><body style="font-family:sans-serif;padding:40px;background:#09090f;color:#eef2ff">
         <h2 style="color:#a78bfa">Google Workspace connected!</h2>
+        <p>Tokens saved. You can close this window and return to Luna.</p>
+        </body></html>
+    """)
+
+
+_MICROSOFT_REDIRECT_URI = "http://127.0.0.1:8899/api/integrations/workspace/microsoft/oauth/callback"
+# Delegated permissions for what microsoft.py calls; none needs an admin's consent.
+_MICROSOFT_SCOPES = " ".join([
+    "offline_access", "User.Read", "Mail.ReadWrite", "Mail.Send", "Calendars.ReadWrite",
+    "Files.ReadWrite", "Tasks.ReadWrite", "Team.ReadBasic.All", "Channel.ReadBasic.All",
+])
+_MICROSOFT_STATES: dict[str, float] = {}
+
+
+def _microsoft_authority() -> str:
+    return f"https://login.microsoftonline.com/{settings.microsoft_workspace_tenant_id or 'common'}/oauth2/v2.0"
+
+
+@router.get("/microsoft/oauth/start")
+def microsoft_oauth_start():
+    import secrets
+    import time
+
+    if not (settings.microsoft_workspace_client_id and settings.microsoft_workspace_client_secret):
+        return JSONResponse({"error": "Set microsoft_workspace_client_id and microsoft_workspace_client_secret "
+                                      "in .env first (an Entra ID app registration)."}, status_code=400)
+    now = time.time()
+    for k in [k for k, t in _MICROSOFT_STATES.items() if now - t > 900]:
+        _MICROSOFT_STATES.pop(k, None)
+    state = secrets.token_urlsafe(24)
+    _MICROSOFT_STATES[state] = now
+    qs = urllib.parse.urlencode({
+        "client_id":     settings.microsoft_workspace_client_id,
+        "redirect_uri":  _MICROSOFT_REDIRECT_URI,
+        "response_type": "code",
+        "response_mode": "query",
+        "scope":         _MICROSOFT_SCOPES,
+        "prompt":        "select_account",
+        "state":         state,
+    })
+    return RedirectResponse(f"{_microsoft_authority()}/authorize?{qs}")
+
+
+@router.get("/microsoft/oauth/callback")
+async def microsoft_oauth_callback(code: str = "", state: str = "", error: str = "", error_description: str = ""):
+    from html import escape
+
+    if error:
+        return HTMLResponse(f"<h2>Microsoft sign-in failed: {escape(error)}</h2><p>{escape(error_description)}</p>",
+                            status_code=400)
+    if not state or _MICROSOFT_STATES.pop(state, None) is None:
+        return HTMLResponse("<h2>This sign-in link expired. Start again from Luna.</h2>", status_code=400)
+    async with httpx.AsyncClient(timeout=20) as client:
+        resp = await client.post(f"{_microsoft_authority()}/token", data={
+            "client_id":     settings.microsoft_workspace_client_id,
+            "client_secret": settings.microsoft_workspace_client_secret,
+            "code":          code,
+            "redirect_uri":  _MICROSOFT_REDIRECT_URI,
+            "grant_type":    "authorization_code",
+            "scope":         _MICROSOFT_SCOPES,
+        })
+    if resp.is_error:
+        return HTMLResponse(f"<h2>Token exchange failed</h2><pre>{escape(resp.text[:800])}</pre>", status_code=400)
+    tokens = resp.json()
+    from server.config import reload_settings, save_runtime_secret
+    from server.services.workspace_integrations import base as integration_base
+
+    if tokens.get("refresh_token"):
+        save_runtime_secret("microsoft_workspace_refresh_token", tokens["refresh_token"])
+    if tokens.get("access_token"):
+        save_runtime_secret("microsoft_workspace_access_token", tokens["access_token"])
+    reload_settings()
+    integration_base._TOKEN_CACHE.pop("microsoft", None)
+    record_audit("integration_connect", tool="microsoft_workspace", args={"provider": "microsoft"},
+                 result="connected", risk="safe", status="ok")
+    return HTMLResponse("""
+        <html><body style="font-family:sans-serif;padding:40px;background:#09090f;color:#eef2ff">
+        <h2 style="color:#a78bfa">Microsoft 365 connected!</h2>
         <p>Tokens saved. You can close this window and return to Luna.</p>
         </body></html>
     """)

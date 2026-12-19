@@ -22,7 +22,7 @@ extraResources:
     filter: ["**/*"]
   - from: ../../server
     to: server
-    filter: ["**/*", "!__pycache__/**", "!*.pyc"]
+    filter: ["**/*", "!**/__pycache__/**", "!**/*.pyc"]
   # uv sets up the app's own Python on first launch (see src/main/server/python-runtime.js).
   # Fetched by scripts/fetch-uv.mjs; one binary per build target.
   - from: vendor/uv/${platform}-${arch}

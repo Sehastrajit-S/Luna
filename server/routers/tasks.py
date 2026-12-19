@@ -5,6 +5,8 @@ POST   /api/tasks                 add a task
 PATCH  /api/tasks/{id}            edit any field; {"completed": true|false} checks it off or reopens it
 DELETE /api/tasks/{id}
 DELETE /api/tasks/completed       clear every completed task
+GET    /api/tasks/google          open tasks from the user's Google Tasks lists
+POST   /api/tasks/google/{list_id}/{task_id}/complete   check one off in Google
 
 Due times are stored as naive UTC (see server.services.time_utils); send them with a
 UTC offset (ISO 8601) and they come back with "Z". Errors: {"detail": {"kind", "message"}}.
@@ -14,13 +16,16 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Literal, Optional
 
+import httpx
 from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from server.models.database import Task, get_db
+from server.services import google_tasks
 from server.services.time_utils import to_utc_naive
+from server.services.workspace_integrations.base import WorkspaceIntegrationError
 
 router = APIRouter(prefix="/api/tasks", tags=["tasks"])
 
@@ -111,6 +116,41 @@ def clear_completed(db: Session = Depends(get_db)):
     removed = db.query(Task).filter(Task.completed == True).delete(synchronize_session=False)  # noqa: E712
     db.commit()
     return {"removed": removed}
+
+
+_GOOGLE_ERRORS = {
+    "not_configured": (409, "Google isn't connected. Connect it in Settings."),
+    "expired_token": (401, "Google sign-in has expired. Reconnect Google in Settings."),
+    "missing_scope": (403, "Luna isn't allowed to use Google Tasks. Reconnect Google in Settings."),
+    "rate_limited": (429, "Google is busy. Try again in a minute."),
+    "not_found": (404, "That task isn't in Google any more."),
+    "upstream": (502, "Couldn't reach Google Tasks."),
+}
+
+
+def _google_error(error: Exception) -> HTTPException:
+    kind = google_tasks.error_kind(error) if isinstance(error, WorkspaceIntegrationError) else "upstream"
+    code, message = _GOOGLE_ERRORS[kind]
+    return HTTPException(status_code=code, detail={"kind": kind, "message": message})
+
+
+@router.get("/google")
+async def google_open_tasks():
+    try:
+        return {"tasks": await google_tasks.open_tasks()}
+    except (WorkspaceIntegrationError, httpx.HTTPError) as e:
+        raise _google_error(e) from e
+
+
+@router.post("/google/{list_id}/{task_id}/complete")
+async def google_complete_task(list_id: str, task_id: str):
+    try:
+        await google_tasks.complete(list_id, task_id)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail={"kind": "bad_request", "message": str(e)}) from e
+    except (WorkspaceIntegrationError, httpx.HTTPError) as e:
+        raise _google_error(e) from e
+    return {"status": "ok"}
 
 
 @router.patch("/{task_id}")

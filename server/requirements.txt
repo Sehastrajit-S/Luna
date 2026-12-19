@@ -3,14 +3,18 @@ starlette>=1.2.1
 # voice
 vosk
 faster-whisper
+# faster-whisper 1.2.x calls av.open(..., metadata_errors=...), which PyAV 19 removed.
+av>=11,<18
 edge-tts
 pyttsx3
 sounddevice
 numpy
 pygame
 uvicorn[standard]==0.32.1
+playwright==1.60.0  # Luna's own browser (site_view.py); then: playwright install chromium
 httpx==0.28.1
 jsonschema==4.26.0
+PyYAML==6.0.3
 ddgs==9.14.4
 sqlalchemy==2.0.36
 chromadb==0.5.20

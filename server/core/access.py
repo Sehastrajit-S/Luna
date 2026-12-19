@@ -48,7 +48,9 @@ _PUBLIC_EXACT = {
     "/api/health/oauth/callback",
     "/api/integrations/workspace/google/oauth/callback",
 }
-_PUBLIC_PREFIXES = ("/api/channels/", "/api/health/webhook/")
+# /api/vision/assets/: the pinned open-source pose library and model (no user data); the browser
+# loads them with import() and WebAssembly fetches, which can't carry the access token.
+_PUBLIC_PREFIXES = ("/api/channels/", "/api/health/webhook/", "/api/vision/assets/")
 
 
 def _is_loopback(host: str | None) -> bool:

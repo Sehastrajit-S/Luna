@@ -1,8 +1,9 @@
 """Response formatting utilities — text shaping, reference extraction, command stripping."""
+import json
 import re
 
 _CMD_RE = r"\[(?:LAUNCH|TASK|EVENT|SPOTIFY|BROWSE|MAP|WIDGET):[^\]]+\]"
-_CARDS_COMMENT_RE = re.compile(r"\s*<!--luna-(?:cards|suggest):.*?-->", re.DOTALL)
+_CARDS_COMMENT_RE = re.compile(r"\s*<!--luna-(?:cards|suggest|news|speak|weather|widget):.*?-->", re.DOTALL)
 
 
 def strip_cards(text: str) -> str:
@@ -10,8 +11,38 @@ def strip_cards(text: str) -> str:
     return _CARDS_COMMENT_RE.sub("", text or "")
 
 
+_PAGE_RE = re.compile(r"\s*<!--luna-widget:\{\"type\":\"page\".*?-->", re.DOTALL)
+
+
+def strip_page(text: str) -> str:
+    """Without the text of a page shown beside the chat: the model gets that once, from session_state_block."""
+    return _PAGE_RE.sub("", text or "")
+
+
+_NEWS_RE = re.compile(r"<!--luna-news:(.*?)-->", re.DOTALL)
+
+
+def as_history(text: str) -> str:
+    """An earlier reply as the model should see it: the news it showed as a numbered list ("what's the second one
+    about?"), and no page text (session_state_block has that)."""
+    found = _NEWS_RE.search(text or "")
+    if found:
+        try:
+            stories = json.loads(found.group(1)).get("stories") or []
+            lines = [f"{i}. {s.get('title', '')} ({s.get('source', '')})" + (f": {s['summary'][:160]}" if s.get("summary") else "")
+                     for i, s in enumerate(stories[:8], 1)]
+            if lines:
+                return "The news stories I showed, in this order:\n" + "\n".join(lines)
+        except (ValueError, AttributeError, TypeError):
+            pass
+    return strip_page(text)
+
+
+PARAGRAPH_WORDS = 45          # two or three sentences stay together
+
+
 def format_luna_response(response: str) -> str:
-    """Split casual Luna replies into small chat chunks. Commands are always preserved.
+    """Break an unbroken wall of text into readable paragraphs. Commands are always preserved.
 
     This only re-flows text — it never drops content. It used to keep just the
     first two paragraphs, which silently cut long answers (a full review arrived
@@ -32,7 +63,7 @@ def format_luna_response(response: str) -> str:
 
     if not visible or "\n\n" in visible:
         return _reattach(visible)
-    if "```" in visible or re.search(r"^\s*[-*]\s+", visible, re.MULTILINE):
+    if "```" in visible or re.search(r"^\s*(?:[-*]|\d+[.)]|#+|\|)\s+", visible, re.MULTILINE):
         return _reattach(visible)
 
     sentences = re.split(r"(?<=[.!?])\s+", visible)
@@ -41,7 +72,7 @@ def format_luna_response(response: str) -> str:
         return _reattach("\n\n".join(sentences))
     if len(sentences) >= 3 and len(sentences[0].split()) <= 4:
         return _reattach(f"{sentences[0]}\n\n{' '.join(sentences[1:])}")
-    if len(visible.split()) <= 22:
+    if len(visible.split()) <= PARAGRAPH_WORDS:
         return _reattach(visible)
 
     chunks: list[str] = []
@@ -49,7 +80,7 @@ def format_luna_response(response: str) -> str:
     current_words = 0
     for sentence in sentences:
         words = len(sentence.split())
-        if current and current_words + words > 12:
+        if current and current_words + words > PARAGRAPH_WORDS:
             chunks.append(" ".join(current).strip())
             current = [sentence]
             current_words = words
