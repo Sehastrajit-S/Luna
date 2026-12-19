@@ -1,0 +1,23 @@
+# Luna on Kubernetes: Luna server + web UI and Ollama for local models.
+#
+#   kubectl apply -k deploy/k8s/base              # CPU
+#   kubectl apply -k deploy/k8s/overlays/gpu      # Ollama on an NVIDIA GPU node
+#   kubectl apply -k deploy/k8s/overlays/cloud    # cloud model only, no Ollama
+#
+# API keys: kubectl -n luna create secret generic luna-env --from-env-file=.env
+# Open the UI: kubectl -n luna port-forward svc/luna 8899:8899
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: luna
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: luna
+resources:
+  - namespace.yaml
+  - configmap.yaml
+  - ollama.yaml
+  - luna.yaml
+  - networkpolicy.yaml
+images:
+  - name: ghcr.io/sehastrajit-s/luna
+    newTag: latest

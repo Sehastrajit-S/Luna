@@ -1,0 +1,8 @@
+# Non-secret settings. Secrets (API keys, tokens) go in the optional
+# `luna-env` Secret, which the Deployment reads if it exists.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: luna-config
+data:
+  ollama_base_url: http://ollama:11434
