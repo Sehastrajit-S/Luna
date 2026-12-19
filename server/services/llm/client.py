@@ -1,82 +1,95 @@
-"""LLMClient — unified streaming + completion interface over all providers."""
+"""LLMClient — streaming + completion over every provider, with per-request failover.
+
+Each call walks targets.chain(): the active model first, then the best model on
+the other Ollama servers, then any configured cloud fallback. A target that
+fails before producing any output is marked unhealthy for a short cooldown and
+the same request goes to the next one. Once a reply has started streaming it is
+never switched mid-answer: a failure then is raised to the caller.
+
+Every attempt is a telemetry span (server/services/telemetry.py): provider,
+model, attempt number, latency, success, and token counts (estimated: the
+streaming APIs don't all report usage).
+"""
+from __future__ import annotations
+
+import asyncio
 import logging
-import logging
+from contextlib import aclosing
 from typing import AsyncGenerator
 
 import httpx
 
 from server.config import settings
-from server.services.llm.providers import (
-    _TIMEOUT,
-    _provider,
-    _stream_ollama,
-    _stream_openai_compatible,
-    _stream_anthropic,
-    _stream_google,
-    _stream_groq,
-    _stream_cohere,
-    _stream_mistral,
-    _complete_ollama,
-    _complete_openai,
-    _complete_anthropic,
-    _complete_google,
-    _openai_headers,
-)
+from server.services.llm.context_window import estimate_tokens
+from server.services.llm.providers import _TIMEOUT, _openai_headers, complete_for, stream_for
+from server.services.llm.targets import Target, chain, configured, mark_failed, mark_ok, ollama_base_url, primary
+from server.services.telemetry import tracer
 
 logger = logging.getLogger(__name__)
-logger = logging.getLogger(__name__)
+
+
+class NoModelAvailable(RuntimeError):
+    """No configured target can take the call (nothing configured, or a cloud key is missing)."""
+
+
+def _prompt_tokens(messages: list[dict], system: str) -> int:
+    return estimate_tokens(system or "") + sum(estimate_tokens(str(m.get("content") or "")) for m in messages)
+
+
+def _is_error(exc: BaseException) -> bool:
+    """A caller that stops reading early (or is cancelled) is not a failed call."""
+    return not isinstance(exc, (GeneratorExit, asyncio.CancelledError))
+
+
+def describe_failure(exc: BaseException) -> str:
+    """Short, secret-free reason for logs and spans: unreachable, timeout, rate limited, auth, …"""
+    if isinstance(exc, httpx.ConnectError):
+        return "unreachable"
+    if isinstance(exc, httpx.TimeoutException):
+        return "timeout"
+    if isinstance(exc, httpx.HTTPStatusError):
+        code = exc.response.status_code
+        kind = {401: "auth failed", 403: "forbidden", 404: "model not found", 429: "rate limited"}.get(code)
+        return f"{kind or ('server error' if code >= 500 else 'bad request')} ({code})"
+    return type(exc).__name__
+
+
+def _targets() -> list[Target]:
+    targets = chain()
+    if not targets:
+        first = primary()
+        raise NoModelAvailable(f"No LLM is available: llm_provider '{first.provider}' is not configured "
+                               "(missing model or API key in .env).")
+    return targets
 
 
 class LLMClient:
-    """Unified streaming + completion client.  Provider is read from settings at call time."""
+    """Unified streaming + completion client. Which model is used comes from llm/targets.py at call time."""
 
     def __init__(self):
         self.timeout = _TIMEOUT
 
     @property
     def provider(self) -> str:
-        return _provider()
+        return primary().provider
 
     @property
     def model(self) -> str:
-        p = self.provider
-        mapping = {
-            "ollama": settings.ollama_model,
-            "openai-compatible": settings.openai_model,
-            "nvidia-nim": settings.nvidia_nim_model,
-            "anthropic": settings.anthropic_model,
-            "google": settings.google_model,
-            "groq": settings.groq_model,
-            "cohere": settings.cohere_model,
-            "mistral": settings.mistral_model,
-        }
-        return mapping.get(p, settings.ollama_model)
+        return primary().model
 
     async def is_available(self) -> bool:
-        p = self.provider
-        if p == "ollama":
+        target = primary()
+        if target.provider == "ollama":
             try:
                 async with httpx.AsyncClient(timeout=httpx.Timeout(3.0)) as client:
-                    r = await client.get(f"{settings.ollama_base_url}/api/tags")
+                    r = await client.get(f"{target.base_url}/api/tags")
                     return r.status_code == 200
             except (httpx.HTTPError, OSError) as e:
                 logger.debug("Ollama availability check failed: %s", e)
                 return False
-        if p == "openai-compatible":
-            return bool(settings.openai_api_key and settings.openai_base_url and settings.openai_model)
-        if p == "nvidia-nim":
-            return bool(settings.nvidia_nim_base_url and settings.nvidia_nim_model and settings.nvidia_nim_api_key)
-        if p == "anthropic":
-            return bool(settings.anthropic_api_key)
-        if p == "google":
-            return bool(settings.google_api_key)
-        if p == "groq":
-            return bool(settings.groq_api_key)
-        if p == "cohere":
-            return bool(settings.cohere_api_key)
-        if p == "mistral":
-            return bool(settings.mistral_api_key)
-        return False
+        return configured(target.provider) is not None
+
+    # ── streaming ──────────────────────────────────────────────────────────────
 
     def stream_chat(
         self,
@@ -87,98 +100,109 @@ class LLMClient:
         num_predict: int | None = None,
         temperature: float = 0.7,
     ) -> AsyncGenerator[str, None]:
-        p = self.provider
-        if p == "ollama":
-            return _stream_ollama(
-                messages, system_prompt,
-                num_ctx=num_ctx, num_predict=num_predict, temperature=temperature,
-            )
-        if p == "openai-compatible":
-            return _stream_openai_compatible(
-                messages, system_prompt,
-                base_url=settings.openai_base_url,
-                api_key=settings.openai_api_key,
-                model=settings.openai_model,
-                temperature=temperature,
-            )
-        if p == "nvidia-nim":
-            return _stream_openai_compatible(
-                messages, system_prompt,
-                base_url=settings.nvidia_nim_base_url,
-                api_key=settings.nvidia_nim_api_key,
-                model=settings.nvidia_nim_model,
-                temperature=temperature,
-            )
-        if p == "anthropic":
-            return _stream_anthropic(messages, system_prompt, temperature=temperature)
-        if p == "google":
-            return _stream_google(messages, system_prompt, temperature=temperature)
-        if p == "groq":
-            return _stream_groq(messages, system_prompt, temperature=temperature)
-        if p == "cohere":
-            return _stream_cohere(messages, system_prompt, temperature=temperature)
-        if p == "mistral":
-            return _stream_mistral(messages, system_prompt, temperature=temperature)
-        return _stream_ollama(messages, system_prompt, temperature=temperature)
+        """An async generator of reply tokens. Iterate it with `async for`; don't await it."""
+        options = {"num_ctx": num_ctx, "num_predict": num_predict, "temperature": temperature}
+        return self._stream(messages, system_prompt, options)
+
+    async def _stream(self, messages: list[dict], system_prompt: str, options: dict) -> AsyncGenerator[str, None]:
+        targets = _targets()
+        tokens_in = _prompt_tokens(messages, system_prompt)
+        for attempt, target in enumerate(targets, 1):
+            span = tracer.start("llm_call", kind="stream", provider=target.provider, model=target.model,
+                                attempt=attempt, tokens_in=tokens_in, tokens_estimated=True)
+            parts: list[str] = []
+            error: BaseException | None = None
+            try:
+                async with aclosing(stream_for(target, messages, system_prompt, **options)) as gen:
+                    async for token in gen:
+                        parts.append(token)
+                        yield token
+                mark_ok(target)
+                return
+            except BaseException as exc:
+                if not _is_error(exc):
+                    raise
+                error = exc
+                mark_failed(target)
+                if parts or attempt == len(targets):
+                    raise
+                logger.warning("LLM %s failed (%s); trying %s", target.label(), describe_failure(exc),
+                               targets[attempt].label())
+            finally:
+                span.record(tokens_out=estimate_tokens("".join(parts)))
+                if error is not None:
+                    span.record(failure=describe_failure(error))
+                tracer.end(span, error)
+
+    # ── completion ─────────────────────────────────────────────────────────────
 
     async def complete(self, prompt: str, system: str = "", temperature: float = 0.3) -> str:
-        p = self.provider
-        if p == "ollama":
-            return await _complete_ollama(prompt, system, temperature)
-        if p == "openai-compatible":
-            return await _complete_openai(
-                prompt, system, temperature,
-                settings.openai_base_url, settings.openai_api_key, settings.openai_model,
-            )
-        if p == "nvidia-nim":
-            return await _complete_openai(
-                prompt, system, temperature,
-                settings.nvidia_nim_base_url, settings.nvidia_nim_api_key, settings.nvidia_nim_model,
-            )
-        if p == "anthropic":
-            return await _complete_anthropic(prompt, system, temperature)
-        if p == "google":
-            return await _complete_google(prompt, system, temperature)
-        if p == "groq":
-            return await _complete_openai(
-                prompt, system, temperature,
-                "https://api.groq.com/openai/v1", settings.groq_api_key, settings.groq_model,
-            )
-        if p == "cohere":
-            return await _complete_openai(
-                prompt, system, temperature,
-                "https://api.cohere.com/v2", settings.cohere_api_key, settings.cohere_model,
-            )
-        if p == "mistral":
-            return await _complete_openai(
-                prompt, system, temperature,
-                "https://api.mistral.ai/v1", settings.mistral_api_key, settings.mistral_model,
-            )
-        return await _complete_ollama(prompt, system, temperature)
+        targets = _targets()
+        tokens_in = estimate_tokens(system or "") + estimate_tokens(prompt or "")
+        for attempt, target in enumerate(targets, 1):
+            span = tracer.start("llm_call", kind="complete", provider=target.provider, model=target.model,
+                                attempt=attempt, tokens_in=tokens_in, tokens_estimated=True)
+            error: BaseException | None = None
+            try:
+                reply = await complete_for(target, prompt, system, temperature)
+                span.record(tokens_out=estimate_tokens(reply or ""))
+                mark_ok(target)
+                return reply
+            except BaseException as exc:
+                if not _is_error(exc):
+                    raise
+                error = exc
+                span.record(failure=describe_failure(exc))
+                mark_failed(target)
+                if attempt == len(targets):
+                    raise
+                logger.warning("LLM %s failed (%s); trying %s", target.label(), describe_failure(exc),
+                               targets[attempt].label())
+            finally:
+                tracer.end(span, error)
+        raise NoModelAvailable("No LLM is available.")       # unreachable: the loop returns or raises
+
+    # ── embeddings ─────────────────────────────────────────────────────────────
 
     async def embed(self, text: str) -> list[float]:
-        if settings.embedding_provider.strip().lower() == "openai-compatible":
-            if settings.openai_api_key:
-                try:
-                    async with httpx.AsyncClient(timeout=_TIMEOUT) as client:
-                        r = await client.post(
-                            f"{settings.openai_base_url.rstrip('/')}/embeddings",
-                            headers=_openai_headers(settings.openai_api_key),
-                            json={"model": settings.openai_embed_model, "input": text},
-                        )
-                        r.raise_for_status()
-                        data = r.json()
-                        return data.get("data", [{}])[0].get("embedding", [])
-                except httpx.HTTPError as exc:
-                    # Memory is an enhancement, not a reason to lose chat.
-                    # Fall through to the local embedding model when the
-                    # hosted provider is rate-limited or unavailable.
-                    logger.warning("OpenAI embeddings unavailable; using local fallback: %s", exc)
+        hosted = (settings.embedding_provider.strip().lower() == "openai-compatible" and bool(settings.openai_api_key))
+        span = tracer.start("llm_embed", provider="openai-compatible" if hosted else "ollama",
+                            model=settings.openai_embed_model if hosted else settings.ollama_embed_model,
+                            tokens_in=estimate_tokens(text or ""), tokens_estimated=True)
+        error: BaseException | None = None
+        try:
+            return await self._embed(text, hosted)
+        except BaseException as exc:
+            error = exc if _is_error(exc) else None
+            raise
+        finally:
+            tracer.end(span, error)
+
+    async def _embed(self, text: str, hosted: bool) -> list[float]:
+        if hosted:
+            try:
+                async with httpx.AsyncClient(timeout=_TIMEOUT) as client:
+                    r = await client.post(
+                        f"{settings.openai_base_url.rstrip('/')}/embeddings",
+                        headers=_openai_headers(settings.openai_api_key),
+                        json={"model": settings.openai_embed_model, "input": text},
+                    )
+                    r.raise_for_status()
+                    data = r.json()
+                    return data.get("data", [{}])[0].get("embedding", [])
+            except httpx.HTTPError as exc:
+                # Memory is an enhancement, not a reason to lose chat.
+                # Fall through to the local embedding model when the
+                # hosted provider is rate-limited or unavailable.
+                logger.warning("OpenAI embeddings unavailable; using local fallback: %s", exc)
 
         async with httpx.AsyncClient(timeout=_TIMEOUT) as client:
             r = await client.post(
-                f"{settings.ollama_embed_base_url or settings.ollama_base_url}/api/embed",
-                json={"model": settings.ollama_embed_model, "input": text},
+                f"{settings.ollama_embed_base_url or ollama_base_url()}/api/embed",
+                # On the GPU PC's CPU: the embedding model is tiny, and on the GPU it was evicted by the chat
+                # and vision models and reloaded every time (9 s per memory lookup).
+                json={"model": settings.ollama_embed_model, "input": text, "keep_alive": "60m",
+                      "options": {"num_gpu": 0}},
             )
             if r.status_code == 200:
                 data = r.json()

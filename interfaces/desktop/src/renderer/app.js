@@ -1,18 +1,10 @@
-/**
- * Visual-only interactions for the UI scaffold — no chat/backend wiring yet.
- * Clicking things just updates local UI state (active nav item, active
- * recent chat) so the mockup feels alive. Real behavior comes later.
- *
- * Exception: the traffic-light buttons are wired for real, since they map
- * directly to window controls main-preload.js already exposes.
- */
+/** The chat, the pages and Home. The side bar that opens them is side-rail.js. */
 'use strict'
 
 // ── Explore search overlay ──────────────────────────────────────────────────
 const searchInput = document.querySelector('.search-box input')
 const exploreOverlay = document.getElementById('explore-overlay')
 const exploreInput = document.getElementById('explore-input')
-const exploreButton = document.querySelector('[data-nav="explore"]')
 
 function openExplore(query = '') {
   exploreOverlay?.classList.remove('is-hidden')
@@ -28,7 +20,6 @@ function closeExplore() {
   document.body.classList.remove('explore-open')
 }
 
-exploreButton?.addEventListener('click', () => openExplore())
 document.querySelector('.explore-backdrop')?.addEventListener('click', closeExplore)
 document.querySelector('.explore-close')?.addEventListener('click', closeExplore)
 document.querySelectorAll('[data-explore-query]').forEach(button => {
@@ -50,81 +41,18 @@ window.addEventListener('keydown', e => {
   if (e.key === 'Escape' && !exploreOverlay?.classList.contains('is-hidden')) closeExplore()
 })
 
-document.querySelectorAll('[data-window-action]').forEach(btn => {
-  btn.addEventListener('click', () => {
-    const api = window.electronAPI
-    if (!api) return // e.g. previewing this file outside Electron
-    const action = btn.dataset.windowAction
-    if (action === 'close') api.close()
-    else if (action === 'minimize') api.minimize()
-    else if (action === 'fullscreen') api.toggleFullscreen()
-  })
-})
-
-document.querySelectorAll('.nav-item').forEach(btn => {
-  btn.addEventListener('click', () => {
-    document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('is-active'))
-    btn.classList.add('is-active')
-    if (btn.dataset.nav === 'capabilities') {
-      showView(viewCapabilities)
-      loadCapabilities()
-    } else if (btn.dataset.nav === 'apps') {
-      showView(viewApps)
-    } else if (btn.dataset.nav === 'settings') {
-      openSettingsView()
-    }
-  })
-})
-
 function openSettingsView() {
-  document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('is-active', b.dataset.nav === 'settings'))
   showView(viewSettings)
   window.loadSettingsView?.()
 }
+// The side bar's pages (side-rail.js).
+window.lunaOpenExplore = () => openExplore()
+window.lunaOpenKnowledge = () => showView(viewKnowledge)
+window.lunaOpenApps = () => showView(viewApps)
+window.lunaOpenSettings = openSettingsView
+window.lunaNewChat = () => startNewChat()
 // "Settings…" from the app menu or tray.
 window.electronAPI?.onShowSettings?.(openSettingsView)
-
-// Capabilities: a type filter (All / Apps / Skills / Integrations) plus a
-// text search over each card's name and description. Sections with nothing
-// left to show are hidden.
-let capabilityFilter = 'all'
-const capabilitySearch = document.getElementById('capability-search')
-
-function applyCapabilityFilter() {
-  const words = (capabilitySearch?.value || '').trim().toLowerCase().split(/\s+/).filter(Boolean)
-  let shown = 0
-  document.querySelectorAll('.capability-card[data-capability-category]').forEach(card => {
-    const text = card.textContent.toLowerCase()
-    const visible = (capabilityFilter === 'all' || card.dataset.capabilityCategory === capabilityFilter)
-      && words.every(word => text.includes(word))
-    card.classList.toggle('is-filtered-out', !visible)
-    if (visible) shown++
-  })
-  document.querySelectorAll('[data-capability-section]').forEach(section => {
-    const typeMatches = capabilityFilter === 'all' || section.dataset.capabilitySection === capabilityFilter
-    // A section still loading (or empty) keeps its message unless a search is on.
-    section.hidden = section.querySelector('.capability-card')
-      ? !section.querySelector('.capability-card:not(.is-filtered-out)')
-      : !typeMatches || words.length > 0
-  })
-  const none = document.getElementById('capability-no-match')
-  if (none) {
-    none.hidden = shown > 0 || !words.length
-    none.textContent = words.length ? `Nothing matches “${capabilitySearch.value.trim()}”.` : ''
-  }
-}
-
-document.querySelectorAll('[data-capability-filter]').forEach(button => {
-  button.addEventListener('click', () => {
-    capabilityFilter = button.dataset.capabilityFilter
-    document.querySelectorAll('[data-capability-filter]').forEach(item => item.classList.toggle('is-active', item === button))
-    applyCapabilityFilter()
-  })
-})
-capabilitySearch?.addEventListener('input', applyCapabilityFilter)
-capabilitySearch?.addEventListener('keydown', event => {
-  if (event.key === 'Escape') { capabilitySearch.value = ''; applyCapabilityFilter() }
-})
 
 // App cards open their page (or sheet) right inside Luna.
 const openApp = {
@@ -133,7 +61,9 @@ const openApp = {
   notes: () => window.lunaOpenNotes?.(),
   remote: () => window.lunaOpenRemote?.(),
   voice: () => window.lunaOpenVoiceOnly?.(),
+  deskspace: () => window.lunaOpenDeskspace?.(),
   scanner: () => window.lunaOpenScanner?.(),
+  vision: () => window.lunaOpenVision?.(),
   news: () => window.lunaOpenNews?.(),
   library: () => window.lunaOpenLibrary?.(),
 }
@@ -145,182 +75,21 @@ document.querySelectorAll('[data-open-app]').forEach(card => {
   })
 })
 
-document.querySelectorAll('.recent-item').forEach(btn => {
-  btn.addEventListener('click', () => {
-    document.querySelectorAll('.recent-item').forEach(b => b.classList.remove('is-active'))
-    btn.classList.add('is-active')
-  })
-})
-
 // ── New chat ────────────────────────────────────────────────────────────────
-const newChatButton = document.getElementById('new-chat-btn')
 const conversation = document.getElementById('conversation')
 const emptyConversation = document.getElementById('empty-conversation')
 const API_BASE = window.electronAPI?.apiBase || 'http://127.0.0.1:8899'
 let activeConversationId = null
 
-async function loadCapabilities() {
-  const grid = document.getElementById('skills-grid')
-  const count = document.getElementById('skills-count')
-  if (!grid) return
-  try {
-    const response = await fetch(`${API_BASE}/api/skills/installed`)
-    if (!response.ok) throw new Error(`Skills returned ${response.status}`)
-    const skills = (await response.json()).skills || []
-    if (count) count.textContent = `${skills.length} installed`
-    grid.innerHTML = ''
-    if (!skills.length) {
-      grid.innerHTML = '<p class="capability-empty">No local skills installed.</p>'
-      applyCapabilityFilter()
-      return
-    }
-    skills.forEach(skill => {
-      const card = document.createElement('article')
-      card.className = 'capability-card'
-      card.dataset.capabilityCategory = 'skill'
-      card.innerHTML = '<span class="capability-icon">✦</span><div><h3></h3><p></p></div>'
-      card.querySelector('h3').textContent = skill.name || skill.id
-      card.querySelector('p').textContent = skill.description || 'Installed Luna skill.'
-      grid.append(card)
-    })
-    applyCapabilityFilter()
-  } catch (error) {
-    grid.innerHTML = '<p class="capability-empty">Could not load skills.</p>'
-    console.error('Could not load skills', error)
-  }
-}
-
-document.getElementById('github-configure-btn')?.addEventListener('click', () => openSettingsView())
-document.getElementById('store-prices-configure-btn')?.addEventListener('click', () => openSettingsView())
-
-// ── Developer dashboard: local checkout + GitHub repo pulse ────────────────
-function timeAgo(iso) {
-  const secs = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000)
-  if (secs < 60) return 'just now'
-  const units = [[31536000, 'y'], [2592000, 'mo'], [86400, 'd'], [3600, 'h'], [60, 'm']]
-  for (const [size, label] of units) if (secs >= size) return `${Math.floor(secs / size)}${label} ago`
-  return 'just now'
-}
-
-function devEl(tag, className, text) {
+// ── Home ────────────────────────────────────────────────────────────────────
+function myDayEl(tag, className, text) {
   const el = document.createElement(tag)
   if (className) el.className = className
   if (text != null) el.textContent = text
   return el
 }
 
-function devLink(url, text, className = 'dev-link') {
-  const a = devEl('a', className, text)
-  if (url && /^https:\/\//.test(url)) a.href = url
-  return a
-}
-
-async function loadDevDashboard(force = false) {
-  const $ = id => document.getElementById(id)
-  const refresh = $('dev-refresh-btn')
-  if (refresh) { refresh.disabled = true; refresh.textContent = 'Refreshing…' }
-  let data
-  try {
-    const response = await fetch(`${API_BASE}/api/system/dev-dashboard${force ? '?refresh=true' : ''}`)
-    if (!response.ok) throw new Error(`Dashboard returned ${response.status}`)
-    data = await response.json()
-  } catch (error) {
-    data = { local: { available: false }, github: null, error: { message: 'Couldn’t reach Luna’s backend.' } }
-  } finally {
-    if (refresh) { refresh.disabled = false; refresh.textContent = 'Refresh' }
-  }
-  const gh = data.github
-  const local = data.local || {}
-
-  const repoLink = $('dev-repo')
-  repoLink.textContent = gh?.repo || 'No repository'
-  if (gh?.url) repoLink.href = gh.url; else repoLink.removeAttribute('href')
-  const source = $('dev-source')
-  source.hidden = !(gh && gh.source === 'public')
-  source.textContent = 'public data'
-
-  const alert = $('dev-alert')
-  const problem = gh?.token_problem || data.error?.message
-  alert.hidden = !problem
-  alert.textContent = problem
-    ? (gh?.token_problem ? `Showing public data only — ${gh.token_problem}` : problem)
-    : ''
-
-  const n = v => (v == null ? '—' : String(v))
-  $('dev-commits').textContent = n(gh?.commits_30d)
-  const spark = $('dev-spark')
-  const days = gh?.commit_days || []
-  const peak = Math.max(1, ...days)
-  spark.replaceChildren(...days.map((count, i) => {
-    const bar = devEl('span', count ? 'is-on' : '')
-    bar.style.height = `${Math.max(2, Math.round((count / peak) * 26))}px`
-    bar.title = `${count} commit${count === 1 ? '' : 's'} · ${days.length - 1 - i === 0 ? 'today' : `${days.length - 1 - i}d ago`}`
-    return bar
-  }))
-  const lastCommit = gh?.recent_commits?.[0]
-  if (gh && !gh.commits_30d && lastCommit) spark.title = `Last commit ${timeAgo(lastCommit.date)}`
-
-  const prs = gh?.open_prs || []
-  $('dev-prs').textContent = gh ? String(prs.length) : '—'
-  $('dev-prs-sub').textContent = prs[0] ? `#${prs[0].number} ${prs[0].title}` : gh ? 'Nothing waiting' : ''
-  $('dev-issues').textContent = n(gh?.open_issues)
-  $('dev-issues-sub').textContent = gh?.open_issues === 0 ? 'All clear' : ''
-
-  const ci = gh?.ci
-  const ciEl = $('dev-ci')
-  const state = !ci ? 'none' : ci.status !== 'completed' ? 'running' : (ci.conclusion === 'success' ? 'pass' : 'fail')
-  ciEl.replaceChildren(devEl('span', `dev-dot is-${state}`),
-    document.createTextNode({ none: 'No runs', running: 'Running', pass: 'Passing', fail: ci?.conclusion ? ci.conclusion[0].toUpperCase() + ci.conclusion.slice(1) : 'Failing' }[state]))
-  $('dev-ci-sub').textContent = ci ? `${ci.name} · ${ci.branch} · ${timeAgo(ci.updated)}` : gh ? 'No GitHub Actions workflows' : ''
-
-  $('dev-branch').textContent = local.available ? local.branch : '—'
-  const syncParts = []
-  if (local.available) {
-    syncParts.push(local.changed ? `${local.changed} changed` : 'clean')
-    if (local.untracked) syncParts.push(`${local.untracked} untracked`)
-    if (local.ahead) syncParts.push(`${local.ahead} ahead`)
-    if (local.behind) syncParts.push(`${local.behind} behind`)
-    if (local.ahead === 0 && local.behind === 0) syncParts.push('in sync')
-  }
-  $('dev-local-sub').textContent = local.available ? syncParts.join(' · ') : 'Not a git checkout'
-
-  const commitList = $('dev-commit-list')
-  const commits = gh?.recent_commits || []
-  commitList.replaceChildren(...(commits.length ? commits.map(c => {
-    const li = devEl('li')
-    const top = devEl('div', 'dev-row')
-    top.append(devLink(c.url, c.sha, 'dev-link dev-sha'), devEl('span', 'dev-msg', c.message))
-    li.append(top, devEl('span', 'dev-meta', `${c.author} · ${timeAgo(c.date)}`))
-    return li
-  }) : [devEl('li', 'dev-empty', gh ? 'No commits yet' : 'Unavailable')]))
-
-  const prList = $('dev-pr-list')
-  const items = []
-  for (const pr of prs.slice(0, 5)) {
-    const li = devEl('li')
-    const top = devEl('div', 'dev-row')
-    top.append(devLink(pr.url, `#${pr.number}`, 'dev-link dev-sha'), devEl('span', 'dev-msg', `${pr.draft ? '[draft] ' : ''}${pr.title}`))
-    li.append(top, devEl('span', 'dev-meta', `${pr.author} · updated ${timeAgo(pr.updated)}`))
-    items.push(li)
-  }
-  for (const c of (gh?.review_comments || []).slice(0, 4)) {
-    const li = devEl('li', 'dev-comment')
-    const top = devEl('div', 'dev-row')
-    top.append(devLink(c.url, `#${c.pr}`, 'dev-link dev-sha'), devEl('span', 'dev-msg', c.body))
-    li.append(top, devEl('span', 'dev-meta', `review comment · ${c.author}`))
-    items.push(li)
-  }
-  prList.replaceChildren(...(items.length ? items : [devEl('li', 'dev-empty', gh ? 'No open pull requests' : 'Unavailable')]))
-}
-
-document.getElementById('dev-refresh-btn')?.addEventListener('click', () => loadDevDashboard(true))
-// Dashboard links open in the system browser, never inside the app window.
-document.getElementById('dev-dashboard')?.addEventListener('click', event => {
-  const link = event.target.closest('a.dev-link')
-  if (!link) return
-  event.preventDefault()
-  if (link.href) window.electronAPI?.openUrl?.(link.href)
-})
+document.getElementById('my-day-all')?.addEventListener('click', () => window.lunaOpenTasks())
 
 // The backend keeps one "active conversation" shared by every Luna surface
 // (desktop, CLI, voice). A message sent without an id is appended to it, and
@@ -409,7 +178,6 @@ function startNewChat() {
   composerInput?.focus()
 }
 
-newChatButton?.addEventListener('click', startNewChat)
 
 // A suggestion fills the message box with a starter to finish, e.g.
 // "Create an itinerary for " — it doesn't send on its own.
@@ -508,12 +276,44 @@ function openChatMenu(row, item) {
   menu.setAttribute('role', 'menu')
   menu.addEventListener('click', event => event.stopPropagation())
 
+  const ICON = {
+    pin: '<path d="M9 4h6l-1 6 3.5 3.5h-11L10 10zM12 13.5V20"/>',
+    rename: '<path d="M4.5 19.5l1-4L15.8 5.2a2 2 0 0 1 2.9 2.9L8.5 18.5zM14 7l3 3"/>',
+    delete: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>',
+  }
   const showActions = () => {
-    menu.innerHTML = '<button type="button" class="chat-menu-item is-danger" role="menuitem">' +
-      '<svg viewBox="0 0 24 24" width="15" height="15"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
-      '<span>Delete</span></button>'
-    menu.querySelector('button').addEventListener('click', showConfirm)
+    const action = (name, label, run, className = '') => {
+      const button = document.createElement('button')
+      button.type = 'button'
+      button.className = `chat-menu-item ${className}`
+      button.setAttribute('role', 'menuitem')
+      button.innerHTML = `<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round">${ICON[name]}</svg><span>${label}</span>`
+      button.addEventListener('click', run)
+      return button
+    }
+    menu.replaceChildren(
+      action('pin', item.pinned ? 'Unpin' : 'Pin', event => updateConversation(item.id, { pinned: !item.pinned }, event.currentTarget)),
+      action('rename', 'Rename', showRename),
+      action('delete', 'Delete', showConfirm, 'is-danger'),
+    )
     menu.querySelector('button').focus()
+  }
+
+  const showRename = () => {
+    menu.innerHTML = '<form><p class="chat-menu-title">Rename chat</p><input class="chat-menu-input" type="text" maxlength="200" aria-label="Chat name" />' +
+      '<div class="chat-menu-actions"><button type="button" class="chat-menu-btn">Cancel</button><button type="submit" class="chat-menu-btn is-primary">Save</button></div></form>'
+    const input = menu.querySelector('input')
+    input.value = item.title || ''
+    menu.querySelector('.chat-menu-btn').addEventListener('click', closeChatMenu)
+    menu.querySelector('form').addEventListener('submit', event => {
+      event.preventDefault()
+      const title = input.value.trim()
+      if (!title) return input.focus()
+      if (title === item.title) return closeChatMenu()
+      updateConversation(item.id, { title }, menu.querySelector('.is-primary'))
+    })
+    input.focus()
+    input.select()
   }
 
   // Deleting can't be undone (messages and attached files go too), so confirm in place.
@@ -543,6 +343,23 @@ function openChatMenu(row, item) {
   place()
   new MutationObserver(place).observe(menu, { childList: true })  // confirm step is taller
   openMenu = { row, menu }
+}
+
+// Rename or pin a chat.
+async function updateConversation(id, changes, button) {
+  button.disabled = true
+  try {
+    const response = await fetch(`${API_BASE}/api/chat/conversations/${id}`, {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(changes),
+    })
+    if (!response.ok) throw new Error(`Chat update returned ${response.status}`)
+    closeChatMenu()
+    await loadConversations()
+  } catch (error) {
+    console.error('Could not update conversation', error)
+    button.disabled = false
+    ;(button.querySelector('span') || button).textContent = 'Try again'
+  }
 }
 
 async function deleteConversation(id, button) {
@@ -579,12 +396,14 @@ async function loadConversations() {
     }
     conversations.forEach(item => {
       const li = document.createElement('li')
-      li.className = 'recent-row'
+      li.className = `recent-row${item.pinned ? ' is-pinned' : ''}`
       const button = document.createElement('button')
       button.className = 'recent-item'
       button.dataset.conversationId = item.id
       button.type = 'button'
-      button.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16"><path d="M4 5h16v11H8l-4 4z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round"/></svg><span></span>'
+      button.innerHTML = item.pinned
+        ? '<svg viewBox="0 0 24 24" width="16" height="16" role="img" aria-label="Pinned"><path d="M9 4h6l-1 6 3.5 3.5h-11L10 10zM12 13.5V20" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span></span>'
+        : '<svg viewBox="0 0 24 24" width="16" height="16"><path d="M4 5h16v11H8l-4 4z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round"/></svg><span></span>'
       button.querySelector('span').textContent = item.title || `Conversation ${item.id}`
       button.addEventListener('click', () => openConversation(item.id))
       if (item.id === activeConversationId) button.classList.add('is-active')
@@ -619,232 +438,80 @@ async function loadConversations() {
 }
 let conversationRetries = 0
 
+// My day: one list of the user's Google tasks and the ones Luna added. Today also has what's
+// overdue and what has no date; another day picked in the calendar has what's due then.
+let homeTasks = null          // null until loaded, false when both sources failed
+let homeTasksNote = ''
+let homeDay = null            // { year, month, day } picked in the calendar
 async function loadTasks() {
+  const load = async (path) => {
+    const response = await fetch(API_BASE + path)
+    const body = await response.json().catch(() => null)
+    if (!response.ok) throw Object.assign(new Error(body?.detail?.message || `Tasks returned ${response.status}`), { kind: body?.detail?.kind })
+    return body
+  }
+  const [luna, google] = await Promise.allSettled([load('/api/calendar/tasks?completed=false'), load('/api/tasks/google')])
+  for (const part of [luna, google]) if (part.status === 'rejected' && part.reason.kind !== 'not_configured') console.error('Could not load tasks', part.reason)
+  homeTasksNote = google.status === 'rejected' && google.reason.kind !== 'not_configured' ? (google.reason.kind ? google.reason.message : 'Couldn’t reach Google Tasks.')
+    : luna.status === 'rejected' ? 'Couldn’t load the tasks Luna added.' : ''
+  homeTasks = luna.status === 'rejected' && google.status === 'rejected' ? false : [
+    ...(google.value?.tasks || []).map(task => {
+      const [y, m, d] = (task.due || '').split('-').map(Number)      // a day, not a moment: no time zone
+      return { key: `google:${task.id}`, title: task.title, at: task.due ? new Date(y, m - 1, d, 23, 59) : null,
+        done: ['POST', `/api/tasks/google/${encodeURIComponent(task.list_id)}/${encodeURIComponent(task.id)}/complete`] }
+    }),
+    ...(luna.value || []).map(task => ({ key: `luna:${task.id}`, title: task.title, at: task.due_date ? new Date(task.due_date) : null,
+      done: ['PATCH', `/api/calendar/tasks/${task.id}/complete`] })),
+  ]
+  drawDayTasks()
+}
+
+function drawDayTasks() {
   const list = document.getElementById('task-list')
-  if (!list) return
-  list.innerHTML = '<li class="task-empty">Loading tasks…</li>'
-  try {
-    const response = await fetch(`${API_BASE}/api/calendar/tasks?completed=false`)
-    if (!response.ok) throw new Error(`Tasks returned ${response.status}`)
-    const tasks = await response.json()
-    list.innerHTML = ''
-    if (!tasks.length) {
-      list.innerHTML = '<li class="task-empty">No open tasks</li>'
-      return
+  if (!list || !homeDay) return
+  const start = new Date(homeDay.year, homeDay.month, homeDay.day), end = new Date(homeDay.year, homeDay.month, homeDay.day + 1)
+  const isToday = new Date().toDateString() === start.toDateString()
+  const line = text => myDayEl('li', 'task-empty', text)
+  if (homeTasks === null) return list.replaceChildren(line('Loading tasks…'))
+  if (!homeTasks) return list.replaceChildren(line('Could not load tasks.'))
+  const shown = homeTasks.filter(task => (task.at ? task.at < end && (isToday || task.at >= start) : isToday))
+    .sort((a, b) => (a.at ?? Infinity) - (b.at ?? Infinity))
+  const rows = shown.map(task => {
+    const item = myDayEl('li', 'task-item')
+    const label = myDayEl('label')
+    const checkbox = Object.assign(document.createElement('input'), { type: 'checkbox' })
+    const check = myDayEl('span', 'task-check')
+    check.setAttribute('aria-hidden', 'true')
+    label.append(checkbox, check, myDayEl('span', 'task-title', task.title))
+    if (task.at) {
+      const late = isToday && task.at < start
+      const wholeDay = task.at.getHours() === 23 && task.at.getMinutes() === 59
+      label.append(myDayEl('span', `task-due${late ? ' is-late' : ''}`, late ? `Overdue · ${task.at.toLocaleDateString([], { month: 'short', day: 'numeric' })}`
+        : wholeDay ? (isToday ? 'Today' : '') : task.at.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })))
     }
-    tasks.forEach(task => {
-      const item = document.createElement('li')
-      item.className = 'task-item'
-      item.innerHTML = `<label><input type="checkbox" data-task-id="${task.id}" /><span class="task-check" aria-hidden="true"></span><span class="task-title"></span><span class="task-due"></span></label>`
-      item.querySelector('.task-title').textContent = task.title
-      if (task.due_date) {
-        const due = new Date(task.due_date)
-        item.querySelector('.task-due').textContent = due.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+    item.append(label)
+    checkbox.addEventListener('change', async () => {
+      checkbox.disabled = true
+      try {
+        const [method, path] = task.done
+        const response = await fetch(API_BASE + path, { method })
+        if (!response.ok) throw new Error((await response.json().catch(() => null))?.detail?.message || 'Couldn’t check that off.')
+        item.classList.add('is-complete')
+        homeTasks = (homeTasks || []).filter(other => other.key !== task.key)
+        setTimeout(drawDayTasks, 260)
+      } catch (error) {
+        checkbox.checked = false
+        checkbox.disabled = false
+        showToast(error.message)
+        console.error('Could not complete task', error)
       }
-      item.querySelector('input').addEventListener('change', async event => {
-        const checkbox = event.currentTarget
-        checkbox.disabled = true
-        try {
-          const complete = await fetch(`${API_BASE}/api/calendar/tasks/${task.id}/complete`, { method: 'PATCH' })
-          if (!complete.ok) throw new Error(`Task completion returned ${complete.status}`)
-          item.classList.add('is-complete')
-          setTimeout(() => item.remove(), 220)
-        } catch (error) {
-          checkbox.checked = false
-          checkbox.disabled = false
-          console.error('Could not complete task', error)
-        }
-      })
-      list.append(item)
     })
-  } catch (error) {
-    list.innerHTML = '<li class="task-empty">Could not load tasks</li>'
-    console.error('Could not load tasks', error)
-  }
-}
-
-// The chatbox shows where answers come from (the provider), not the full model
-// tag — those are long and unreadable. The exact model stays in the tooltip.
-const PROVIDER_LABELS = {
-  ollama: 'Ollama',
-  'openai-compatible': 'OpenAI-compatible',
-  'nvidia-nim': 'NVIDIA NIM',
-  anthropic: 'Anthropic',
-  google: 'Google',
-  groq: 'Groq',
-  cohere: 'Cohere',
-  mistral: 'Mistral',
-}
-
-// ── Model picker (bottom-right pill) ────────────────────────────────────────
-// With llm_auto_select on, the backend picks the best Ollama model and only
-// falls back to the cloud provider when none is available. The menu shows that
-// choice and lets the user pin a specific model (or the cloud fallback) instead.
-const modelPicker = (() => {
-  const button = document.querySelector('.model-select')
-  const label = document.getElementById('model-label')
-  let selection = null
-  let menu = null
-
-  const shortModel = model => String(model || '').replace(/:latest$/, '')
-
-  function render(status) {
-    if (!label) return
-    const provider = String(status.llm_provider || status.provider || 'ollama').toLowerCase()
-    let text = PROVIDER_LABELS[provider] || provider
-    let title = status.model || ''
-    if (selection?.auto_select) {
-      const usingFallback = selection.provider !== 'ollama'
-      const where = usingFallback ? selection.fallback.label : shortModel(selection.model)
-      text = `${selection.mode === 'auto' ? 'Auto' : 'Manual'} · ${where || text}`
-      title = usingFallback
-        ? `${selection.fallback.label} (${selection.fallback.model})`
-        : `${selection.model} on ${serverLabel(selection.server)}`
-    }
-    label.textContent = text
-    if (button) button.title = title ? `${title} — click to choose a model` : 'Choose a model'
-  }
-
-  function serverLabel(url) {
-    return selection?.servers?.find(s => s.url === url)?.label || url
-  }
-
-  async function refresh() {
-    try {
-      const [health, sel] = await Promise.all([
-        fetch(`${API_BASE}/api/system/health`).then(r => r.ok ? r.json() : Promise.reject(new Error('health'))),
-        fetch(`${API_BASE}/api/system/llm-selection`).then(r => r.ok ? r.json() : null).catch(() => null),
-      ])
-      selection = sel
-      render(health)
-    } catch {
-      if (label) label.textContent = 'Ollama'
-    }
-  }
-
-  async function choose(body) {
-    if (label) label.textContent = 'Switching…'
-    const post = token => fetch(`${API_BASE}/api/system/llm-selection`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Luna-Token': token },
-      body: JSON.stringify(body),
-    })
-    let response = await post((await window.electronAPI?.getLocalToken?.()) || '')
-    if (response.status === 403 && window.electronAPI?.requestLocalToken) {
-      const token = await window.electronAPI.requestLocalToken()
-      if (token) response = await post(token)
-    }
-    const data = await response.json().catch(() => ({}))
-    if (!response.ok) { await refresh(); throw new Error(data.detail || `Could not switch model (${response.status})`) }
-    closeMenu()
-    await refresh()
-  }
-
-  function item({ title, sub, active, disabled, onClick }) {
-    const el = document.createElement('button')
-    el.type = 'button'
-    el.className = 'model-menu-item' + (active ? ' is-active' : '')
-    el.disabled = !!disabled
-    el.innerHTML = '<span class="model-menu-check"></span><span class="model-menu-text"><b></b><small></small></span>'
-    el.querySelector('b').textContent = title
-    el.querySelector('small').textContent = sub || ''
-    if (active) el.querySelector('.model-menu-check').textContent = '✓'
-    el.addEventListener('click', async () => {
-      el.disabled = true
-      try { await onClick() } catch (error) { showError(error.message); el.disabled = false }
-    })
-    return el
-  }
-
-  function heading(text) {
-    const el = document.createElement('div')
-    el.className = 'model-menu-heading'
-    el.textContent = text
-    return el
-  }
-
-  function showError(message) {
-    if (!menu) return
-    let el = menu.querySelector('.model-menu-error')
-    if (!el) { el = document.createElement('div'); el.className = 'model-menu-error'; menu.append(el) }
-    el.textContent = message
-  }
-
-  function buildMenu() {
-    const el = document.createElement('div')
-    el.className = 'model-menu'
-    el.setAttribute('role', 'menu')
-    const sel = selection
-    const manual = sel.override
-    const autoPick = sel.provider === 'ollama' ? `${shortModel(sel.model)} on ${serverLabel(sel.server)}` : sel.fallback.label
-    el.append(item({
-      title: 'Auto (best available)',
-      sub: sel.mode === 'auto' ? `Now: ${autoPick}` : 'Best Ollama model, cloud only if none is up',
-      active: sel.mode === 'auto',
-      onClick: () => choose({ mode: 'auto' }),
-    }))
-
-    el.append(heading('Ollama'))
-    for (const server of sel.servers || []) {
-      const models = (sel.candidates || []).filter(c => c.server === server.url)
-      if (!server.online || !models.length) {
-        el.append(item({ title: server.label, sub: server.online ? 'No chat models' : 'Offline', disabled: true }))
-        continue
-      }
-      for (const c of models) {
-        const facts = [c.params_b ? `${c.params_b}B` : '', c.tools ? 'tools' : 'no tools'].filter(Boolean).join(' · ')
-        el.append(item({
-          title: shortModel(c.model),
-          sub: `${server.label} · ${facts}`,
-          active: manual?.mode === 'ollama' && manual.server === c.server && manual.model === c.model,
-          onClick: () => choose({ mode: 'ollama', server: c.server, model: c.model }),
-        }))
-      }
-    }
-
-    el.append(heading('Cloud'))
-    el.append(item({
-      title: sel.fallback.label,
-      sub: sel.fallback.ready ? `${sel.fallback.model} · no agent tools` : 'Not configured (no API key)',
-      active: manual?.mode === 'fallback',
-      disabled: !sel.fallback.ready,
-      onClick: () => choose({ mode: 'fallback' }),
-    }))
-    return el
-  }
-
-  function closeMenu() {
-    menu?.remove()
-    menu = null
-    button?.setAttribute('aria-expanded', 'false')
-  }
-
-  async function openMenu() {
-    await refresh()
-    if (!selection?.auto_select) return
-    menu = buildMenu()
-    document.body.append(menu)
-    const rect = button.getBoundingClientRect()
-    const width = Math.min(300, window.innerWidth - 16)
-    menu.style.width = `${width}px`
-    menu.style.left = `${Math.max(8, Math.min(rect.right - width, window.innerWidth - width - 8))}px`
-    menu.style.bottom = `${window.innerHeight - rect.top + 8}px`
-    button.setAttribute('aria-expanded', 'true')
-  }
-
-  button?.setAttribute('aria-haspopup', 'menu')
-  button?.addEventListener('click', event => {
-    event.stopPropagation()
-    if (menu) closeMenu(); else openMenu()
+    return item
   })
-  document.addEventListener('click', event => { if (menu && !menu.contains(event.target)) closeMenu() })
-  document.addEventListener('keydown', event => { if (event.key === 'Escape') closeMenu() })
-  window.addEventListener('resize', closeMenu)
-
-  refresh()
-  setInterval(() => { if (!menu && !document.hidden) refresh() }, 60000)
-  return { refresh }
-})()
+  if (!rows.length) rows.push(line(isToday ? 'Nothing to do.' : 'Nothing due this day.'))
+  if (homeTasksNote) rows.push(line(homeTasksNote))
+  list.replaceChildren(...rows)
+}
 
 function formatMessageTime(date) {
   if (Number.isNaN(date.getTime())) date = new Date()
@@ -895,6 +562,14 @@ const CARDS_RE = /<!--luna-cards:([\s\S]*?)-->/
 // replaces the plain-text list (kept for clients that can't draw it).
 const PRICES_RE = /<!--luna-prices:([\s\S]*?)-->/
 
+// The weather widget rides along as <!--luna-weather:{...}-->.
+const WEATHER_RE = /<!--luna-weather:([\s\S]*?)-->/
+// The live news widget rides along as <!--luna-news:{...}-->; it replaces the cards/list
+// fallback. <!--luna-speak:"..."--> is only for voice.
+const NEWS_RE = /<!--luna-news:([\s\S]*?)-->/
+const WIDGET_RE = /<!--luna-widget:([\s\S]*?)-->/
+const SPEAK_RE = /<!--luna-speak:[\s\S]*?-->/g
+
 // Follow-up buttons (e.g. news categories) ride along as <!--luna-suggest:[{label, message}]-->.
 const SUGGEST_RE = /<!--luna-suggest:([\s\S]*?)-->/
 
@@ -917,13 +592,35 @@ function suggestionButtons(items) {
 
 // Luna replies are Markdown; markdown.js escapes everything before adding tags.
 function setAssistantContent(element, markdown) {
-  let text = String(markdown || '').replace(COMMAND_TAG_RE, '').trim()
+  let text = String(markdown || '').replace(COMMAND_TAG_RE, '').replace(SPEAK_RE, '').trim()
+  const news = text.match(NEWS_RE)
+  if (news && typeof window.renderNews === 'function') {
+    let html = ''
+    try { html = window.renderNews(JSON.parse(news[1])) } catch { html = '' }
+    if (html) {
+      element.innerHTML = html
+      return
+    }
+  }
+  text = text.replace(NEWS_RE, '').trim()
   let cards = []
   let suggestions = []
   const match = text.match(CARDS_RE)
   if (match) {
     try { cards = JSON.parse(match[1]) } catch { cards = [] }
     text = text.replace(CARDS_RE, '').trim()
+  }
+  // Weather and the luna-widget kinds (agenda, reminders, music, map, meeting) sit above the text.
+  let weatherHtml = ''
+  if (WEATHER_RE.test(text) || WIDGET_RE.test(text)) {
+    const widget = window.lunaWidgets?.fromReply(text.replace(CARDS_RE, '').replace(PRICES_RE, '')) || {}
+    weatherHtml = widget.html || ''
+    text = text.replace(WEATHER_RE, '').replace(WIDGET_RE, '').trim()
+    if (weatherHtml && window.lunaWidgets.standsAlone(widget.kind)) {
+      element.innerHTML = weatherHtml
+      window.lunaWidgets.mount(element)
+      return
+    }
   }
   const suggest = text.match(SUGGEST_RE)
   if (suggest) {
@@ -946,7 +643,7 @@ function setAssistantContent(element, markdown) {
     return
   }
   const cardsHtml = cards.length && typeof window.renderCards === 'function' ? window.renderCards(cards) : ''
-  const body = window.renderMarkdown(text)
+  const body = weatherHtml + window.renderMarkdown(text)
   // A short first line ("**Tech** · Sunday") reads as a heading for the cards below it.
   const lead = body.match(/^<p>([\s\S]*?)<\/p>/)
   element.innerHTML = lead && lead[1].replace(/<[^>]+>/g, '').length <= 80
@@ -954,6 +651,7 @@ function setAssistantContent(element, markdown) {
     : cardsHtml + body
   const buttons = suggestionButtons(suggestions)
   if (buttons) element.append(buttons)
+  if (weatherHtml) window.lunaWidgets?.mount(element)
 }
 
 // Tapping a follow-up button sends its message as if typed.
@@ -1016,6 +714,15 @@ async function sendMessage({ spoken, onPart, skillId, files = [] } = {}) {
   // A skill picked from the + menu (or passed by another view, e.g. the
   // barcode scanner) applies to this one message.
   const skill = skillId ? { id: skillId } : (window.lunaComposerSkill?.take?.() || null)
+  // "Put yourself in wake up mode": a switch on this device (voice-only.js), nothing for the server to answer.
+  const switched = spoken === undefined && !ready.length ? window.lunaWakeCommand?.(text) : ''
+  if (switched) {
+    composerInput.value = ''
+    appendUserMessage(text)
+    setAssistantContent(createAssistantMessage(), switched)
+    conversation.scrollTop = conversation.scrollHeight
+    return switched
+  }
   const origin = { conversationId: activeConversationId, view: viewToken }
   const stream = { conversationId: activeConversationId, row: null, temporary: temporaryChat, discard: false }
   liveStreams.add(stream)
@@ -1111,7 +818,7 @@ async function sendMessage({ spoken, onPart, skillId, files = [] } = {}) {
           setAssistantContent(assistantText, assistant)
           if (part) onPart?.(part)
         } else if (payload.type === 'error') {
-          throw new Error(payload.message || 'Luna could not respond')
+          throw Object.assign(new Error(payload.message || 'Luna could not respond'), { fromLuna: true })
         }
         if (stream.row?.isConnected) conversation.scrollTop = conversation.scrollHeight
       }
@@ -1129,7 +836,7 @@ async function sendMessage({ spoken, onPart, skillId, files = [] } = {}) {
     window.dispatchEvent(new Event('luna:reply-done'))   // e.g. the personality panel refreshes its mood
     return assistant
   } catch (error) {
-    assistantText.textContent = `I couldn't reach Luna's backend. ${error.message}`
+    assistantText.textContent = error.fromLuna ? error.message : `I couldn't reach Luna's backend. ${error.message}`
     assistantText.classList.add('chat-error')
     throw error
   } finally {
@@ -1142,7 +849,10 @@ async function sendMessage({ spoken, onPart, skillId, files = [] } = {}) {
 }
 
 function flashSend() {
-  if (!composerInput.value.trim() || streamFor(activeConversationId)) return
+  if ((!composerInput.value.trim() && !pendingAttachments.length) || streamFor(activeConversationId)) return
+  // Sending empties the box, so the live talk button lands under the pointer: a double click mustn't start it.
+  const talk = document.getElementById('voice-mode-btn')
+  if (talk) { talk.disabled = true; setTimeout(() => { talk.disabled = false }, 600) }
   sendBtn.style.transform = 'scale(0.9)'
   setTimeout(() => { sendBtn.style.transform = '' }, 120)
   sendMessage().catch(() => {})   // the error is already shown in the reply bubble
@@ -1175,15 +885,17 @@ async function initializeChat() {
     console.error('Could not initialize chat', error)
     startNewChat()
   }
+  // Land on the activity dashboard; the chat above is restored and waits behind it.
+  showDashboard()
 }
 
 initializeChat()
 
-// ── Dashboard toggle (UI only — clicking the Luna logo swaps the view) ─────
-const brandBtn = document.getElementById('brand-btn')
+// ── Pages ──────────────────────────────────────────────────────────────────
 const viewChat = document.getElementById('view-chat')
 const viewDashboard = document.getElementById('view-dashboard')
-const viewCapabilities = document.getElementById('view-capabilities')
+const viewKnowledge = document.getElementById('view-knowledge')
+const viewMood = document.getElementById('view-mood')
 const viewSettings = document.getElementById('view-settings')
 const viewLibrary = document.getElementById('view-library')
 const viewMeeting = document.getElementById('view-meeting')
@@ -1197,20 +909,15 @@ const viewRemote = document.getElementById('view-remote')
 // Exactly one view is visible at a time — hiding only some of them left the
 // previous view stacked under the new one.
 function showView(target) {
-  ;[viewChat, viewDashboard, viewCapabilities, viewSettings, viewLibrary, viewMeeting, viewNews, viewBudget, viewApps, viewTasks, viewNotes, viewRemote].forEach(view => {
+  ;[viewChat, viewDashboard, viewKnowledge, viewMood, viewSettings, viewLibrary, viewMeeting, viewNews, viewBudget, viewApps, viewTasks, viewNotes, viewRemote].forEach(view => {
     view?.classList.toggle('is-hidden', view !== target)
-  })
-  // Every app page lights up "Apps" in the sidebar.
-  const navFor = {
-    [viewCapabilities?.id]: 'capabilities', [viewSettings?.id]: 'settings',
-    [viewApps?.id]: 'apps', [viewBudget?.id]: 'apps', [viewTasks?.id]: 'apps', [viewNotes?.id]: 'apps', [viewRemote?.id]: 'apps', [viewLibrary?.id]: 'apps', [viewNews?.id]: 'apps',
-  }
-  document.querySelectorAll('.nav-item[data-nav="capabilities"], .nav-item[data-nav="settings"], .nav-item[data-nav="apps"]').forEach(item => {
-    item.classList.toggle('is-active', navFor[target?.id] === item.dataset.nav)
   })
 }
 
-// App pages, opened from the Apps screen (or Capabilities → Apps).
+// Luna's mood and what moves it (mood-brain.js).
+window.lunaOpenMood = () => showView(viewMood)
+
+// App pages, opened from the Apps screen.
 window.lunaOpenBudget = () => {
   showView(viewBudget)
   window.loadBudgetView?.()
@@ -1247,45 +954,102 @@ window.lunaAskInNewChat = (text, { skill } = {}) => {
   return sendMessage({ spoken: text, skillId: skill }).catch(() => {})   // errors show in the reply bubble
 }
 
+// Deskspace (deskspace.js) is its own page: its Home button comes back here.
+window.lunaShowHome = () => showDashboard()
+
+// Home's clock, weather and mail: the same data as the left page of the voice screen.
+const homeVisible = () => !document.hidden && !viewDashboard.classList.contains('is-hidden') && !document.body.classList.contains('voice-only-open')
+function tickHome() {
+  const now = new Date(), h = now.getHours()
+  document.getElementById('home-greeting').textContent = h >= 5 && h < 12 ? 'GOOD MORNING' : h >= 12 && h < 17 ? 'GOOD AFTERNOON' : h >= 17 && h < 22 ? 'GOOD EVENING' : 'LATE NIGHT'
+  document.getElementById('home-time').textContent = now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+  document.getElementById('home-date').textContent = now.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })
+}
+let glanceLoadedAt = 0
+async function loadHomeGlance() {
+  glanceLoadedAt = Date.now()
+  const list = document.getElementById('home-mail'), count = document.getElementById('home-mail-count')
+  let glance
+  try {
+    const response = await fetch(`${API_BASE}/api/hud/glance`)
+    if (!response.ok) throw new Error(`Glance returned ${response.status}`)
+    glance = await response.json()
+  } catch (error) {
+    console.warn('Mail unavailable', error)
+    if (!list.querySelector('b')) list.replaceChildren(myDayEl('li', 'dev-empty', 'Couldn’t reach Luna’s backend.'))
+    return
+  }
+  const wx = glance.weather
+  document.getElementById('home-weather').textContent = wx ? ` · ${wx.temp_f}° ${wx.condition}${wx.city ? ` · ${wx.city}` : ''}` : ''
+  count.hidden = !glance.mail.count
+  count.textContent = `${glance.mail.count} unread`
+  const gmail = glance.sources?.gmail || {}
+  list.replaceChildren(...(glance.mail.items.length ? glance.mail.items.map(mail => {
+    const li = myDayEl('li')
+    li.append(myDayEl('b', '', mail.title), myDayEl('span', '', mail.detail))
+    return li
+  }) : [myDayEl('li', 'dev-empty', gmail.status === 'ok' ? 'Inbox clear.' : gmail.status === 'off' ? 'Gmail isn’t connected.' : gmail.note || 'Gmail didn’t answer.')]))
+}
+document.getElementById('home-mail-open')?.addEventListener('click', () => {
+  const url = 'https://mail.google.com'
+  if (window.electronAPI?.openUrl) window.electronAPI.openUrl(url)
+  else window.open(url, '_blank', 'noopener')
+})
+tickHome()
+setInterval(() => {
+  if (!homeVisible()) return
+  tickHome()
+  if (Date.now() - glanceLoadedAt > 60000) { loadHomeGlance(); loadTasks() }
+}, 5000)
+
 function showDashboard() {
   showView(viewDashboard)
+  tickHome()
+  loadHomeGlance()
   renderCalendar()
   loadTasks()
-  loadDevDashboard()
 }
 function showChat() {
   showView(viewChat)
 }
-brandBtn?.addEventListener('click', () => {
-  const dashboardOpen = !viewDashboard.classList.contains('is-hidden')
-  if (dashboardOpen) showChat()
-  else showDashboard()
-})
-
+window.lunaShowChat = showChat   // the voice screen's side bar
 // ── Activity calendar (real): messages per local day from the backend ──────
 let calendarMonth = (() => { const d = new Date(); return { year: d.getFullYear(), month: d.getMonth() } })()
 let calendarData = null
+let calendarEvents = { items: [], google: '' }
 
+// Events on one day. Dates are read as the server wrote them (your time zone); an event over
+// several days is on each of them, and an end at midnight doesn't count as another day.
+function eventsOn(year, month, day) {
+  const key = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+  return (calendarEvents.items || []).filter(i => {
+    const from = i.start.slice(0, 10), end = i.end || i.start, to = end.slice(0, 10)
+    return from === key || (from < key && (to > key || (to === key && end.slice(11, 16) !== '00:00')))
+  })
+}
 async function renderCalendar() {
   const grid = document.getElementById('calendar-grid')
-  const label = document.getElementById('dashboard-month-label')
   const navLabel = document.getElementById('month-nav-label')
   const now = new Date()
   const { year, month } = calendarMonth
   const isCurrentMonth = year === now.getFullYear() && month === now.getMonth()
-  label.textContent = now.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })
   if (navLabel) navLabel.textContent = new Date(year, month, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })
-  const nextBtn = document.getElementById('month-next')
-  if (nextBtn) nextBtn.disabled = isCurrentMonth
 
-  try {
-    const response = await fetch(`${API_BASE}/api/chat/activity?year=${year}&month=${month + 1}`)
-    if (!response.ok) throw new Error(`Activity returned ${response.status}`)
-    calendarData = await response.json()
-  } catch (error) {
-    console.error('Could not load activity', error)
-    calendarData = { days: [], total_messages: null, streak: null, most_active: null }
+  // Luna chats shade each day; events (Google Calendar, Luna) and reminders show as dots.
+  const load = async path => {
+    const response = await fetch(`${API_BASE}${path}?year=${year}&month=${month + 1}`)
+    if (!response.ok) throw new Error(`${path} returned ${response.status}`)
+    return response.json()
   }
+  const [activity, events] = await Promise.allSettled([load('/api/chat/activity'), load('/api/calendar/month')])
+  if (calendarMonth.year !== year || calendarMonth.month !== month) return     // another month was opened meanwhile
+  if (activity.status === 'rejected') console.error('Could not load activity', activity.reason)
+  if (events.status === 'rejected') console.error('Could not load the calendar', events.reason)
+  calendarData = activity.value || { days: [] }
+  calendarEvents = events.value || { items: [], google: 'unavailable' }
+  const note = { reconnect: 'Google Calendar needs reconnecting on the Luna server.', off: 'Google Calendar isn’t connected.',
+    error: 'Google Calendar didn’t answer.', unavailable: 'Couldn’t load your calendar events.' }[calendarEvents.google]
+  document.getElementById('calendar-note').textContent = note || ''
 
   const byDay = new Map((calendarData.days || []).map(d => [d.day, d]))
   const firstWeekday = new Date(year, month, 1).getDay()
@@ -1298,6 +1062,14 @@ async function renderCalendar() {
       cell.innerHTML = `<span class="cal-day-num">${day}</span>`
       cell.dataset.day = String(day)
       cell.title = title
+      const on = eventsOn(year, month, day)
+      if (on.length) {
+        const dots = document.createElement('span')
+        dots.className = 'cal-dots'
+        on.slice(0, 3).forEach(i => dots.append(Object.assign(document.createElement('i'), { className: i.source === 'google' ? 'is-google' : '' })))
+        cell.append(dots)
+        cell.title = `${on.map(i => i.title).join(', ')} · ${title}`
+      }
       cell.addEventListener('click', () => selectDay(day))
     }
     grid.appendChild(cell)
@@ -1313,15 +1085,7 @@ async function renderCalendar() {
   const trailing = (7 - ((firstWeekday + daysInMonth) % 7)) % 7
   for (let i = 0; i < trailing; i++) addCell(null, 'cal-day is-empty')
 
-  const total = calendarData.total_messages
-  document.getElementById('stat-messages').textContent = total == null ? '—' : total.toLocaleString()
-  const streak = calendarData.streak
-  document.getElementById('stat-streak').textContent = streak == null ? '—' : `${streak} day${streak === 1 ? '' : 's'}`
-  document.getElementById('stat-active').textContent = calendarData.most_active || '—'
-  const monthLabel = document.querySelector('#stat-messages + .stat-label')
-  if (monthLabel) monthLabel.textContent = isCurrentMonth ? 'Messages this month' : 'Messages that month'
-
-  selectDay(isCurrentMonth ? now.getDate() : daysInMonth)
+  selectDay(isCurrentMonth ? now.getDate() : 1)
 }
 
 document.getElementById('month-prev')?.addEventListener('click', () => {
@@ -1329,8 +1093,6 @@ document.getElementById('month-prev')?.addEventListener('click', () => {
   renderCalendar()
 })
 document.getElementById('month-next')?.addEventListener('click', () => {
-  const now = new Date()
-  if (calendarMonth.year === now.getFullYear() && calendarMonth.month === now.getMonth()) return
   calendarMonth = calendarMonth.month === 11 ? { year: calendarMonth.year + 1, month: 0 } : { year: calendarMonth.year, month: calendarMonth.month + 1 }
   renderCalendar()
 })
@@ -1346,23 +1108,9 @@ function selectDay(day) {
     ? 'Today'
     : new Date(year, month, day).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })
 
-  const info = (calendarData?.days || []).find(d => d.day === day) || { messages: 0, chats: 0, topics: [] }
-  const activity = document.getElementById('day-activity')
-  const topics = document.getElementById('day-topics')
-  if (activity) {
-    activity.textContent = info.messages
-      ? `${info.messages} message${info.messages === 1 ? '' : 's'} across ${info.chats} chat${info.chats === 1 ? '' : 's'}`
-      : 'No chats this day'
-  }
-  if (topics) {
-    topics.replaceChildren(...(info.topics || []).map(topic => {
-      const li = document.createElement('li')
-      li.textContent = topic
-      return li
-    }))
-  }
+  homeDay = { year, month, day }
+  drawDayTasks()
 }
-
 
 // ── Reminders from Luna (event heads-ups, task due) ─────────────────────────
 // The backend also raises a Windows notification; this shows it in-app too.

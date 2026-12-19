@@ -13,19 +13,21 @@ class SlackNotConfiguredError(RuntimeError):
     """Raised when Slack credentials are missing."""
 
 
-def _headers() -> dict[str, str]:
+def _headers(*, search: bool = False) -> dict[str, str]:
     reload_settings()
-    if not settings.slack_bot_token:
-        raise SlackNotConfiguredError("Slack is not configured. Set slack_bot_token.")
+    # search.messages only accepts a user token (xoxp-); everything else runs as the bot.
+    token = (settings.slack_user_token or settings.slack_bot_token) if search else settings.slack_bot_token
+    if not token:
+        raise SlackNotConfiguredError("Slack is not configured. Set slack_bot_token (and slack_user_token for search).")
     return {
-        "Authorization": f"Bearer {settings.slack_bot_token}",
+        "Authorization": f"Bearer {token}",
         "Content-Type": "application/json; charset=utf-8",
     }
 
 
 def is_configured() -> bool:
     reload_settings()
-    return bool(settings.slack_bot_token)
+    return bool(settings.slack_bot_token or settings.slack_user_token)
 
 
 async def search_messages(query: str, count: int = 10) -> list[dict[str, Any]]:
@@ -33,7 +35,7 @@ async def search_messages(query: str, count: int = 10) -> list[dict[str, Any]]:
     async with httpx.AsyncClient(timeout=15) as client:
         response = await client.get(
             "https://slack.com/api/search.messages",
-            headers=_headers(),
+            headers=_headers(search=True),
             params={"query": query, "count": max(1, min(count, 20)), "sort": "timestamp"},
         )
         response.raise_for_status()

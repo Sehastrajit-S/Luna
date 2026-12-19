@@ -9,7 +9,7 @@ from pathlib import Path
 from sqlalchemy.orm import Session
 
 from server.config import DATA_DIR, settings
-from server.models.database import Conversation, Message, get_db
+from server.models.database import Conversation, Fact, Message, get_db
 from server.services.memory_manager import MemoryManager
 from server.services.personality import PersonalityEngine, compute_implicit_reward
 from server.services.activity_tracker import ActivityTracker
@@ -163,10 +163,16 @@ async def post_conversation_processing(
                 conv_text = format_conversation_for_extraction(msgs)
                 await extract_facts_from_conversation(conv_text, db, conversation_id, memory)
 
+                # Only while Luna doesn't know the name yet (settings.user_name resets on restart, so check memory).
+                knows_name = db.query(Fact).filter(Fact.is_active.is_(True), Fact.category == "personal",
+                                                   Fact.content.ilike("User's name is %")).first()
+                if knows_name and settings.user_name == "friend":
+                    settings.user_name = knows_name.content.split(" is ", 1)[-1].strip(" .")
                 if settings.user_name == "friend":
                     name = await extract_user_name(conv_text)
                     if name:
-                        await memory.store_fact(f"User's name is {name}", "personal", conversation_id)
+                        # extract_user_name only accepts a name the user gave as theirs ("my name is…").
+                        await memory.store_fact(f"User's name is {name}", "personal", conversation_id, source="explicit")
                         settings.user_name = name
 
             elif on_trigger:
@@ -219,3 +225,77 @@ async def post_conversation_processing(
         # request already closed; our queries reopened a connection. Release it,
         # or each turn leaks one and the pool (5 + 10) eventually times out.
         db.close()
+
+
+# ── Learning from every conversation ─────────────────────────────────────────
+# The turn-by-turn pass above only runs on every 5th message, on trigger phrases, and summarizes every 10, so most
+# short chats (169 conversations, 19 summaries) taught Luna nothing. When a conversation goes quiet, everything said
+# since it was last learned from is read once: facts extracted, and the conversation summarized as an episode.
+QUIET_AFTER_MINUTES = 10        # a conversation counts as finished after this long without a message
+QUIET_WITHIN_HOURS = 24         # older ones are left alone (Luna was off, or the PC's model was asleep)
+QUIET_MAX_PER_RUN = 3           # each one costs a couple of model calls
+QUIET_MAX_MESSAGES = 40         # read at most this many unlearned messages of one conversation
+MIN_USER_WORDS = 6              # "hi" / "thanks" / "play music": nothing to learn
+_quiet_backoff_until = 0.0      # the model didn't answer: try again later rather than every run
+
+
+async def learn_from_quiet_conversations(db: Session) -> list[int]:
+    """Learn from conversations that went quiet with messages not yet learned from. Returns their ids.
+    Never touches temporary chats; a conversation is marked learned only after its summary succeeded (when
+    it has one), so an unreachable model means a retry later, not a lost conversation."""
+    import time
+    from datetime import datetime, timedelta
+    from sqlalchemy import func
+
+    global _quiet_backoff_until
+    if time.time() < _quiet_backoff_until:
+        return []
+    now = datetime.utcnow()
+    last = (db.query(Message.conversation_id, func.max(Message.created_at).label("last"),
+                     func.count(Message.id).label("n"))
+            .group_by(Message.conversation_id).subquery())
+    rows = (db.query(Conversation, last.c.n)
+            .join(last, last.c.conversation_id == Conversation.id)
+            .filter(Conversation.temporary.is_(False),
+                    last.c.n > func.coalesce(Conversation.learned_count, 0),
+                    last.c.last <= now - timedelta(minutes=QUIET_AFTER_MINUTES),
+                    last.c.last >= now - timedelta(hours=QUIET_WITHIN_HOURS))
+            .order_by(last.c.last.desc()).limit(QUIET_MAX_PER_RUN).all())
+    learned: list[int] = []
+    used_model = False
+    memory = MemoryManager(db)
+    for conv, total in rows:
+        msgs = (db.query(Message).filter(Message.conversation_id == conv.id, Message.role.in_(("user", "assistant")))
+                .order_by(Message.id).offset(conv.learned_count or 0).all())[-QUIET_MAX_MESSAGES:]
+        said = [{"role": m.role, "content": m.content} for m in msgs]
+        user_words = sum(len(m["content"].split()) for m in said if m["role"] == "user")
+        if user_words >= MIN_USER_WORDS:
+            text = format_conversation_for_extraction(said)
+            if len(said) >= 4 and _summarized_at.get(conv.id) != total:
+                summary_input = f"Earlier summary: {conv.summary}\n\nRecent messages:\n{text}" if conv.summary else text
+                summary = (await summarize_conversation(summary_input) or "").strip()
+                if not summary:
+                    _quiet_backoff_until = time.time() + 30 * 60
+                    logger.warning("Quiet-conversation learning: no summary for conv %d (model unavailable?); "
+                                   "retrying in 30 minutes", conv.id)
+                    break
+                conv.summary = summary
+                db.commit()
+                _summarized_at[conv.id] = total
+                await memory.store_conversation_summary(summary, conv.id)
+            await extract_facts_from_conversation(text, db, conv.id, memory)
+            used_model = True
+        conv.learned_count = total
+        db.commit()
+        learned.append(conv.id)
+    if learned:
+        logger.info("Learned from %d quiet conversation(s): %s", len(learned), learned)
+    # The model just answered, so it's awake: a good moment for the daily memory self-test (it never wakes it).
+    if used_model:
+        from server.services.memory_manager import selftest
+        if selftest.due():
+            try:
+                await selftest.run(db)
+            except Exception as e:              # noqa: BLE001 — the test must never break learning
+                logger.warning("Memory self-test failed to run: %s", e)
+    return learned

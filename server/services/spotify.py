@@ -2,11 +2,18 @@
 Spotify integration — search, playback control, current track polling.
 Credentials are read from data/integrations/.env.
 """
+import logging
 import re
 from pathlib import Path
 
-CREDS_FILE   = Path("data/integrations/.env")
-TOKEN_CACHE  = Path("data/spotify_token.json")
+from server.config import DATA_DIR
+
+from server.services.music_names import alike, artist_alike, learned_for, meant, played, remember_play, split_request, turned_down
+
+logger = logging.getLogger(__name__)
+
+CREDS_FILE   = DATA_DIR / "integrations" / ".env"
+TOKEN_CACHE  = DATA_DIR / "spotify_token.json"   # inside the data dir, so an eval backend has its own
 REDIRECT_URI = "http://127.0.0.1:8899/api/spotify/callback"
 SCOPES       = (
     "user-read-playback-state "
@@ -23,17 +30,27 @@ _NON_ORIGINAL = re.compile(
 )
 
 
-def _pick_original(items: list[dict]) -> dict:
+def _pick_original(items: list[dict], query: str = "") -> dict:
     """
-    Prefer the original recording over covers/remixes/mashups.
-    Score = popularity − penalty for non-original keywords in the title.
+    The track that was asked for: its name and artist first, then popularity, with
+    covers/remixes/mashups below the original recording.
     """
+    title_asked, artist_asked = split_request(query) if query else ("", "")
+
     def score(t: dict) -> float:
         title = t.get("name", "")
         pop   = t.get("popularity", 0)
         # Heavy penalty for each non-original marker in the title
         penalty = len(_NON_ORIGINAL.findall(title)) * 30
-        return pop - penalty
+        if not title_asked:
+            return pop - penalty
+        plain = re.sub(r"\s*[\(\[].*$|\s+-\s+.*$", "", title) or title
+        names = [a.get("name", "") for a in t.get("artists", [])]
+        artist = max((artist_alike(artist_asked or title_asked, a) for a in names), default=0.0)
+        by_title = alike(title_asked, plain)
+        # "Play Kanye West" names only the artist: any of their songs fits.
+        fits = by_title * 120 + artist * 60 if artist_asked else max(by_title, artist) * 120
+        return fits + pop * 0.4 - penalty
 
     return max(items, key=score)
 
@@ -120,12 +137,44 @@ class SpotifyService:
         except Exception:
             return None
 
+    # Spotify rate limit: after a 429 it says when to come back (once: 2295 s). spotipy obeyed by sleeping inside
+    # the request, which froze every caller for 38 minutes (the Stats page, the camera's awareness, "what's
+    # playing"). Now nothing retries or sleeps: the 429 is remembered and Spotify is left alone until then.
+    _blocked_until: float = 0.0
+    CURRENT_TTL = 4.0                      # one "what's playing" answer shared by every page and check for 4 s
+
     def _client(self):
+        import time as _time
+
         import spotipy
+        if _time.time() < SpotifyService._blocked_until:
+            return None
         token = self._get_token()
         if not token:
             return None
-        return spotipy.Spotify(auth=token, retries=1, status_retries=1)
+        return spotipy.Spotify(auth=token, retries=0, status_retries=0, backoff_factor=0, requests_timeout=6)
+
+    @staticmethod
+    def _note_rate_limit(e: Exception) -> None:
+        import time as _time
+
+        if getattr(e, "http_status", None) == 429:
+            try:
+                headers = {str(k).lower(): v for k, v in (getattr(e, "headers", None) or {}).items()}
+                wait = float(headers.get("retry-after") or 0)
+            except (TypeError, ValueError):
+                wait = 0.0
+            # No wait time given (spotipy drops the header on this path): back off 2, 4, 8 … minutes, up to an hour.
+            SpotifyService._strikes = getattr(SpotifyService, "_strikes", 0) + 1
+            wait = wait or min(3600.0, 120.0 * 2 ** (SpotifyService._strikes - 1))
+            SpotifyService._blocked_until = _time.time() + min(max(wait, 5.0), 3 * 3600)
+            logger.warning("Spotify rate limit: leaving it alone for %d s", wait)
+
+    @property
+    def rate_limited_for(self) -> int:
+        import time as _time
+
+        return max(0, round(SpotifyService._blocked_until - _time.time()))
 
     @property
     def is_connected(self) -> bool:
@@ -139,6 +188,18 @@ class SpotifyService:
     # ── playback ──────────────────────────────────────────────────────────────
 
     def get_current(self) -> dict | None:
+        import time as _time
+
+        if _time.time() >= SpotifyService._blocked_until and getattr(SpotifyService, "_strikes", 0) and getattr(self, "_current_cache", None) and self._current_cache[1] is not None:
+            SpotifyService._strikes = 0       # answered fine since: the limit is over
+        cached = getattr(self, "_current_cache", None)
+        if cached and _time.time() - cached[0] < self.CURRENT_TTL:
+            return cached[1]
+        value = self._fetch_current()
+        self._current_cache = (_time.time(), value)
+        return value
+
+    def _fetch_current(self) -> dict | None:
         sp = self._client()
         if not sp:
             return None
@@ -157,16 +218,20 @@ class SpotifyService:
                 "duration_ms": item["duration_ms"],
                 "is_playing":  pb["is_playing"],
             }
-        except Exception:
+        except Exception as e:
+            self._note_rate_limit(e)
             return None
 
     def _get_device_id(self, sp) -> str | None:
-        """Return a usable device ID, preferring desktop/computer devices."""
+        """Return a usable device ID: the one already playing, else a computer, else any."""
         try:
             devices = sp.devices().get("devices", [])
             if not devices:
                 return None
-            # Prefer computer / desktop type
+            # Keep playing where the user moved it (e.g. their phone) instead of pulling it back to the PC.
+            for d in devices:
+                if d.get("is_active"):
+                    return d["id"]
             for d in devices:
                 if d.get("type", "").lower() in ("computer", "desktop"):
                     return d["id"]
@@ -185,7 +250,62 @@ class SpotifyService:
         except Exception:
             return False
 
-    def play(self, query: str | None = None) -> bool:
+    played_on: str | None = None     # the device it was asked to play on, when one was named
+    started: dict | None = None       # the song the last play() put on, and what was asked for
+
+    def _find(self, sp, query: str) -> dict | None:
+        """The track meant by a spoken request: one the user confirmed before, what it plainly says, or the closest
+        sounding song they play."""
+        known = learned_for(query)
+        wrong = turned_down()
+
+        def search(q: str) -> dict | None:
+            items = [t for t in sp.search(q=q, type="track", limit=10)["tracks"]["items"] if t]
+            fresh = [t for t in items if (t["name"], t["artists"][0]["name"] if t.get("artists") else "") not in wrong]
+            return _pick_original(fresh or items, q) if items else None
+
+        if known:
+            return search(known)
+        plain = search(query)
+        title, artist = split_request(query)
+        if plain:
+            name = re.sub(r"\s*[\(\[].*$|\s+-\s+.*$", "", plain["name"]) or plain["name"]
+            same_artist = max((artist_alike(artist, a["name"]) for a in plain.get("artists", [])), default=0.0)
+            if artist and alike(title, name) >= 0.85 and same_artist >= 0.85:
+                return plain
+        likely = meant(query, [t for t in played() if not any(t.title == w[0].split(" (")[0] for w in wrong)])
+        return (search(likely) if likely != query else None) or plain
+
+    def play_album(self, query: str) -> dict | None:
+        """Play a whole album. {"title", "artist"}, or None when it isn't found or nothing can play."""
+        sp = self._client()
+        if not sp:
+            return None
+        try:
+            title, artist = split_request(query)
+            items = [a for a in sp.search(q=query, type="album", limit=10)["albums"]["items"] if a]
+            def fit(a: dict) -> float:
+                plain = re.sub(r"\s*[\(\[].*$|\s+-\s+.*$", "", a["name"]) or a["name"]
+                by = max((artist_alike(artist, x["name"]) for x in a["artists"]), default=0.0) if artist else 0.0
+                return alike(title, plain) + by * 0.5 + (0.1 if a.get("album_type") == "album" else 0)
+            best = max(items, key=fit, default=None)
+            if best is None or fit(best) < 0.75:
+                # Misheard, or the name of a song on it ("the album of my favourite song"): go by the song.
+                track = self._find(sp, query)
+                best = track["album"] if track else best
+            if best is None:
+                return None
+            sp.start_playback(device_id=self._get_device_id(sp), context_uri=best["uri"])
+            self._current_cache = None
+            return {"title": best["name"], "artist": best["artists"][0]["name"] if best.get("artists") else ""}
+        except Exception as e:  # noqa: BLE001 — no device, rate limit: the caller says it couldn't
+            self._note_rate_limit(e)
+            logger.warning("Album not played: %s", e)
+            return None
+
+    def play(self, query: str | None = None, on: str | None = None) -> bool:
+        """on: what the user called the device ("phone"). It plays there or not at all, and played_on says where."""
+        self.played_on = None
         sp = self._client()
         if not sp:
             return False
@@ -195,14 +315,18 @@ class SpotifyService:
                 print("[spotify] No devices found — Spotify may not be open")
                 return False
 
-            device_id = self._get_device_id(sp)
+            target = self.match_device(devices, on) if on else None
+            if on and target is None:
+                return False
+            device_id = target["id"] if target else self._get_device_id(sp)
             uris = None
             if query:
-                results = sp.search(q=query, type="track", limit=10)
-                items = results["tracks"]["items"]
-                if not items:
+                track = self._find(sp, query)
+                if not track:
                     return False
-                uris = [_pick_original(items)["uri"]]
+                uris = [track["uri"]]
+                self.started = {"title": track["name"], "artist": track["artists"][0]["name"] if track.get("artists") else "",
+                                "asked": query}
 
             try:
                 sp.start_playback(device_id=device_id, uris=uris)
@@ -214,9 +338,17 @@ class SpotifyService:
                     try:
                         sp.start_playback(device_id=device_id, uris=uris)
                     except Exception:
+                        if on:
+                            raise
                         sp.start_playback(uris=uris)
+                elif on:
+                    raise
                 else:
                     sp.start_playback(uris=uris)
+            self._current_cache = None
+            self.played_on = target["name"] if target else None
+            if query:
+                remember_play(query, self.started["title"], self.started["artist"])
             return True
         except Exception as e:
             print(f"[spotify] Play error: {e}")
@@ -232,11 +364,9 @@ class SpotifyService:
                 print("[spotify] No devices found — Spotify may not be open")
                 return False
             device_id = self._get_device_id(sp)
-            results = sp.search(q=query, type="track", limit=10)
-            items = results["tracks"]["items"]
-            if not items:
+            best = self._find(sp, query)
+            if not best:
                 return False
-            best = _pick_original(items)
             try:
                 sp.add_to_queue(best["uri"], device_id=device_id)
             except Exception as first_err:
@@ -250,6 +380,56 @@ class SpotifyService:
         except Exception as e:
             print(f"[spotify] Queue error: {e}")
             return False
+
+    # What people call a device → Spotify Connect device types.
+    _DEVICE_WORDS = {
+        "smartphone": ("phone", "iphone", "mobile", "cell", "android"),
+        "computer": ("pc", "computer", "desktop", "laptop", "mac", "windows"),
+        "tv": ("tv", "television", "fire tv", "firestick", "fire stick", "chromecast"),
+        "speaker": ("speaker", "echo", "alexa", "sonos", "homepod"),
+        "tablet": ("tablet", "ipad"),
+    }
+
+    @staticmethod
+    def match_device(devices: list[dict], target: str) -> dict | None:
+        """The device the user means: a name match first ("Alex's Fire TV Stick"), then the type ("my phone")."""
+        want = " ".join(target.lower().replace("'s", "").split())
+        for d in devices:
+            name = d.get("name", "").lower()
+            if want and (want in name or name in want):
+                return d
+        for kind, words in SpotifyService._DEVICE_WORDS.items():
+            if any(w in want.split() or w == want for w in words):
+                same = [d for d in devices if d.get("type", "").lower() == kind]
+                if same:
+                    return next((d for d in same if not d.get("is_restricted")), same[0])
+        return None
+
+    def transfer(self, target: str) -> dict:
+        """Move what's playing to another Spotify Connect device and confirm Spotify reports it there."""
+        sp = self._client()
+        if not sp:
+            return {"ok": False, "error": "not_connected"}
+        try:
+            devices = sp.devices().get("devices", [])
+        except Exception:
+            return {"ok": False, "error": "upstream"}
+        device = self.match_device(devices, target)
+        if device is None:
+            return {"ok": False, "error": "no_device", "devices": [d.get("name") for d in devices]}
+        if device.get("is_active"):
+            return {"ok": True, "device": device["name"], "already": True}
+        try:
+            sp.transfer_playback(device_id=device["id"], force_play=True)
+            import time
+            for _ in range(5):
+                time.sleep(0.6)
+                now = sp.current_playback()
+                if now and now.get("device", {}).get("id") == device["id"]:
+                    return {"ok": True, "device": device["name"]}
+            return {"ok": False, "error": "not_confirmed", "device": device["name"]}
+        except Exception:
+            return {"ok": False, "error": "upstream", "device": device["name"]}
 
     def pause(self) -> bool:
         sp = self._client()

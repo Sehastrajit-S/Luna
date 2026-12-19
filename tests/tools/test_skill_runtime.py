@@ -71,10 +71,10 @@ class SlotTests(unittest.TestCase):
         from server.services.skill_runtime import runner
 
         async def fake(prompt, system="", temperature=0.0):
-            return '{"things": ["red widgets", "notes.pdf"], "place": "Arizona State University"}'
+            return '{"things": ["red widgets", "notes.pdf"], "place": "Massachusetts Institute of Technology"}'
 
         with mock.patch("server.services.llm.ollama.complete", side_effect=fake):
-            slots = asyncio.run(runner.extract_slots(_skill(), "find me red widgets", [], documents="ASU"))
+            slots = asyncio.run(runner.extract_slots(_skill(), "find me red widgets", [], documents="MIT"))
         self.assertEqual(slots["things"], ["red widgets"])        # file names dropped
         self.assertEqual(slots["place"], "")                      # never typed → dropped
 
@@ -111,9 +111,9 @@ class SlotTests(unittest.TestCase):
 
         skill = _skill(slots={"things": "x", "location": "y"}, grounded=["location"])
         with mock.patch("server.services.llm.ollama.complete", side_effect=fake), \
-             mock.patch.object(runner.settings, "weather_city", "Tempe"):
+             mock.patch.object(runner.settings, "weather_city", "Denver"):
             slots = asyncio.run(runner.extract_slots(skill, "tacos near me", [], ""))
-        self.assertEqual(slots["location"], "Tempe")
+        self.assertEqual(slots["location"], "Denver")
 
     def test_queries_fan_out_per_item_and_drop_empty_slots(self) -> None:
         from server.services.skill_runtime.runner import build_queries
@@ -383,7 +383,7 @@ class PendingRequestTests(unittest.TestCase):
 
         ask = get_search_skill("local-search").ask
         history = [{"role": "user", "content": "find me good ramen"}, {"role": "assistant", "content": ask}]
-        self.assertEqual(d._carried_request("in Tempe", history, has_files=False), "find me good ramen in Tempe")
+        self.assertEqual(d._carried_request("in Denver", history, has_files=False), "find me good ramen in Denver")
 
     def test_questions_about_an_attached_file_never_hit_the_web(self) -> None:
         from server.services.chat_pipeline import stage_dispatch as d

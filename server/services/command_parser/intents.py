@@ -105,11 +105,18 @@ def parse_user_map_request(message: str) -> dict | None:
     return None
 
 
+# "play Jujubee on my phone", "… in my phone? My iPhone?": where to play it, not part of the name.
+_PLAY_ON_RE = re.compile(
+    r"[\s.?!,]+(?:on|in|from|to|through)\s+(?:my|the)\s+(?P<device>(?:i\s?)?phone|mobile|cell|i\s?pad|tablet|pc|computer|laptop|desktop|tv|television|speakers?)"
+    r"(?:[\s.?!,]+(?:(?:on|in)\s+)?my\s+(?:i\s?phone|phone|i\s?pad|pc|laptop))*$")
+
+
 def parse_user_spotify_request(message: str, current_track: dict | None = None) -> dict | None:
     text = " ".join(message.lower().strip().split()).strip(" .?!")
     if not text:
         return None
     text = re.sub(r"^(?:hey luna|luna)[, ]+", "", text).strip()
+    text = re.sub(r"^(?:yeah|yes|yep|ok|okay|sure|no|so|and|now|then|uh|um|hmm|hey)\b[,?.! ]+(?=(?:(?:can|could|would)\s+you\s+(?:please\s+)?)?(?:play|queue|put on)\b)", "", text)
     text = re.sub(r"\b(?:on spotify|from spotify)\b", "", text).strip()
     text = re.sub(r"\s+", " ", text)
 
@@ -144,7 +151,25 @@ def parse_user_spotify_request(message: str, current_track: dict | None = None) 
     }:
         return {"action": "play", "query": None}
 
-    if text in {"replay", "play it again", "play that again", "run it back", "restart this song"}:
+    # Move what's playing to another device: "move the music to my phone", "switch spotify to the pc",
+    # "play it on the tv". "play <song> on my phone" is a search, not a move, so play/continue need "it/music/…".
+    moved = re.match(
+        r"^(?:please\s+)?(?:(?:move|switch|transfer|send|put|cast)(?:\s+(?:the\s+)?(?:music|songs?|spotify|playback|audio|tracks?|it|this|that))?"
+        r"|(?:play|continue|keep playing)\s+(?:the\s+)?(?:music|songs?|spotify|playback|audio|tracks?|it|this|that))"
+        r"\s+(?:over\s+)?(?:to|on|onto)\s+(?:my\s+|the\s+)?(.+?)(?:\s+(?:instead|now|please))?$",
+        text,
+    )
+    if moved and moved.group(1).strip():
+        return {"action": "transfer", "device": moved.group(1).strip()}
+
+    # "Buddy, I meant play the song again", "run that shit again, bro"
+    bare = re.sub(r"^(?:(?:buddy|bro|dude|man|yo|i\s+mean[t]?|just|please)\b[,. ]*)+|[,. ]*\b(?:buddy|bro|dude|man|please)$", "", text).strip()
+    if bare != text and re.match(r"(?:play|queue|put on|run)\b", bare):
+        text = bare
+    if text in {"play another song", "play another one", "another song", "play something else", "change the song", "play a different song"}:
+        return {"action": "next"}
+    if text in {"replay", "play it again", "play that again", "run it back", "restart this song"} or re.match(
+            r"^(?:play|run)\s+(?:it|that|this|the|same)(?:\s+(?:same|shit|song|track|one|thing))*\s+(?:again|back|once more)$", text):
         if current_track:
             return {"action": "play", "query": f"{current_track['title']} {current_track['artist']}"}
         return {"action": "play", "query": None}
@@ -167,6 +192,16 @@ def parse_user_spotify_request(message: str, current_track: dict | None = None) 
         if query and len(query) <= 120:
             return {"action": "queue", "query": query}
 
+    album = re.match(r"^(?:(?:can|could|would)\s+you\s+(?:please\s+)?)?(?:play|put on|start)\s+(?:me\s+)?(?:the\s+)?(?:whole\s+|full\s+|entire\s+)?"
+                     r"(?:album\b(?:\s+(?:of|called|named))?[\s,.?]*(?P<a>.+)|(?P<b>.+?)\s+album)$", text)
+    if album:
+        query = (album["a"] or album["b"]).strip(" .?!,")
+        # "of Anirudh, called as Meesaya Murukku"
+        named = re.match(r"^(?P<by>.+?)[\s,]+(?:called|named)\s+(?:as\s+)?(?P<name>.+)$", query)
+        query = f"{named['name']} by {named['by']}".replace(" ,", "") if named else query
+        if query and len(query) <= 120:
+            return {"action": "album", "query": query}
+
     lead_in = (
         r"(?:please\s+)?"
         r"(?:(?:can|could|would)\s+you\s+(?:please\s+)?|"
@@ -187,10 +222,14 @@ def parse_user_spotify_request(message: str, current_track: dict | None = None) 
         if not match:
             continue
         query = match.group(1).strip(" .?!")
+        query = re.sub(r"\s+(?:for me|please|right now|now)$", "", query).strip()
+        on = _PLAY_ON_RE.search(query)
+        if on:
+            query = query[:on.start()].strip(" .?!,")
         query = re.sub(r"^(?:the song|song|track|music)\s+", "", query).strip()
         query = re.sub(r"\s+(?:for me|please|right now|now)$", "", query).strip()
         if query in {"music", "some music", "spotify", "a song", "song", "track"}:
             query = ""
         if len(query) <= 120:
-            return {"action": "play", "query": query or None}
+            return {"action": "play", "query": query or None, **({"device": on["device"].replace(" ", "")} if on else {})}
     return None

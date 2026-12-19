@@ -1,22 +1,24 @@
 import { useEffect, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { X, LayoutDashboard, Puzzle, CheckCircle, AlertCircle, RefreshCw, Save, ChevronDown, Download, Volume2, Keyboard, Mic, Sun, Moon, Server } from 'lucide-react'
+import { X, LayoutDashboard, Puzzle, CheckCircle, AlertCircle, RefreshCw, Save, ChevronDown, Download, Volume2, Keyboard, Mic, Sun, Moon, Server, Users, Zap } from 'lucide-react'
 import { siAnthropic, siMistralai, siNvidia, siOllama } from 'simple-icons'
 import { useStore } from '../../store'
 import { api, streamVoskInstall, getApiBase, initApiBase, initApiToken, testServer } from '../../api/client'
 import { IntegrationStore, INTEGRATIONS } from './IntegrationStore'
+import { ChannelAccessTab } from './ChannelAccess'
 import { isMobile, setServerUrl, getServerUrl, getServerToken, setServerToken } from '../../platform'
 
 // ── Tabs ──────────────────────────────────────────────────────────────────────
 
-type Tab = 'general' | 'controls' | 'integrations' | 'models' | 'providers' | 'server'
+type Tab = 'general' | 'controls' | 'integrations' | 'models' | 'providers' | 'people' | 'server'
 
 const TABS: { id: Tab; label: string; icon: React.ReactNode; mobileOnly?: boolean; desktopOnly?: boolean }[] = [
   { id: 'general',      label: 'General',      icon: <LayoutDashboard size={14} /> },
   { id: 'controls',     label: 'Controls',     icon: <Keyboard size={14} />,  desktopOnly: true },
   { id: 'integrations', label: 'Integrations', icon: <Puzzle size={14} /> },
-  { id: 'models',       label: 'Models',       icon: <span className="text-[13px]">⚡</span> },
+  { id: 'models',       label: 'Models',       icon: <Zap size={14} /> },
   { id: 'providers',    label: 'Providers',    icon: <CheckCircle size={14} /> },
+  { id: 'people',       label: 'People',       icon: <Users size={14} /> },
   { id: 'server',       label: 'Server',       icon: <Server size={14} />, mobileOnly: true },
 ]
 
@@ -1070,6 +1072,7 @@ export function SettingsOverlay() {
                   {tab === 'integrations' && <IntegrationsTab />}
                   {tab === 'models'       && <ModelsTab />}
                   {tab === 'providers'    && <ProvidersTab />}
+                  {tab === 'people'       && <ChannelAccessTab />}
                   {tab === 'server'       && isMobile && <ServerTab />}
                 </motion.div>
               </AnimatePresence>

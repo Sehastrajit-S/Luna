@@ -46,7 +46,7 @@ class RequestIDMiddleware(BaseHTTPMiddleware):
         path = request.url.path
 
         # Skip noisy health checks from logs
-        if path in ("/api/system/health",) and status == 200:
+        if path in ("/api/system/health", "/api/engine/screen", "/api/engine/status") and status == 200:
             return response
 
         log_level = logging.WARNING if status >= 400 else logging.INFO

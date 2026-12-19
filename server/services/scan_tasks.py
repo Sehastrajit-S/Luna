@@ -21,6 +21,8 @@ import time
 from dataclasses import dataclass
 from typing import Optional
 
+from server.services.llm import targets as llm_targets
+
 logger = logging.getLogger("luna.scan_tasks")
 
 SCAN_RE = re.compile(r"\bscan(?:ned|ning)?\b", re.IGNORECASE)
@@ -255,7 +257,7 @@ async def _ask_vision(data: bytes, prompt: str, max_tokens: int) -> str:
     _img, png = _prepare_image(data)
     try:
         async with httpx.AsyncClient(timeout=httpx.Timeout(120.0, connect=5.0)) as client:
-            r = await client.post(f"{settings.ollama_base_url}/api/generate", json={
+            r = await client.post(f"{llm_targets.ollama_base_url()}/api/generate", json={
                 "model": model, "images": [base64.b64encode(png).decode("ascii")], "stream": False, "keep_alive": "2m",
                 "prompt": prompt, "options": {"num_predict": max_tokens, "temperature": 0.0}})
             r.raise_for_status()

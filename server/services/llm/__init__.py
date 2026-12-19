@@ -1,37 +1,14 @@
-"""Luna LLM layer: multi-provider streaming + completion client."""
-from server.services.llm.providers import (
-    _TIMEOUT,
-    _provider,
-    _openai_headers,
-    _stream_ollama,
-    _stream_openai_compatible,
-    _stream_anthropic,
-    _stream_google,
-    _stream_groq,
-    _stream_cohere,
-    _stream_mistral,
-    _complete_ollama,
-    _complete_openai,
-    _complete_anthropic,
-    _complete_google,
-)
+"""Luna LLM layer.
+
+    client.py         LLMClient (`ollama`): stream_chat / complete / embed, with per-request failover
+    targets.py        which model a call goes to (primary) and what to try next (chain), target health
+    selector.py       probes the Ollama servers and picks the best model (llm_auto_select)
+    providers.py      one streaming + completion call per provider, given a Target
+    tool_calling.py   one native tool-calling step (agent loop): Ollama, OpenAI-style APIs, Anthropic
+    context_window.py token estimates and fitting history into the context window
+    gpu_priority.py   chat gets the GPU before the vision model
+"""
+from server.services.llm.providers import _TIMEOUT, _provider
 from server.services.llm.client import LLMClient, ollama
 
-__all__ = [
-    "LLMClient",
-    "ollama",
-    "_TIMEOUT",
-    "_provider",
-    "_openai_headers",
-    "_stream_ollama",
-    "_stream_openai_compatible",
-    "_stream_anthropic",
-    "_stream_google",
-    "_stream_groq",
-    "_stream_cohere",
-    "_stream_mistral",
-    "_complete_ollama",
-    "_complete_openai",
-    "_complete_anthropic",
-    "_complete_google",
-]
+__all__ = ["LLMClient", "ollama", "_TIMEOUT", "_provider"]

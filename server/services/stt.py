@@ -29,6 +29,7 @@ class Transcript:
 
 
 _dll_dirs_added = False
+REMOTE_TIMEOUT_S = 20.0      # the GPU PC: a sentence takes well under a second; past this, transcribe here
 
 
 def _add_cuda_dll_dirs() -> None:
@@ -101,6 +102,9 @@ class LocalSTT:
         segments, info = self._model.transcribe(
             audio_path,
             language=settings.stt_language or None,
+            # The assistant's name is the wake word ("Luna, what time is it?"); the small English model tends to
+            # drop an unfamiliar name at the start of a sentence, which made every such question look not-for-Luna.
+            hotwords=HOTWORDS,
             beam_size=5,
             vad_filter=True,
             vad_parameters={"min_silence_duration_ms": 500},
@@ -109,8 +113,35 @@ class LocalSTT:
         text = " ".join(s.text.strip() for s in segments).strip()
         return text, float(getattr(info, "duration", 0.0) or 0.0)
 
+    def _remote(self, audio_path: str) -> Transcript | None:
+        """The GPU PC's /transcribe (settings.stt_remote_url), or None when it isn't set or doesn't answer."""
+        url = (settings.stt_remote_url or "").rstrip("/")
+        if not url:
+            return None
+        import httpx
+
+        start = time.perf_counter()
+        try:
+            with open(audio_path, "rb") as f:
+                r = httpx.post(f"{url}/transcribe", files={"audio": (Path(audio_path).name, f)},
+                               data={"language": settings.stt_language or "", "hotwords": HOTWORDS or ""},
+                               timeout=REMOTE_TIMEOUT_S)
+            r.raise_for_status()
+            d = r.json()
+        except Exception as e:      # noqa: BLE001 — the PC is off / busy: transcribe here instead
+            logger.warning("STT remote (%s) unavailable (%s); using the local model", url, e)
+            return None
+        elapsed = int((time.perf_counter() - start) * 1000)
+        logger.info("STT %.1fs audio in %dms (remote %s/%s): %r", d.get("duration_s", 0.0), elapsed, d.get("model"),
+                    d.get("device"), (d.get("text") or "")[:80])
+        return Transcript(text=d.get("text") or "", duration_s=float(d.get("duration_s") or 0.0), elapsed_ms=elapsed,
+                          model=f"remote:{d.get('model')}", device=d.get("device") or "remote")
+
     def transcribe_file(self, audio_path: str) -> Transcript:
         """Transcribe any audio file ffmpeg/PyAV can decode (wav, webm/opus, m4a, mp3…)."""
+        remote = self._remote(audio_path)
+        if remote is not None:
+            return remote
         self.ensure_loaded()
         start = time.perf_counter()
         with self._run_lock:
@@ -172,5 +203,7 @@ def transcribe_segments(audio_path: str, on_progress=None) -> tuple[list[Segment
                 stt._load(prefer_gpu=False)
             return _meeting_segments(stt._model, audio_path, on_progress)
 
+
+HOTWORDS = "Luna"
 
 stt = LocalSTT()

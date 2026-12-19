@@ -79,7 +79,7 @@ def send(client, message, conv_id):
 def main():
     results = {"turns": [], "probes": {}}
     replies = {}
-    with httpx.Client() as client:
+    with httpx.Client(headers={"X-Luna-Eval": "1"}) as client:  # refused by the live backend
         client.post(f"{API}/context", json={"active_conversation_id": None})
         conv = None
         for n, (label, message) in enumerate(TURNS, start=1):

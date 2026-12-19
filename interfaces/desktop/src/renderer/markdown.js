@@ -276,5 +276,204 @@
 
   window.renderMarkdown = renderMarkdown
   window.renderCards = renderCards
+
+  // ── Weather widget (data from <!--luna-weather:{...}-->) ──
+  const wx = name => window.lunaIcon(`wx-${name}`)
+  function wxIcon(code, day = true) {
+    const c = Number(code)
+    if (c === 0) return wx(day ? 'sun' : 'moon')
+    if (c === 1) return wx(day ? 'partly' : 'moon')
+    if (c === 2) return wx(day ? 'partly' : 'cloud')
+    if (c === 3) return wx('cloud')
+    if (c === 45 || c === 48) return wx('fog')
+    if (c >= 51 && c <= 57) return wx('drizzle')
+    if ((c >= 61 && c <= 67) || (c >= 80 && c <= 82)) return wx('rain')
+    if ((c >= 71 && c <= 77) || c === 85 || c === 86) return wx('snow')
+    if (c >= 95) return wx('storm')
+    return window.lunaIcon('thermometer')
+  }
+  const num = v => (Number.isFinite(Number(v)) ? Math.round(Number(v)) : null)
+  function hourLabel(iso, i) {
+    if (i === 0) return 'Now'
+    const h = Number(String(iso).slice(11, 13))
+    if (!Number.isFinite(h)) return ''
+    return `${h % 12 || 12}${h < 12 ? 'am' : 'pm'}`
+  }
+  function dayLabel(date, i) {
+    if (i === 0) return 'Today'
+    const d = new Date(`${date}T12:00:00`)
+    return Number.isNaN(d.getTime()) ? String(date) : d.toLocaleDateString(undefined, { weekday: 'short' })
+  }
+  function clock(iso) {
+    const m = String(iso || '').match(/T(\d{2}):(\d{2})/)
+    if (!m) return ''
+    const h = Number(m[1])
+    return `${h % 12 || 12}:${m[2]}${h < 12 ? 'am' : 'pm'}`
+  }
+
+  function renderWeather(wx) {
+    if (!wx || !wx.now) return ''
+    const now = wx.now
+    const unit = escapeHtml(wx.units === 'C' ? 'C' : 'F')
+    const today = wx.today || {}
+    const hours = (Array.isArray(wx.hours) ? wx.hours : []).slice(0, 12)
+    const days = (Array.isArray(wx.days) ? wx.days : []).slice(0, 5)
+    const lows = days.map(d => num(d.lo)).filter(v => v !== null)
+    const highs = days.map(d => num(d.hi)).filter(v => v !== null)
+    const min = Math.min(...lows), max = Math.max(...highs), span = Math.max(1, max - min)
+
+    const hourHtml = hours.map((h, i) => `<div class="wx-hour"><span class="wx-h-time">${escapeHtml(hourLabel(h.time, i))}</span>` +
+      `<span class="wx-h-icon">${wxIcon(h.code, h.day !== false)}</span>` +
+      `<span class="wx-h-temp">${num(h.temp) ?? '–'}°</span>` +
+      `<span class="wx-h-pop">${num(h.pop) >= 20 ? `${num(h.pop)}%` : ''}</span></div>`).join('')
+
+    const dayHtml = days.map((d, i) => {
+      const lo = num(d.lo), hi = num(d.hi)
+      const left = lo === null ? 0 : ((lo - min) / span) * 100
+      const width = lo === null || hi === null ? 0 : Math.max(6, ((hi - lo) / span) * 100)
+      return `<div class="wx-day"><span class="wx-d-name">${escapeHtml(dayLabel(d.date, i))}</span>` +
+        `<span class="wx-d-icon">${wxIcon(d.code)}</span>` +
+        `<span class="wx-d-pop">${num(d.pop) >= 20 ? `${num(d.pop)}%` : ''}</span>` +
+        `<span class="wx-d-lo">${lo ?? '–'}°</span>` +
+        `<span class="wx-d-bar"><span style="left:${left.toFixed(1)}%;width:${width.toFixed(1)}%"></span></span>` +
+        `<span class="wx-d-hi">${hi ?? '–'}°</span></div>`
+    }).join('')
+
+    const stats = [
+      today.hi != null && today.lo != null ? `<span><b>H</b> ${num(today.hi)}° <b>L</b> ${num(today.lo)}°</span>` : '',
+      now.humidity != null ? `<span>${window.lunaIcon('drop')} ${num(now.humidity)}%</span>` : '',
+      now.wind != null ? `<span>${window.lunaIcon('wind')} ${num(now.wind)} mph</span>` : '',
+      today.sunset ? `<span>${window.lunaIcon('sunset')} ${escapeHtml(clock(today.sunset))}</span>` : '',
+    ].join('')
+
+    return `<div class="wx-card${now.day === false ? ' is-night' : ''}" role="group" aria-label="Weather">` +
+      `<div class="wx-now"><div class="wx-now-main"><span class="wx-city">${escapeHtml(wx.city || '')}</span>` +
+      `<span class="wx-temp">${num(now.temp) ?? '–'}°<small>${unit}</small></span>` +
+      `<span class="wx-cond">${escapeHtml(now.condition || '')}${now.feels != null && num(now.feels) !== num(now.temp) ? ` · feels ${num(now.feels)}°` : ''}</span></div>` +
+      `<span class="wx-now-icon">${wxIcon(now.code, now.day !== false)}</span></div>` +
+      `<div class="wx-stats">${stats}</div>` +
+      (hourHtml ? `<div class="wx-hours">${hourHtml}</div>` : '') +
+      (dayHtml ? `<div class="wx-days">${dayHtml}</div>` : '') +
+      `</div>`
+  }
+  window.renderWeather = renderWeather
+
+  // ── Live news widget (data from <!--luna-news:{...}-->) ──
+  // Category chips swap the headlines in place, and the newest widget on screen
+  // refreshes itself from /api/news every two minutes.
+  const NEWS_API = () => window.electronAPI?.apiBase || location.origin
+  const SAFE_HTTP = /^https?:\/\/[^\s"'<>]+$/i
+  function agoFrom(iso) {
+    const t = Date.parse(iso || '')
+    if (!Number.isFinite(t)) return ''
+    const s = Math.max(0, (Date.now() - t) / 1000)
+    if (s < 3600) return `${Math.max(1, Math.floor(s / 60))}m ago`
+    if (s < 86400) return `${Math.floor(s / 3600)}h ago`
+    return `${Math.floor(s / 86400)}d ago`
+  }
+  function newsStory(s, lead) {
+    if (!s || !SAFE_HTTP.test(String(s.link || ''))) return ''
+    const img = SAFE_IMAGE.test(String(s.image || '')) ? escapeHtml(s.image) : ''
+    const meta = [s.source, agoFrom(s.published) || s.ago].filter(Boolean).map(escapeHtml).join(' · ')
+    const pic = img ? `<span class="nw-img"><img src="${img}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add('is-empty');this.remove()"></span>` : ''
+    return `<a class="nw-story${lead ? ' is-lead' : ''}${img ? '' : ' no-img'}" href="${escapeHtml(s.link)}" title="${escapeHtml(s.title || '')}">` +
+      (lead ? pic : '') +
+      `<span class="nw-text"><span class="nw-title">${escapeHtml(s.title || s.link)}</span><span class="nw-meta">${meta}</span></span>` +
+      (lead ? '' : pic) + '</a>'
+  }
+  function newsBody(data, max) {
+    const stories = (Array.isArray(data.stories) ? data.stories : []).filter(s => s && SAFE_HTTP.test(String(s.link || '')))
+    if (!stories.length) return '<p class="nw-empty">No headlines right now — try again in a minute.</p>'
+    const lead = stories.find(s => SAFE_IMAGE.test(String(s.image || ''))) || stories[0]
+    const rest = stories.filter(s => s !== lead).slice(0, max - 1)
+    return newsStory(lead, true) + `<div class="nw-list">${rest.map(s => newsStory(s, false)).join('')}</div>`
+  }
+  function renderNews(data, { max = 6 } = {}) {
+    if (!data || !Array.isArray(data.stories)) return ''
+    const cats = (Array.isArray(data.categories) ? data.categories : []).slice(0, 12)
+    const chips = cats.map(c => `<button type="button" class="nw-chip${c.key === data.category ? ' is-on' : ''}" data-cat="${escapeHtml(c.key)}">${escapeHtml(c.key === 'top' ? 'Top' : c.label)}</button>`).join('')
+    return `<div class="nw-card" data-cat="${escapeHtml(data.category || 'top')}" data-max="${Number(max) || 6}" data-at="${Date.now()}">` +
+      `<div class="nw-head"><span class="nw-live"><i></i>LIVE</span><span class="nw-label">${escapeHtml(data.label || 'News')}</span><span class="nw-updated">just now</span></div>` +
+      (chips ? `<div class="nw-chips">${chips}</div>` : '') +
+      `<div class="nw-body">${newsBody(data, max)}</div></div>`
+  }
+  window.renderNews = renderNews
+
+  // One story, big: the voice page shows the one Luna is talking about (voice-only.js).
+  function renderNewsStory(data, index) {
+    const stories = data.stories, s = stories[index]
+    if (!s) return ''
+    const img = SAFE_IMAGE.test(String(s.image || '')) ? escapeHtml(s.image) : ''
+    const button = (act, label, off) => `<button type="button" class="nw-act${act === 'all' ? ' is-main' : ''}" data-vo="${act}"${off ? ' disabled' : ''}>${label}</button>`
+    return `<div class="nw-card nw-one" data-index="${index}">` +
+      `<div class="nw-head"><span class="nw-live"><i></i>LIVE</span><span class="nw-label">${escapeHtml(data.label || 'News')}</span><span class="nw-count">${index + 1} of ${stories.length}</span></div>` +
+      `<div class="nw-progress">${stories.map((_, i) => `<i class="${i < index ? 'is-done' : i === index ? 'is-now' : ''}"></i>`).join('')}</div>` +
+      (img ? `<span class="nw-hero"><img src="${img}" alt="" referrerpolicy="no-referrer" onerror="this.parentNode.remove()"></span>` : '') +
+      `<h3 class="nw-big">${escapeHtml(s.title || '')}</h3>` +
+      `<p class="nw-meta">${[s.source, agoFrom(s.published) || s.ago].filter(Boolean).map(escapeHtml).join(' · ')}</p>` +
+      (s.summary ? `<p class="nw-sum">${escapeHtml(s.summary)}</p>` : '') +
+      `<div class="nw-acts">${button('prev', 'Back', index === 0)}${button('next', 'Next', index === stories.length - 1)}${button('read', 'Read it')}${button('all', 'Show all')}</div></div>`
+  }
+  window.renderNewsStory = renderNewsStory
+
+  // A reply on the voice and camera pages: formatted like the chat, without the hidden widget data. A one-liner is centred.
+  window.lunaShowReply = (element, markdown) => {
+    const text = String(markdown || '').replace(/<!--[\s\S]*?-->/g, '').trim()
+    element.innerHTML = text ? window.renderMarkdown(text) : ''
+    element.classList.add('reply-md')
+    element.classList.toggle('is-line', element.children.length === 1 && element.firstElementChild.tagName === 'P' && text.length < 160)
+  }
+
+  async function refreshNews(card, category) {
+    if (!card || card.dataset.loading) return
+    card.dataset.loading = '1'
+    card.classList.add('is-loading')
+    try {
+      const res = await fetch(`${NEWS_API()}/api/news?category=${encodeURIComponent(category)}&limit=12`)
+      if (!res.ok) throw new Error(`news ${res.status}`)
+      const data = await res.json()
+      card.dataset.cat = data.category || category
+      card.querySelector('.nw-label').textContent = data.label || 'News'
+      card.querySelectorAll('.nw-chip').forEach(b => b.classList.toggle('is-on', b.dataset.cat === card.dataset.cat))
+      card.querySelector('.nw-body').innerHTML = newsBody(data, Number(card.dataset.max) || 6)
+      card.dataset.at = String(Date.now())
+      card.querySelector('.nw-updated').textContent = 'just now'
+    } catch (error) {
+      console.debug('[news widget] refresh failed', error)
+    } finally {
+      delete card.dataset.loading
+      card.classList.remove('is-loading')
+    }
+  }
+  // Taps: a chip switches category; a story opens in the browser (never inside Luna).
+  if (typeof document !== 'undefined') document.addEventListener('click', event => {
+    const chip = event.target.closest?.('.nw-chip')
+    if (chip) {
+      event.preventDefault()
+      event.stopPropagation()
+      const card = chip.closest('.nw-card')
+      card.querySelectorAll('.nw-chip').forEach(b => b.classList.toggle('is-on', b === chip))
+      refreshNews(card, chip.dataset.cat)
+      return
+    }
+    const story = event.target.closest?.('.nw-card a.nw-story')
+    if (story) {
+      event.preventDefault()
+      event.stopPropagation()
+      if (story.closest('.vo-widget') && window.lunaVoiceStory?.(story.getAttribute('href'))) return      // shown big, and read out
+      if (window.electronAPI?.openUrl) window.electronAPI.openUrl(story.href)
+      else window.open(story.href, '_blank', 'noopener')
+    }
+  }, true)
+  // Live: keep "updated" fresh, and refetch the newest visible widget every 2 minutes.
+  if (typeof document !== 'undefined') setInterval(() => {
+    const cards = [...document.querySelectorAll('.nw-card:not(.nw-one)')].filter(c => c.offsetParent)
+    for (const card of cards) {
+      const mins = Math.floor((Date.now() - Number(card.dataset.at || Date.now())) / 60000)
+      card.querySelector('.nw-updated').textContent = mins < 1 ? 'just now' : `updated ${mins}m ago`
+    }
+    const newest = cards[cards.length - 1]
+    if (newest && !document.hidden && Date.now() - Number(newest.dataset.at || 0) > 120000) refreshNews(newest, newest.dataset.cat)
+  }, 20000)
   window.renderPriceCompare = renderPriceCompare
 })()

@@ -20,6 +20,7 @@ import numpy as np
 
 from server.config import settings
 from server.services.files.extract import ExtractedFile
+from server.services.llm import targets as llm_targets
 
 logger = logging.getLogger(__name__)
 
@@ -70,8 +71,8 @@ async def _embed_batch(texts: list[str]) -> list[list[float]] | None:
     try:
         async with httpx.AsyncClient(timeout=httpx.Timeout(120.0, connect=5.0)) as client:
             r = await client.post(
-                f"{settings.ollama_embed_base_url or settings.ollama_base_url}/api/embed",
-                json={"model": settings.ollama_embed_model, "input": texts},
+                f"{settings.ollama_embed_base_url or llm_targets.ollama_base_url()}/api/embed",
+                json={"model": settings.ollama_embed_model, "input": texts, "keep_alive": "60m", "options": {"num_gpu": 0}},
             )
             r.raise_for_status()
             vectors = r.json().get("embeddings") or []

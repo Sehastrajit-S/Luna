@@ -53,7 +53,7 @@ SITES: dict[str, tuple[str, str]] = {
     "x": ("https://x.com/", " x"),
     "instagram": ("https://www.instagram.com/", "instagram"),
     "notion": ("https://www.notion.so/", "notion"),
-    "canvas": ("https://canvas.asu.edu/", "canvas"),
+    "canvas": ("https://canvas.instructure.com/", "canvas"),
 }
 # Opened as websites even without "in chrome" (no desktop app is meant by these).
 WEB_ONLY = {"gmail", "google calendar", "google drive", "google docs", "google sheets", "google maps",

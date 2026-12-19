@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Luna · Away</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #040406; overflow: hidden; cursor: none; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #line {
+    position: fixed; left: 0; right: 0; text-align: center;
+    font: 500 clamp(13px, 1.25vw, 22px)/1.4 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+    letter-spacing: .14em; text-transform: uppercase; color: rgba(255, 255, 255, .46);
+    transition: color 4s ease;
+  }
+  #line b { font-weight: 600; color: rgba(255, 255, 255, .72); }
+  #hint {
+    position: fixed; left: 0; right: 0; bottom: 3.2vh; text-align: center;
+    font: 500 clamp(11px, .9vw, 15px)/1 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+    letter-spacing: .18em; text-transform: uppercase; color: rgba(255, 255, 255, .16);
+  }
+  #brief {
+    position: fixed; inset: 0; display: grid; place-items: center; padding: 0 12vw; text-align: center;
+    font: 400 clamp(20px, 2.3vw, 40px)/1.45 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+    color: rgba(255, 255, 255, .92); background: rgba(4, 4, 6, .78);
+    opacity: 0; pointer-events: none; transition: opacity .5s ease;
+  }
+  #brief.on { opacity: 1; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="line"></div>
+<div id="hint">Click anywhere when you're back</div>
+<div id="brief"></div>
+<script>
+/*
+ * Away clock: an always-on display for Luna's away mode.
+ * A dot-matrix of soft square LEDs. Five strands twist round each other like a helix (each strand is a phase of
+ * the same wave; how far apart they open breathes along the screen and over time, so the bundle pinches into a
+ * line and opens up again), colours flow along them, and the time is drawn in the same LEDs above.
+ * Everything is computed into a small grid (one value per LED), then drawn twice: blurred for the glow, then crisp.
+ *
+ * ?mode=out|sleep  &since=<ISO time>   (sleep: dimmer and slower)
+ */
+const params = new URLSearchParams(location.search)
+const MODE = params.get('mode') === 'sleep' ? 'sleep' : 'out'
+const SINCE = params.get('since') ? new Date(params.get('since')) : null
+const DIM = MODE === 'sleep' ? 0.55 : 1
+const SPEED = MODE === 'sleep' ? 0.55 : 1
+
+const canvas = document.getElementById('c')
+const ctx = canvas.getContext('2d')
+const glow = document.createElement('canvas')          // one pixel per LED, blurred up for the bloom
+const gctx = glow.getContext('2d')
+const line = document.getElementById('line')
+
+// Palettes: [colours along the strands], background tint. Cycled slowly, cross-faded.
+const PALETTES = [
+  { name: 'aurora', stops: ['#ff3d8b', '#ff9a2e', '#b85cff', '#3d7bff', '#ff4fd8', '#ffb347'], bg: [4, 4, 7] },
+  { name: 'tide',   stops: ['#38e1ff', '#4f7dff', '#c06bff', '#ff5fa2', '#3fffd2'], bg: [3, 5, 8] },
+  { name: 'pearl',  stops: ['#ffffff', '#ffd9e6', '#cfd8ff', '#fff3d6', '#e9e9ff'], bg: [5, 5, 6] },
+  { name: 'ruby',   stops: ['#ff2a2a', '#ff6a5a', '#ff1f4b', '#ff8f70', '#ff3b30'], bg: [26, 2, 3] },
+  { name: 'jade',   stops: ['#3dff8f', '#2fd6c4', '#b6ff5c', '#1fe07a', '#7dffd8'], bg: [2, 18, 7] },
+]
+const PALETTE_SECONDS = 24
+const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16))
+PALETTES.forEach(p => { p.rgb = p.stops.map(hex) })
+
+function paletteAt(p, u) {                              // u in [0,1): smooth loop through the stops
+  const n = p.rgb.length, x = ((u % 1) + 1) % 1 * n, i = Math.floor(x), f = x - i
+  const a = p.rgb[i], b = p.rgb[(i + 1) % n], s = f * f * (3 - 2 * f)
+  return [a[0] + (b[0] - a[0]) * s, a[1] + (b[1] - a[1]) * s, a[2] + (b[2] - a[2]) * s]
+}
+const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
+
+// 5×7 LED digits (from scratch). '1' = lit.
+const FONT = {
+  0: ['01110', '10001', '10011', '10101', '11001', '10001', '01110'],
+  1: ['00100', '01100', '00100', '00100', '00100', '00100', '01110'],
+  2: ['01110', '10001', '00001', '00010', '00100', '01000', '11111'],
+  3: ['11110', '00001', '00001', '01110', '00001', '00001', '11110'],
+  4: ['00010', '00110', '01010', '10010', '11111', '00010', '00010'],
+  5: ['11111', '10000', '11110', '00001', '00001', '10001', '01110'],
+  6: ['00110', '01000', '10000', '11110', '10001', '10001', '01110'],
+  7: ['11111', '00001', '00010', '00100', '01000', '01000', '01000'],
+  8: ['01110', '10001', '10001', '01110', '10001', '10001', '01110'],
+  9: ['01110', '10001', '10001', '01111', '00001', '00010', '01100'],
+  ':': ['0', '0', '1', '0', '1', '0', '0'],
+}
+
+let W, H, cell, cols, rows, R, G, B, clockMask, clockKey = ''
+
+function resize() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2)
+  W = canvas.width = Math.round(innerWidth * dpr)
+  H = canvas.height = Math.round(innerHeight * dpr)
+  cell = Math.max(7, Math.round(Math.min(W / 112, H / 58)))
+  cols = Math.ceil(W / cell) + 1
+  rows = Math.ceil(H / cell) + 1
+  R = new Float32Array(cols * rows); G = new Float32Array(cols * rows); B = new Float32Array(cols * rows)
+  glow.width = cols; glow.height = rows
+  clockKey = ''
+}
+addEventListener('resize', resize)
+resize()
+
+// Smooth 1-D value noise: how far the strands open, along the screen and over time.
+function noise(x) {
+  const i = Math.floor(x), f = x - i, s = f * f * (3 - 2 * f)
+  const h = n => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v) }
+  return h(i) + (h(i + 1) - h(i)) * s
+}
+
+function clockText(now) {
+  let h = now.getHours() % 12 || 12
+  return `${h}:${String(now.getMinutes()).padStart(2, '0')}`
+}
+
+function buildClock(text, scale) {                      // which LEDs belong to the time, and where
+  const glyphs = [...text].map(ch => FONT[ch])
+  const width = glyphs.reduce((w, g) => w + g[0].length, 0) + glyphs.length - 1
+  const lit = []
+  let x0 = 0
+  ;[...text].forEach((ch, n) => {
+    const g = glyphs[n]
+    g.forEach((row, y) => [...row].forEach((bit, x) => { if (bit === '1') lit.push([x0 + x, y, ch === ':']) }))
+    x0 += g[0].length + 1
+  })
+  return { lit, width: width * scale, height: 7 * scale, scale }
+}
+
+const STRANDS = 5
+const sparks = []
+let last = 0, paletteClock = 0
+
+function frame(ms) {
+  requestAnimationFrame(frame)
+  if (ms - last < 33) return                            // ~30 fps is plenty for an ambient display
+  const dt = Math.min(0.1, (ms - last) / 1000)
+  last = ms
+  const t = ms / 1000 * SPEED
+  paletteClock += dt * SPEED
+
+  // Palette cross-fade
+  const pi = Math.floor(paletteClock / PALETTE_SECONDS) % PALETTES.length
+  const pf = Math.min(1, Math.max(0, (paletteClock % PALETTE_SECONDS - (PALETTE_SECONDS - 4)) / 4))
+  const pa = PALETTES[pi], pb = PALETTES[(pi + 1) % PALETTES.length]
+  const bg = mix(pa.bg, pb.bg, pf)
+
+  R.fill(0); G.fill(0); B.fill(0)
+
+  // Burn-in guard: the whole picture drifts a cell or two every minute.
+  const now = new Date()
+  const drift = Math.floor(now.getTime() / 60000)
+  const ox = (drift % 5) - 2, oy = (Math.floor(drift / 5) % 3) - 1
+
+  // ── The ribbon ──
+  const mid = rows * 0.67 + oy
+  const amp = rows * 0.19
+  const k = 2 * Math.PI / (cols * 0.42)                // about two and a half twists across the screen
+  for (let x = 0; x < cols; x++) {
+    const open = 0.32 + 0.68 * noise(x * 0.018 + t * 0.07) * (0.55 + 0.45 * Math.sin(t * 0.11 + x * 0.004))
+    const sway = (noise(x * 0.01 - t * 0.05 + 40) - 0.5) * rows * 0.05
+    for (let s = 0; s < STRANDS; s++) {
+      const phase = k * (x - ox) - t * 0.9 + s * (2 * Math.PI / STRANDS)
+      const y = mid + sway + Math.sin(phase) * amp * open
+      const depth = 0.5 + 0.5 * Math.cos(phase)        // strands at the front of the twist are brighter
+      const u = x / cols * 0.9 + s * 0.17 - t * 0.035
+      const col = mix(paletteAt(pa, u), paletteAt(pb, u), pf)
+      const bright = (0.22 + 0.95 * depth) * DIM
+      const yi = Math.floor(y), fy = y - yi
+      for (const [row, w] of [[yi, 1 - fy], [yi + 1, fy]]) {           // one crisp line of LEDs per strand
+        if (row < 0 || row >= rows) continue
+        const i = row * cols + x, v = bright * w
+        R[i] += col[0] * v; G[i] += col[1] * v; B[i] += col[2] * v
+      }
+    }
+  }
+
+  // Sparkles: a few white LEDs flare along the strands, like the reference's highlights.
+  if (Math.random() < 0.5 * SPEED) {
+    const x = Math.floor(Math.random() * cols)
+    const s = Math.floor(Math.random() * STRANDS)
+    sparks.push({ x, s, life: 1 })
+  }
+  for (let j = sparks.length - 1; j >= 0; j--) {
+    const sp = sparks[j]
+    sp.life -= dt * 1.4
+    if (sp.life <= 0) { sparks.splice(j, 1); continue }
+    const phase = k * (sp.x - ox) - t * 0.9 + sp.s * (2 * Math.PI / STRANDS)
+    const open = 0.32 + 0.68 * noise(sp.x * 0.018 + t * 0.07) * (0.55 + 0.45 * Math.sin(t * 0.11 + sp.x * 0.004))
+    const sway = (noise(sp.x * 0.01 - t * 0.05 + 40) - 0.5) * rows * 0.05
+    const row = Math.round(mid + sway + Math.sin(phase) * amp * open)
+    if (row >= 0 && row < rows) {
+      const i = row * cols + sp.x, v = 255 * sp.life * sp.life * 0.9 * DIM
+      R[i] += v; G[i] += v; B[i] += v
+    }
+  }
+
+  // ── The time, in the same LEDs ──
+  const text = clockText(now)
+  const scale = Math.max(1, Math.round(rows / 32))
+  if (text + scale !== clockKey) { clockMask = buildClock(text, scale); clockKey = text + scale }
+  const cx0 = Math.round((cols - clockMask.width) / 2) + ox
+  const cy0 = Math.round(rows * 0.1) + oy
+  const blink = now.getSeconds() % 2 === 0 ? 1 : 0.35
+  const tint = mix(mix(paletteAt(pa, t * 0.02), paletteAt(pb, t * 0.02), pf), [255, 255, 255], 0.72)
+  for (const [gx, gy, isColon] of clockMask.lit) {
+    const v = 0.86 * DIM * (isColon ? blink : 1)
+    for (let dy = 0; dy < scale; dy++) for (let dx = 0; dx < scale; dx++) {
+      const x = cx0 + gx * scale + dx, y = cy0 + gy * scale + dy
+      if (x < 0 || x >= cols || y < 0 || y >= rows) continue
+      const i = y * cols + x
+      R[i] = Math.max(R[i], tint[0] * v); G[i] = Math.max(G[i], tint[1] * v); B[i] = Math.max(B[i], tint[2] * v)
+    }
+  }
+
+  // ── Draw: glow first (the LED grid blurred), then each LED as a soft square ──
+  const img = gctx.createImageData(cols, rows)
+  for (let i = 0; i < cols * rows; i++) {
+    img.data[i * 4] = Math.min(255, R[i]); img.data[i * 4 + 1] = Math.min(255, G[i]); img.data[i * 4 + 2] = Math.min(255, B[i])
+    img.data[i * 4 + 3] = 255
+  }
+  gctx.putImageData(img, 0, 0)
+
+  ctx.globalCompositeOperation = 'source-over'
+  ctx.filter = 'none'
+  ctx.fillStyle = `rgb(${bg[0]},${bg[1]},${bg[2]})`
+  ctx.fillRect(0, 0, W, H)
+  ctx.imageSmoothingEnabled = true
+  ctx.globalCompositeOperation = 'lighter'
+  ctx.filter = `blur(${cell * 1.6}px)`
+  ctx.globalAlpha = 0.55
+  ctx.drawImage(glow, 0, 0, cols * cell, rows * cell)
+  ctx.filter = 'none'
+  ctx.globalAlpha = 1
+
+  const size = cell * 0.74, pad = (cell - size) / 2
+  const base = 9 + bg[0] * 0.25                         // the unlit grid, just visible
+  for (let y = 0; y < rows; y++) {
+    for (let x = 0; x < cols; x++) {
+      const i = y * cols + x
+      const r = R[i], g = G[i], b = B[i]
+      if (r + g + b < 6) {
+        ctx.fillStyle = `rgba(${base + bg[0] * 0.6},${base + bg[1] * 0.6},${base + 6 + bg[2] * 0.6},0.5)`
+      } else {
+        ctx.fillStyle = `rgb(${Math.min(255, r) | 0},${Math.min(255, g) | 0},${Math.min(255, b) | 0})`
+      }
+      ctx.fillRect(x * cell + pad, y * cell + pad, size, size)
+    }
+  }
+  ctx.globalCompositeOperation = 'source-over'
+
+  // ── The line under the clock ──
+  line.style.top = `${((cy0 + clockMask.height + 2.2) * cell) / Math.min(window.devicePixelRatio || 1, 2)}px`
+}
+
+function updateLine() {
+  const now = new Date()
+  const date = now.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })
+  let status = MODE === 'sleep' ? 'Good night' : 'Away'
+  if (SINCE && !isNaN(SINCE)) {
+    const t = SINCE.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+    status = MODE === 'sleep' ? `Sleeping since ${t}` : `Away since ${t}`
+  }
+  line.innerHTML = `${date} &nbsp;·&nbsp; <b>${status}</b>`
+}
+updateLine()
+setInterval(updateLine, 15000)
+if (MODE === 'sleep') document.getElementById('hint').textContent = 'Click anywhere when you get up'
+
+// A click ends away mode: Luna says what happened meanwhile (or the morning brief), then the clock closes.
+let leaving = false
+const ARMED_AT = performance.now() + 3000      // a click already on its way when the clock opened doesn't count
+addEventListener('click', async (event) => {
+  if (leaving || !event.isTrusted || performance.now() < ARMED_AT) return
+  leaving = true
+  const brief = document.getElementById('brief')
+  let say = ''
+  if (location.protocol.startsWith('http')) {
+    try {
+      const r = await fetch('/api/vision/away/exit', { method: 'POST' })
+      if (r.ok) say = (await r.json()).say || ''
+    } catch { /* Luna unreachable: just close */ }
+  }
+  brief.textContent = say || (MODE === 'sleep' ? 'Good morning.' : 'Welcome back.')
+  brief.classList.add('on')
+  setTimeout(() => window.close(), say ? 6500 : 1800)
+})
+requestAnimationFrame(frame)
+</script>
+</body>
+</html>

@@ -22,6 +22,10 @@ WORKDIR /app
 COPY server/requirements.txt server/requirements.txt
 RUN pip install --no-cache-dir -r server/requirements.txt
 
+# The browser Luna opens websites in (server/services/site_view.py), readable by the luna user.
+ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+RUN playwright install --with-deps --only-shell chromium && rm -rf /var/lib/apt/lists/*
+
 COPY server/ server/
 COPY alembic.ini ./
 # The web UI is the desktop app's renderer, served at "/".

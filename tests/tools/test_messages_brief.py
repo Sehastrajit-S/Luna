@@ -51,11 +51,13 @@ class ParseTests(unittest.TestCase):
             "check my mail": ["gmail", "outlook"],
             "summarize my inbox": ["gmail", "outlook"],
             "catch me up": ["whatsapp", "gmail", "outlook"],
+            "who wrote me today": ["whatsapp", "gmail", "outlook"],
         }
         for message, sources in cases.items():
             self.assertEqual(MB.parse_brief_request(message), sources, message)
         for message in ("open my mails from Priya", "text priya hi", "send an email to bob",
-                        "what is a message queue", "summarize this article", "check my code"):
+                        "what is a message queue", "summarize this article", "check my code",
+                        "who wrote Hamlet", "who wrote this song", "who sent the package"):
             self.assertIsNone(MB.parse_brief_request(message), message)
 
     def test_unread_chats_found_by_badge_colour(self):

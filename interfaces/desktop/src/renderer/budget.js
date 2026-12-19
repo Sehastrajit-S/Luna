@@ -1,5 +1,5 @@
 /**
- * Budget app (Capabilities → Apps → Budget): monthly overview, categories
+ * Budget app (Apps → Budget): monthly overview, categories
  * with limits, expenses and income, a 6-month trend, receipt scanning
  * (on-device OCR on the Luna server), CSV export and "Ask Luna".
  * Data lives in Luna's database via /api/budget.
@@ -27,6 +27,17 @@
     if (className) node.className = className
     if (text != null) node.textContent = text
     return node
+  }
+
+  function iconBox(className, name, tag = 'span') {
+    const box = el(tag, className)
+    box.append(window.lunaIcon.node(name))
+    return box
+  }
+  // A category's icon; its first letter when it has none.
+  function catIcon(className, cat) {
+    const name = cat ? window.lunaIcon.budgetName(cat.icon) : 'tag'
+    return name ? iconBox(className, name) : el('span', className, cat.name[0])
   }
 
   function shiftMonth(m, delta) {
@@ -144,7 +155,7 @@
       const over = c.limit > 0 && c.spent > c.limit
       const head = el('div', 'bud-cat-head')
       head.append(
-        el('span', 'bud-icon', c.icon || c.name[0]),
+        catIcon('bud-icon', c),
         el('span', 'bud-cat-name', c.name),
         el('span', `bud-cat-amount${over ? ' is-over' : ''}`,
           c.limit > 0 ? `${fmt(c.spent)} / ${fmt(c.limit)}` : c.spent ? fmt(c.spent) : 'Set limit'),
@@ -231,7 +242,7 @@
           .filter(Boolean).join(' · ')),
       )
       row.append(
-        el('span', `bud-icon${income ? ' is-income' : ''}`, income ? '↓' : cat?.icon || '•'),
+        income ? iconBox('bud-icon is-income', 'income') : catIcon('bud-icon', cat),
         text,
         el('span', `bud-txn-amount${income ? ' is-income' : ''}`, `${income ? '+' : '−'}${fmt(t.amount)}`),
       )
@@ -316,7 +327,7 @@
       : data.categories.find(c => draft?.category && c.name === draft.category)?.id
     select.append(new Option('Uncategorized', ''))
     for (const c of data.categories.filter(c => c.id != null)) {
-      select.append(new Option(`${c.icon ? c.icon + ' ' : ''}${c.name}`, c.id, false, c.id === pick))
+      select.append(new Option(c.name, c.id, false, c.id === pick))
     }
     const date = input('date', existing ? item.date : draft?.date || (month === thisMonth() ? today() : `${month}-01`), {
       type: 'date', max: today(),
@@ -329,19 +340,39 @@
     showSheet(`${existing ? 'Edit' : 'Add'} ${k}`, fields, { canDelete: existing })
   }
 
+  // Pick a category's icon; the choice is saved from the hidden `icon` input.
+  function iconPicker(stored) {
+    const wrap = el('div', 'bud-field')
+    wrap.append(el('span', 'bud-field-label', 'Icon'))
+    const hidden = input('icon', stored || '', { type: 'hidden' })
+    const grid = el('div', 'bud-icon-grid')
+    grid.setAttribute('role', 'group')
+    grid.setAttribute('aria-label', 'Icon')
+    const picked = window.lunaIcon.budgetName(stored)
+    for (const name of window.lunaIcon.BUDGET) {
+      const b = iconBox('bud-icon-choice', name, 'button')
+      b.type = 'button'
+      b.setAttribute('aria-label', name)
+      b.setAttribute('aria-pressed', String(name === picked))
+      b.addEventListener('click', () => {
+        hidden.value = name
+        grid.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b)))
+      })
+      grid.append(b)
+    }
+    wrap.append(grid, hidden)
+    return wrap
+  }
+
   function openCategory(c) {
     const existing = c && c.id != null
     sheet = { type: 'category', item: existing ? c : null }
-    const icon = input('icon', existing ? c.icon : '', { type: 'text', maxLength: 8, placeholder: '🛒' })
-    icon.classList.add('bud-input-icon')
     const name = input('name', existing ? c.name : '', { type: 'text', maxLength: 40, placeholder: 'e.g. Pets' })
     const limit = input('limit', existing && c.limit ? c.limit : '', {
       type: 'text', inputMode: 'decimal', placeholder: 'No limit', autocomplete: 'off',
     })
-    const row = el('div', 'bud-field-row')
-    row.append(field('Icon', icon), field('Name', name))
     const hint = el('p', 'bud-draft-note', existing ? 'Deleting a category keeps its expenses as Uncategorized.' : '')
-    showSheet(existing ? 'Edit category' : 'New category', [row, field('Monthly limit', limit), ...(existing ? [hint] : [])], { canDelete: existing })
+    showSheet(existing ? 'Edit category' : 'New category', [field('Name', name), iconPicker(existing ? c.icon : ''), field('Monthly limit', limit), ...(existing ? [hint] : [])], { canDelete: existing })
   }
 
   function readAmount(value, { optional = false } = {}) {

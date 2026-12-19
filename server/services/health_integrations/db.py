@@ -24,6 +24,14 @@ def persist(db: Session, points: list[HealthMetricPoint]) -> int:
         )
         raw_str = json.dumps(p.raw) if p.raw else None
         if existing:
+            old_ts, new_ts = existing.timestamp, p.timestamp
+            if old_ts and new_ts:
+                if old_ts.tzinfo is None and new_ts.tzinfo is not None:
+                    old_ts = old_ts.replace(tzinfo=new_ts.tzinfo)
+                elif new_ts.tzinfo is None and old_ts.tzinfo is not None:
+                    new_ts = new_ts.replace(tzinfo=old_ts.tzinfo)
+                if new_ts < old_ts:
+                    continue            # an older sample arrived late: keep the newer reading
             existing.value     = p.value
             existing.unit      = p.unit
             existing.timestamp = p.timestamp

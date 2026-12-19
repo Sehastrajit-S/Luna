@@ -317,3 +317,10 @@ async def set_llm_selection(
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     return selector.status()
+
+
+@router.get("/doctor")
+async def doctor():
+    """Setup checks: broken or risky settings, each with a fix. Makes no model calls."""
+    from server.services.doctor import as_dicts, run_checks
+    return as_dicts(await run_checks())

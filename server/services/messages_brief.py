@@ -259,17 +259,20 @@ _ASKS = re.compile(
     r"\b(?:brief|briefing|summar(?:y|ize|ise)|catch\s+me\s+up|anything\s+new|"
     r"check\s+(?:my\s+|the\s+)?(?:new\s+|unread\s+)?(?:messages?|mails?|e-?mails?|inbox|whats\s*app|gmail|outlook|texts?|chats?)|"
     r"any\s+(?:new\s+|unread\s+)?(?:whats\s*app\s+|gmail\s+|e-?mail\s+|outlook\s+)?"
-    r"(?:messages?|texts?|mails?|e-?mails?|dms?|chats?)|who\s+(?:has\s+|have\s+)?(?:messaged|texted|emailed|mailed|wrote|"
-    r"written|sent|pinged|contacted)|do\s+i\s+have\s+(?:any\s+)?(?:new\s+|unread\s+)?(?:messages?|texts?|mails?|e-?mails?)|"
+    r"(?:messages?|texts?|mails?|e-?mails?|dms?|chats?)|who\s+(?:has\s+|have\s+)?(?:messaged|texted|emailed|mailed|pinged|contacted)|"
+    r"who\s+(?:has\s+|have\s+)?(?:wrote|written|sent)\s+(?:to\s+)?me\b|do\s+i\s+have\s+(?:any\s+)?(?:new\s+|unread\s+)?(?:messages?|texts?|mails?|e-?mails?)|"
     r"unread\s+(?:messages?|texts?|mails?|e-?mails?|chats?)|new\s+(?:messages?|texts?|mails?|e-?mails?))\b",
     re.IGNORECASE)
 _ABOUT_MESSAGES = re.compile(r"\b(?:messages?|texts?|mails?|e-?mails?|inbox|whats\s*app|dms?|chats?|gmail|outlook)\b"
-                             r"|\bcatch\s+me\s+up\b|\bwho\s+(?:has\s+)?(?:messaged|texted|emailed|wrote|pinged)\b",
+                             r"|\bcatch\s+me\s+up\b|\bwho\s+(?:has\s+)?(?:messaged|texted|emailed|pinged)\b"
+                             r"|\bwho\s+(?:has\s+)?(?:wrote|written)\s+(?:to\s+)?me\b",
                              re.IGNORECASE)
 
 
 def parse_brief_request(message: str) -> Optional[list[str]]:
     """Which sources to brief on, or None if the message isn't asking for a briefing."""
+    if re.search(r"\b(?:this|our)\s+(?:chat|conversation)\b|\bwe\s+(?:did|talked|said|discussed)\b", message or "", re.I):
+        return []                      # this conversation, not the messaging apps
     text = " ".join((message or "").split())
     if re.match(r"^(?:please\s+)?(?:open|go\s+to|launch|send|text|reply|email|mail)\b", text, re.IGNORECASE):
         return None   # opening or writing, not a briefing

@@ -56,8 +56,12 @@ async def upload_file(
         # A voice-mode scan whose task Luna handles itself (fill a form, prices, "scan this")
         # reads the photo its own way, so the slow full vision description is skipped.
         from server.services.scan_tasks import reads_photo_itself
-        quick = bool(for_request) and reads_photo_itself(for_request)
-        attachment = await save_upload(db, file.filename or "file", bytes(data), conversation_id, describe=not quick)
+        # A camera-page photo is only looked at if the question is about it (server/services/camera_answers.py).
+        from server.services.camera_answers import FRAME_PREFIX
+        camera = bool(for_request) and (file.filename or "").startswith(FRAME_PREFIX)
+        quick = camera or (bool(for_request) and reads_photo_itself(for_request))
+        attachment = await save_upload(db, file.filename or "file", bytes(data), conversation_id, describe=not quick,
+                                       ocr_text=not camera)
     except UnsupportedFile as e:
         raise HTTPException(status_code=415, detail=str(e)) from e
     except Exception as e:

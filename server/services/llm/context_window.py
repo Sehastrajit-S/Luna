@@ -23,11 +23,18 @@ logger = logging.getLogger(__name__)
 
 # Measured ~4.1 chars/token for Luna's prompts on Qwen3; a lower ratio
 # over-estimates tokens, which keeps the budget on the safe side.
-CHARS_PER_TOKEN = 3.5
+CHARS_PER_TOKEN = 3.9            # measured on Qwen3 with Luna's own prompts: 4.1
 MESSAGE_OVERHEAD_TOKENS = 6      # role markers / template tokens per message
 SAFETY_MARGIN_TOKENS = 256
 OLD_REPLY_MAX_CHARS = 700        # older assistant replies are clipped to this
 LATEST_USER_MIN_TOKENS = 512     # never clip the user's own message below this
+HISTORY_KEEP_TOKENS = 2600       # the newest messages keep this much: without them a follow-up means nothing
+LIVE_MIN_CHARS = 3000            # the notes below LIVE_HEADING are never trimmed below this
+
+# Everything above this line in the system prompt is the same from message to message, so a local model keeps it in
+# memory and only reads what comes after. What changes (time, mood, memories, what's on screen) goes below it, and
+# is the first thing trimmed when the conversation needs the room.
+LIVE_HEADING = "# What is true right now"
 
 _REFERENCES_RE = re.compile(r"\n\s*References:\s*\n[\s\S]*$", re.IGNORECASE)
 
@@ -67,6 +74,27 @@ def _clip_middle(text: str, max_tokens: int) -> str:
     return f"{text[:head]}\n\n[…{len(text) - max_chars} characters omitted to fit the model's context…]\n\n{text[-tail:]}"
 
 
+def _clip_chars(text: str, limit: int) -> str:
+    if len(text) <= limit:
+        return text
+    keep = max(0, limit - 30)
+    return f"{text[:int(keep * 0.75)].rstrip()}\n[… shortened …]\n{text[len(text) - int(keep * 0.25):].lstrip()}"
+
+
+def _trim_notes(system: str, excess_tokens: int) -> str:
+    """Make room by shortening the longest sections of the live notes, the long ones first and equally."""
+    fixed, found, live = system.partition(f"\n{LIVE_HEADING}\n")
+    if not found or excess_tokens <= 0:
+        return system
+    target = max(LIVE_MIN_CHARS, len(live) - int(excess_tokens * CHARS_PER_TOKEN) - 60)
+    sections = re.split(r"\n(?=## )", live)
+    low, high = 0, max(len(s) for s in sections)
+    while low < high:                       # the largest size every section may have
+        size = (low + high + 1) // 2
+        low, high = (size, high) if sum(min(len(s), size) for s in sections) <= target else (low, size - 1)
+    return f"{fixed}{found}" + "\n".join(_clip_chars(s, low) for s in sections)
+
+
 def fit_context(
     system_prompt: str,
     messages: list[dict],
@@ -102,6 +130,16 @@ def fit_context(
 
     def with_summary(base: str) -> str:
         return f"{base}\n\n## Earlier in this conversation (summary)\n{summary}" if summary else base
+
+    # The newest messages come before Luna's own notes: trim the notes until those messages fit.
+    recent = 0
+    for m in reversed(prepared):
+        if recent + _message_tokens(m) > HISTORY_KEEP_TOKENS:
+            break
+        recent += _message_tokens(m)
+    wanted = estimate_tokens(with_summary(system)) + min(_message_tokens(latest), LATEST_USER_MIN_TOKENS * 3) + recent
+    if wanted > budget:
+        system = _trim_notes(system, wanted - budget)
 
     # 2. Pinned content must fit; clip the user's message only as a last resort.
     clipped_user = False

@@ -179,6 +179,30 @@ async def comment_on_issue(repo: str, number: int, body: str) -> dict:
         return {"url": r.json()["html_url"]}
 
 
+async def search_issues(query: str, limit: int = 10) -> list[dict]:
+    """GitHub issue/PR search across every repo the token can see, e.g. 'is:open is:pr review-requested:@me'."""
+    async with httpx.AsyncClient(timeout=15) as client:
+        r = await client.get(
+            f"{_BASE}/search/issues",
+            headers=_auth_headers(),
+            params={"q": query, "per_page": max(1, min(limit, 50)), "sort": "updated", "order": "desc"},
+        )
+        _raise_github_error(r)
+        return [
+            {
+                "number": item["number"],
+                "title": item["title"],
+                "repo": item.get("repository_url", "").rsplit("/repos/", 1)[-1],
+                "is_pr": "pull_request" in item,
+                "draft": bool(item.get("draft")),
+                "user": (item.get("user") or {}).get("login", ""),
+                "updated": item.get("updated_at", ""),
+                "url": item["html_url"],
+            }
+            for item in r.json().get("items", [])
+        ]
+
+
 async def list_prs(repo: str, state: str = "open", limit: int = 20) -> list[dict]:
     repo = repo or default_repo()
     async with httpx.AsyncClient(timeout=10) as client:

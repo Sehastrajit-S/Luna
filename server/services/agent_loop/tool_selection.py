@@ -31,7 +31,7 @@ def is_store_price_request(text: str) -> bool:
 CORE_TOOLS = (
     "web_search", "use_skill", "web_fetch", "browse_url",
     "launch_app", "close_app", "list_open_apps", "open_website", "spotify_play", "spotify_pause", "spotify_next", "spotify_queue",
-    "search_conversation",
+    "search_conversation", "reference_search",
 )
 
 # (pattern over the recent conversation, tools it loads)
@@ -48,6 +48,7 @@ TOOL_GROUPS: tuple[tuple[re.Pattern, tuple[str, ...]], ...] = tuple(
          r"clipboard|copy|paste|sleep|battery|ram|memory|cpu|system\s+info|specs?)\b",
          ("get_volume", "set_volume", "mute_audio", "unmute_audio", "get_brightness", "set_brightness",
           "lock_screen", "turn_off_display", "sleep_system", "get_clipboard", "set_clipboard", "get_system_info")),
+        (r"\b(?:dashboard|infra(?:structure)?|server(?:'s)?\s+screen)\b", ("server_screen",)),
         (r"\b(?:audio|speakers?|headphones?|headset|realtek|output\s+device|bathroom)\b", ("switch_audio",)),
         (r"\b(?:previous|last)\s+(?:song|track)\b|\bgo\s+back\b", ("spotify_prev",)),
         (r"\bapps?\b|\bapplications?\b|\bprograms?\b", ("list_apps",)),
@@ -55,6 +56,10 @@ TOOL_GROUPS: tuple[tuple[re.Pattern, tuple[str, ...]], ...] = tuple(
         (r"\bchats?\b", ("open_chat", "message_contact")),
         (r"\b(?:messages|unread|inbox|mails?|e-?mails?|who\s+(?:messaged|texted|emailed)|catch\s+me\s+up)\b",
          ("brief_messages",)),
+        # Luna's own browser: deliveries and orders on sites logged in there, or asked for by name.
+        (r"\b(?:deliver(?:y|ies)|orders?|track(?:ing)?|door\s*dash|uber\s*eats|instacart|grubhub|postmates"
+         r"|log\s*(?:me\s+)?in(?:to)?|sign\s*in(?:to)?)\b|\b(?:luna'?s|your\s+(?:own\s+)?)\s*browser\b",
+         ("luna_browser_open", "luna_browser_read", "luna_browser_click", "luna_browser_type", "luna_browser_login")),
         (r"\b(?:linked\s*in|posts?|feed|youtube|reddit|github|twitter|on\s+x|amazon|listings?|jobs?|internships?)\b",
          ("read_website", "open_website")),
         (r"\bclaude(?:\s+code)?\b|\bvs\s*code\b|\bprojects?\b|\brepo\b|\b[\w-]+\.(?:py|js|ts|tsx|json|md|toml|ya?ml|go|rs|java|cs)\b",
@@ -64,18 +69,52 @@ TOOL_GROUPS: tuple[tuple[re.Pattern, tuple[str, ...]], ...] = tuple(
           "github_summarize_user_pr", "github_create_issue", "github_comment", "github_create_pr")),
         (r"\bslack\b", ("slack_search_messages", "slack_channel_history")),
         (r"\b(?:jira|ticket)\b", ("jira_search_issues", "jira_get_issue")),
-        (r"\b(?:bug|bugfix|fix)\b.{0,60}\b(?:jira|pr|pull\s+request|slack|ticket)\b", ("enterprise_bugfix_workflow",)),
+        (r"\b(?:taiga|tickets?|backlog|user\s+stor(?:y|ies)|self[-\s]?health|self[-\s]?fix)\b",
+         ("taiga_search", "taiga_get_item", "taiga_comment", "taiga_set_status", "taiga_create_issue")),
+        (r"\b(?:bug|bugfix|fix)\b.{0,60}\b(?:jira|taiga|pr|pull\s+request|slack|ticket)\b", ("enterprise_bugfix_workflow",)),
         (r"\b(?:gmail|e-?mails?|mails?|inbox|google|drive|docs|sheets|slides|contacts)\b", ("google_workspace",)),
         (r"\b(?:outlook|onedrive|teams|excel|microsoft|office\s*365|m365|to\s*do)\b", ("microsoft_workspace",)),
         (r"\b(?:datasets?|training\s+data|csv\s+data)\b", ("dataset_search",)),
+        # Across the user's tools: "brief me", "what's on my plate", "what needs my attention".
+        (r"\bbrief\s+me\b|\bmy\s+(?:day|morning|briefing|agenda)\b|\bcatch\s+me\s+up\b|\bon\s+my\s+plate\b"
+         r"|\bstand-?\s?up\b|\bwhat\s+(?:needs|should\s+i\s+(?:do|focus\s+on|work\s+on))\b|\bneeds?\s+my\s+attention\b"
+         r"|\banything\s+(?:urgent|important|i\s+missed)\b|\b(?:morning|work|daily)\s+(?:summary|brief(?:ing)?)\b",
+         ("work_briefing",)),
+        # The library: "what did my notes say", "check the manual", "save this to my library".
+        (r"\b(?:my|the)\s+(?:notes?|library|docs|documents?|manual|handbook|reference|saved\s+\w+)\b"
+         r"|\b(?:i|we)\s+(?:saved|wrote\s+down|noted)\b|\b(?:save|keep|add|store)\b.{0,40}\b(?:library|docs|reference|shelf)\b",
+         ("search_library", "save_to_library")),
+        # Cooking: "recipe for butter chicken", "how do I make pancakes", "next step", "set a timer".
+        (r"\brecipes?\b|\bcook(?:ing)?\b|\bbak(?:e|ing)\b|\bhow\s+(?:do\s+(?:i|you)|to|can\s+i)\s+(?:make|cook|bake|prepare)\b"
+         r"|\bingredients?\b|\b(?:next|previous|last)\s+step\b|\bstep\s+\d+\b|\btimer\b|\bwhat'?s\s+next\b",
+         ("start_recipe", "recipe_control")),
+        # Numbers from a table: "total revenue by region", "average score", "chart sales per month".
+        (r"\b(?:analy[sz]e|analysis|csv|tsv|spreadsheets?|excel|xlsx|sheets?|tables?|columns?|rows?"
+         r"|averages?|mean|median|sum|totals?|group(?:ed)?\s+by|pivot|correlat\w*|charts?|plot|graph"
+         r"|trends?|breakdown|top\s+\d+|highest|lowest|per\s+(?:month|region|category|day|week|year))\b",
+         ("analyze_data",)),
         (r"\b(?:download|save\s+(?:the|this)\s+(?:file|pdf|image))\b", ("web_download_file",)),
         (r"\b(?:skills?|capabilit(?:y|ies))\b", ("list_skills",)),
+        # Learned skills: "remember how to do this", "save that as a skill", "do it this way next time".
+        (r"\bskills?\b|\bremember\s+how\b|\bnext\s+time\b|\b(?:workflow|procedure)s?\b"
+         r"|\bsave\s+(?:this|that|it|these\s+steps)\s+as\b",
+         ("save_skill",)),
         (r"\b(?:news|headlines?|what'?s\s+happening|current\s+events|briefing)\b", ("daily_news",)),
         # Store price comparison. "Target" alone is too common a word; it needs a price word nearby.
         (STORE_PRICE_PATTERN, ("compare_store_prices",)),
         (r"\b(?:remember|memor(?:y|ies)|keep\s+in\s+mind|note\s+that|don'?t\s+forget)\b", ("save_memory",)),
+        # Earlier conversations: "what did we decide last week", "remember when we talked about".
+        (r"\b(?:we|i|you)\s+(?:talked|discussed|chatted|spoke|decided|agreed|said|mentioned)\b"
+         r"|\b(?:last|previous|earlier|other|old)\s+(?:chat|conversation|session|time)s?\b"
+         r"|\bremember\s+when\b|\b(?:last|that)\s+(?:week|month)\b"
+         r"|\bdid\s+i\s+(?:ever\s+)?(?:tell|mention)\b|\bhow\s+do\s+you\s+know\b|\bwhen\s+did\s+i\b",
+         ("search_past_conversations",)),
         (r"\b(?:forget|erase|wipe|delete|remove)\b.{0,40}\b(?:know|remember|memor(?:y|ies)|about\s+me|about\s+my)\b"
          r"|^\s*(?:please\s+)?forget\b", ("forget_memory",)),
+        # The room camera's memory: asked for when a question needs it, instead of pasted into every prompt.
+        (r"\bwhere(?:'s|\s+is|\s+are|\s+did|\s+was|\s+were)\b|\b(?:find|lost|misplaced|left|put|leave|seen|saw)\b"
+         r"|\b(?:moved?|changed?|missing|gone|different)\b|\b(?:near|next\s+to|beside|on\s+the\s+(?:desk|shelf|table|bed))\b"
+         r"|\b(?:room|camera|in\s+view)\b", ("room_where_is", "room_changes", "room_near", "room_inventory")),
         # Arithmetic: small models multiply wrong with full confidence.
         (r"\d\s*(?:[-+*/^x×÷]|times|plus|minus|divided\s+by|multiplied\s+by|over)\s*\(?\d"
          r"|\d\s*(?:squared|cubed)\b|\b(?:calculate|compute|square\s+root|sqrt)\b|\d+(?:\.\d+)?\s*(?:%|percent)\s*of\b",
@@ -88,7 +127,7 @@ TOOL_GROUPS: tuple[tuple[re.Pattern, tuple[str, ...]], ...] = tuple(
 )
 
 # Never offered in chat: deep research is /research only; code_* belong to the coding agent.
-EXCLUDED = frozenset({"web_research"}) | {n for n in TOOL_REGISTRY if n.startswith("code_")}
+EXCLUDED = frozenset({"web_research", "deep_research"}) | {n for n in TOOL_REGISTRY if n.startswith("code_")}
 
 
 def _recent_text(user_message: str, history: list[dict] | None) -> str:
@@ -97,12 +136,21 @@ def _recent_text(user_message: str, history: list[dict] | None) -> str:
     return "\n".join([*earlier, user_message or ""])
 
 
+# "Use your own browser", "in Luna's browser": the user picked the tool, so other ways
+# of getting a web page aren't offered (a small model took daily_news for "news.ycombinator.com").
+_OWN_BROWSER_RE = re.compile(r"\b(?:luna'?s|your\s+(?:own\s+)?)\s*browser\b", re.IGNORECASE)
+_OTHER_WEB_TOOLS = frozenset({"web_search", "use_skill", "web_fetch", "browse_url", "open_website",
+                              "read_website", "daily_news", "browser_open", "browser_read"})
+
+
 def select_tools(user_message: str, history: list[dict] | None = None) -> list[str]:
     text = _recent_text(user_message, history)
     chosen = [t for t in CORE_TOOLS if t in TOOL_REGISTRY]
     for pattern, tools in TOOL_GROUPS:
         if pattern.search(text):
             chosen.extend(t for t in tools if t in TOOL_REGISTRY and t not in chosen)
+    if _OWN_BROWSER_RE.search(user_message or ""):
+        chosen = [t for t in chosen if t not in _OTHER_WEB_TOOLS]
     return chosen
 
 

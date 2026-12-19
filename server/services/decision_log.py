@@ -17,6 +17,7 @@ import json
 import logging
 import re
 import threading
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -120,6 +121,7 @@ def record_turn(ctx, turn: int, previous_user_message: str | None = None) -> Non
         "route": getattr(ctx, "route", "") or "unknown",
         "tools": list(getattr(ctx, "tools_used", None) or []),
         "tool_errors": int(getattr(ctx, "tool_errors", 0) or 0),
+        "ms": round((time.monotonic() - ctx.started) * 1000) if getattr(ctx, "started", None) else None,
         "attachments": len(getattr(ctx, "attachment_ids", None) or []),
         "signals": signals,
     })

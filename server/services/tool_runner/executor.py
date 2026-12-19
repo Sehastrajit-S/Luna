@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import sys
 from datetime import datetime
 from sqlalchemy.orm import Session
 
@@ -22,7 +23,27 @@ def _read_project_file(args: dict) -> str:
 
 
 async def execute_tool_call(tc: dict, db: Session, conversation_id: int) -> str:
-    """Execute a structured tool call. Returns a short result string."""
+    """Execute a structured tool call. Returns a short result string. Recorded as a telemetry span."""
+    from server.services.telemetry import tracer
+
+    from server.services import read_only_turn
+    if read_only_turn.refuses(str(tc.get("tool", ""))):
+        return "Not available right now: this is a read-only turn (Luna's self-test). Answer from memory."
+    span = tracer.start("tool_call", conversation_id=conversation_id, tool=str(tc.get("tool", "")))
+    error: BaseException | None = None
+    try:
+        result = await _execute_tool_call(tc, db, conversation_id)
+        if isinstance(result, str) and result.lower().startswith(("failed", "error")):
+            span.status = "error"
+        return result
+    except BaseException as exc:
+        error = exc if not isinstance(exc, asyncio.CancelledError) else None
+        raise
+    finally:
+        tracer.end(span, error)
+
+
+async def _execute_tool_call(tc: dict, db: Session, conversation_id: int) -> str:
     tool_name = tc.get("tool", "")
     args = tc.get("args", {})
 
@@ -100,6 +121,21 @@ async def execute_tool_call(tc: dict, db: Session, conversation_id: int) -> str:
                          conversation_id=conversation_id)
             return describe_open(opened)
 
+        elif tool_name.startswith("luna_browser_"):
+            from server.services.audit_log import record_audit
+            from server.services.luna_browser import BrowserError, run_tool
+            risk = "risky" if tool_name in ("luna_browser_click", "luna_browser_type") else None
+            audit_args = {k: (str(v)[:200] if k != "text" else f"<{len(str(v))} chars>") for k, v in args.items()}
+            try:
+                page = await run_tool(tool_name, args)
+            except BrowserError as e:
+                record_audit("luna_browser", tool=tool_name, args=audit_args, result=e.message[:300], risk=risk,
+                             status=f"error:{e.kind}", conversation_id=conversation_id)
+                return f"failed: {e.message}"
+            record_audit("luna_browser", tool=tool_name, args=audit_args, result=page.splitlines()[0][:300],
+                         risk=risk, conversation_id=conversation_id)
+            return page
+
         elif tool_name == "read_website":
             from server.services.audit_log import record_audit
             from server.services.site_reader import plan_read, read_site
@@ -144,6 +180,9 @@ async def execute_tool_call(tc: dict, db: Session, conversation_id: int) -> str:
             fact_id = await MemoryManager(db).store_fact(
                 fact, str(args.get("category") or "personal"), conversation_id=conversation_id,
                 confidence=1.0, importance=0.8, source="explicit")
+            if not fact_id:
+                return ("Not saved: the current date or time isn't something to remember, "
+                        "since it changes. Luna reads the clock instead.")
             stored = db.query(Fact).filter_by(id=fact_id, is_active=True).first()
             return f"Saved to memory: {stored.content}" if stored else "Error: the memory didn't save."
 
@@ -159,6 +198,16 @@ async def execute_tool_call(tc: dict, db: Session, conversation_id: int) -> str:
             from server.services.dashboard.news import daily_news
             return await daily_news(str(args.get("topic") or ""), args.get("limit") or 8)
 
+        elif tool_name in ("room_where_is", "room_changes", "room_near", "room_inventory"):
+            from server.services import room_answers
+            if tool_name == "room_inventory":
+                return await asyncio.to_thread(room_answers.inventory)
+            if tool_name == "room_where_is":
+                return await asyncio.to_thread(room_answers.where_is, str(args.get("thing", "")))
+            if tool_name == "room_near":
+                return await asyncio.to_thread(room_answers.whats_near, str(args.get("thing", "")))
+            return await asyncio.to_thread(room_answers.what_changed, int(args.get("minutes") or 120))
+
         elif tool_name == "calculate":
             from server.services.calculator import calculate
             return calculate(str(args.get("expression", "")))
@@ -172,9 +221,14 @@ async def execute_tool_call(tc: dict, db: Session, conversation_id: int) -> str:
             return format_for_chat(result)
 
         elif tool_name == "spotify_play":
-            ok = spotify_service.play(args.get("query") or None)
+            from server.services import music_taste
+            pick = music_taste.resolve(args.get("query"), db)
+            if pick and not pick.query:
+                return f"Nothing played. {music_taste.unknown_reply(pick)}"
+            ok = spotify_service.play((pick.query if pick else args.get("query")) or None)
             if ok:
-                return "playing"
+                on = spotify_service.started
+                return f'playing "{on["title"]}" by {on["artist"]}' if on and args.get("query") else "playing"
             if spotify_service.needs_auth:
                 auth_url = spotify_service.get_auth_url()
                 if auth_url:
@@ -198,18 +252,32 @@ async def execute_tool_call(tc: dict, db: Session, conversation_id: int) -> str:
             return "went back" if ok else "couldn't go back"
 
         elif tool_name == "spotify_queue":
-            ok = spotify_service.queue(args.get("query", ""))
+            from server.services import music_taste
+            pick = music_taste.resolve(args.get("query"), db)
+            if pick and not pick.query:
+                return f"Nothing queued. {music_taste.unknown_reply(pick)}"
+            ok = spotify_service.queue(pick.query if pick else args.get("query", ""))
             return "queued" if ok else "couldn't queue"
 
+        elif tool_name == "server_screen":
+            from server.services import engine_status
+            wanted = str(args.get("screen") or "").lower().strip()
+            if wanted not in engine_status.NAMES:
+                return "error: screen must be 'engine' (Luna's dashboard) or 'infra' (the infra hub)"
+            ok, said = await engine_status.show(wanted, conversation_id)
+            return said if ok else f"error: {said}"
+
         elif tool_name == "switch_audio":
-            from server.services.audio_switcher import list_output_devices, set_default_device
             wanted = (args.get("device_name") or "").lower().strip()
-            _aliases = {
-                "pc": "realtek", "computer": "realtek",
-                "headphones": "realtek", "headphone": "realtek",
-                "bathroom": "speaker 1", "sink": "speaker 1",
-            }
-            wanted = _aliases.get(wanted, wanted)
+            from server.config import settings
+            bathroom = (settings.bathroom_speaker or "").strip().lower()
+            if bathroom and wanted in ("bathroom", "sink", "bathroom speaker"):
+                wanted = bathroom      # the user's own bathroom speaker (BATHROOM_SPEAKER in .env)
+            if sys.platform != "win32":
+                # Luna's server has no speakers of its own: the PC switches its output and says what happened.
+                from server.services import pc_control
+                return await asyncio.to_thread(pc_control.switch_output, wanted, args.get("device_name") or wanted)
+            from server.services.audio_switcher import list_output_devices, set_default_device
             devices = list_output_devices()
             def _score(dev_name: str) -> int:
                 low = dev_name.lower()
@@ -259,6 +327,46 @@ async def execute_tool_call(tc: dict, db: Session, conversation_id: int) -> str:
         elif tool_name == "web_research":
             from server.services.web_tools import web_research
             return await web_research(args.get("query", ""))
+
+        elif tool_name == "deep_research":
+            from server.services.deep_research import deep_research
+            rounds = max(1, min(3, int(args.get("rounds") or 2)))
+            return await deep_research(str(args.get("question") or args.get("query") or ""), rounds=rounds)
+
+        elif tool_name == "start_recipe":
+            from server.services.hud import recipes
+            return await recipes.tool_start(args)
+
+        elif tool_name == "search_library":
+            from server.services.knowledge import search as library
+            return await library.tool_search(args)
+
+        elif tool_name == "reference_search":
+            from server.services.knowledge import reference
+            return await reference.tool_search(args)
+
+        elif tool_name == "save_to_library":
+            from server.services.knowledge import search as library
+            return await library.tool_save(args, db, conversation_id)
+
+        elif tool_name == "recipe_control":
+            from server.services.hud import recipes
+            return recipes.tool_control(args)
+
+        elif tool_name == "work_briefing":
+            from server.services.work_briefing import work_briefing
+            sources = args.get("sources") or None
+            if isinstance(sources, str):
+                sources = [s.strip() for s in sources.split(",") if s.strip()]
+            # People name one or two tools ("anything on GitHub?"). A longer list is the model guessing
+            # which tools exist, and it leaves out connected ones, so give the whole briefing instead.
+            if sources and len(sources) >= 3:
+                sources = None
+            return await work_briefing(db, sources, int(args.get("hours") or 24))
+
+        elif tool_name == "analyze_data":
+            from server.services.data_analysis import analyze_data
+            return await analyze_data(db, conversation_id, args)
 
         elif tool_name == "dataset_search":
             from server.services.web_tools import dataset_search
@@ -366,6 +474,33 @@ async def execute_tool_call(tc: dict, db: Session, conversation_id: int) -> str:
             from server.services.session_state import search_conversation
             return search_conversation(db, conversation_id, str(args.get("query", "")))
 
+        elif tool_name == "save_skill":
+            from server.services.audit_log import record_audit
+            from server.services.learned_skills import SkillWriteError, save_learned_skill
+            try:
+                saved = save_learned_skill(
+                    str(args.get("name", "")), str(args.get("description", "")), args.get("steps") or [],
+                    when_to_use=str(args.get("when_to_use", "") or ""),
+                    keywords=[str(k) for k in (args.get("keywords") or []) if isinstance(k, (str, int))],
+                    tools=[str(t) for t in (args.get("tools") or []) if isinstance(t, str)],
+                )
+            except SkillWriteError as e:
+                return f"failed: {e}"
+            record_audit("tool_call", tool=tool_name, args={"name": args.get("name", "")},
+                         result=json.dumps(saved), conversation_id=conversation_id)
+            verb = "updated" if saved["updated"] else "saved"
+            return (f"Skill '{saved['id']}' {verb} (version {saved['version']}). "
+                    "It will be used automatically when a matching request comes in.")
+
+        elif tool_name == "search_past_conversations":
+            # One search over memories, the journal and earlier conversations, each with where it came from.
+            from server.services.memory_manager.recall import recall
+            try:
+                days = int(args.get("days") or 0) or None
+            except (TypeError, ValueError):
+                days = None
+            return recall(db, str(args.get("query", "")), exclude_conversation_id=conversation_id, days=days)
+
         elif tool_name == "list_skills":
             from server.services.skill_manager import list_skills
             return json.dumps(list_skills())[:4000]
@@ -468,6 +603,26 @@ async def execute_tool_call(tc: dict, db: Session, conversation_id: int) -> str:
             if tool_name == "jira_get_issue":
                 return json.dumps(await jira.get_issue(args.get("issue_key", "")))[:4000]
 
+        elif tool_name.startswith("taiga_"):
+            from server.services import taiga
+            project = str(args.get("project") or "")
+            try:
+                if tool_name == "taiga_search":
+                    out = await taiga.search_items(str(args.get("text", "")), project, int(args.get("max_results", 5) or 5))
+                elif tool_name == "taiga_get_item":
+                    out = await taiga.get_item(str(args.get("ref", "")), project)
+                elif tool_name == "taiga_comment":
+                    out = await taiga.add_comment(str(args.get("ref", "")), str(args.get("text", "")), project)
+                elif tool_name == "taiga_set_status":
+                    out = await taiga.set_status(str(args.get("ref", "")), str(args.get("status", "")), project)
+                elif tool_name == "taiga_create_issue":
+                    out = await taiga.create_issue(str(args.get("subject", "")), str(args.get("description", "")), project)
+                else:
+                    out = {"error": "unknown_tool", "message": tool_name}
+            except taiga.TaigaError as e:
+                out = taiga.error_payload(e)
+            return json.dumps(out)[:4000]
+
         elif tool_name == "enterprise_bugfix_workflow":
             from server.services.enterprise_workflow import run_enterprise_bugfix_workflow
             result = await run_enterprise_bugfix_workflow(args)
@@ -496,4 +651,7 @@ async def execute_tool_call(tc: dict, db: Session, conversation_id: int) -> str:
             return f"unknown tool {tool_name}"
 
     except Exception as e:
+        from server.services import self_health
+        self_health.capture_exception(e, kind="tool", source=tool_name,
+                                      context={"tool": tool_name, "arg_names": ", ".join(sorted(map(str, args or {})))})
         return f"error: {e}"

@@ -167,7 +167,7 @@ def check(s: Scenario, replies: list[str], tools: list[str], kinds: set[str], ne
 def main() -> None:
     db = sqlite3.connect(DB)
     results = {"scenarios": []}
-    with httpx.Client() as client:
+    with httpx.Client(headers={"X-Luna-Eval": "1"}) as client:  # refused by the live backend
         for n, s in enumerate(SCENARIOS, start=1):
             client.post(f"{API}/context", json={"active_conversation_id": None})
             before = _max_ids(db)

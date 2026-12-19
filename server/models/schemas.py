@@ -1,6 +1,6 @@
 from pydantic import BaseModel, Field
 from datetime import datetime, timezone
-from typing import Optional, List
+from typing import Any, Dict, List, Literal, Optional
 
 
 class BaseSchema(BaseModel):
@@ -44,6 +44,12 @@ class ConversationOut(BaseSchema):
     started_at: datetime
     ended_at: Optional[datetime]
     message_count: int
+    pinned: bool = False
+
+
+class ConversationUpdate(BaseModel):
+    title: Optional[str] = Field(None, max_length=200)
+    pinned: Optional[bool] = None
 
 
 class ConversationDetail(ConversationOut):
@@ -127,6 +133,36 @@ class PersonalityOut(BaseSchema):
     mood_intensity: float
     energy_level: float
     total_interactions: int
+
+
+class MoodEventOut(BaseSchema):
+    id: int
+    mood: str
+    previous: Optional[str]
+    intensity: float
+    energy: float
+    cause: str
+    sentiment: float
+    words: List[str] = []
+    voice_emotion: Optional[str]
+    time_mood: str
+    feeling: Optional[str] = None
+    confidence: Optional[float] = None
+    sure: Optional[bool] = None
+    read_by: Optional[str] = None
+    felt: Optional[str] = None
+    inputs: Optional[Dict[str, Any]] = None
+    created_at: datetime
+
+
+class FeltIn(BaseModel):
+    felt: Literal["happy", "excited", "amused", "love", "curious", "sad", "afraid", "angry", "none"]
+
+
+class MoodOut(BaseModel):
+    state: PersonalityOut
+    time_mood: str
+    events: List[MoodEventOut]
 
 
 class AppLaunchRequest(BaseModel):

@@ -41,4 +41,9 @@ def answer_small_talk(ctx: ChatContext) -> bool:
     ctx.full_response = small_talk_reply(kind, settings.user_name)
     ctx.full_response_parts = [ctx.full_response]
     logger.info("Small talk (%s) answered without the LLM", kind)
+    if kind == "thanks":                     # thanks count for her mood even when no model answers
+        from server.services.personality import PersonalityEngine
+
+        PersonalityEngine(ctx.db).update_mood(ctx.user_message, remember=not ctx.temporary,
+                                              message_id=getattr(ctx.user_msg_obj, "id", None))
     return True

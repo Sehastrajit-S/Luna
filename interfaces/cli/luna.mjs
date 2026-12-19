@@ -153,8 +153,13 @@ const COMMANDS = {
   // ── Diagnostics ──
   doctor: {
     group: 'Diagnostics',
-    summary: 'Check Node, Python, Ollama, and Docker availability',
+    summary: 'Check tools, models, channels, secrets and access settings, with a fix for each problem',
     run: doctor,
+  },
+  pairing: {
+    group: 'Diagnostics',
+    summary: 'Channel access: list | approve <code> | deny <code> | remove <channel:id>',
+    run: () => python(['-m', 'server.services.channel_pairing', ...rest]),
   },
   check: {
     group: 'Diagnostics',
@@ -1280,6 +1285,8 @@ function doctor() {
     next()
   }
   next()
+  head('Setup checks...')
+  python(['-m', 'server.services.doctor'])
 }
 
 // ── Skills marketplace ────────────────────────────────────────────────────────

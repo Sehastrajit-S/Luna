@@ -22,7 +22,7 @@
   let current = null
   let loaded = false
 
-  const ICONS = { 'store-prices': '$' }
+  const ICONS = { 'store-prices': 'tag' }
 
   const panels = {
     root: menu.querySelector('[data-panel="root"]'),
@@ -65,7 +65,7 @@
   function setSkill(skill) {
     current = skill
     chip.hidden = !skill
-    chipName.textContent = skill ? `${ICONS[skill.id] || '✦'} ${skill.name}` : ''
+    chipName.replaceChildren(...(skill ? [window.lunaIcon.node(ICONS[skill.id] || 'sparkle'), ` ${skill.name}`] : []))
     input.placeholder = skill?.placeholder || defaultPlaceholder
     document.querySelector('.composer-bar')?.classList.toggle('has-skill', Boolean(skill))
   }
@@ -79,7 +79,7 @@
 
     const icon = document.createElement('span')
     icon.className = 'plus-item-icon'
-    icon.textContent = ICONS[skill.id] || '✦'
+    icon.append(window.lunaIcon.node(ICONS[skill.id] || 'sparkle', 16))
     const text = document.createElement('span')
     text.className = 'plus-item-text'
     const name = document.createElement('span')

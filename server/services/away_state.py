@@ -9,11 +9,9 @@ _BEDTIME_PHRASES = frozenset({
 
 
 def set_away(on: bool, label: str = "away") -> None:
+    """The away flag (stops the desktop voice loop listening). Sleep is logged by the camera's body tracker only:
+    logging it here too left open "bedtime" entries every time "good night" was said without sleeping."""
     _away["active"] = on
-    if on:
-        _start_sleep(label)
-    else:
-        _end_sleep()
 
 
 def is_away() -> bool:

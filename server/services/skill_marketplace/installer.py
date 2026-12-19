@@ -3,6 +3,8 @@ Installer — fetches skills from git URLs or local paths into the user skill di
 
 Sources supported:
   - https://github.com/<user>/<repo>          (cloned via git)
+  - https://github.com/<user>/<repo>/tree/<branch>/<path>   (one skill inside a repo)
+  - github:<user>/<repo>/<path>               (same, default branch)
   - https://github.com/<user>/<repo>.git
   - git@github.com:<user>/<repo>.git
   - file:///absolute/path/to/skill_folder    (local copy)
@@ -10,7 +12,7 @@ Sources supported:
 
 Each install:
   1. Resolves the source to a local working directory (clone or copy)
-  2. Validates skill.json (manifest.py)
+  2. Validates skill.json, or an Agent Skills SKILL.md with frontmatter (manifest.py)
   3. Checks for permission warnings
   4. Moves the validated skill to data/workspace/skills/<id>/
   5. Writes a .marketplace.json sidecar with install metadata
@@ -34,6 +36,7 @@ from server.config import BASE_DIR, DATA_DIR
 from server.services.skill_marketplace.manifest import (
     ManifestError,
     SkillManifest,
+    is_agent_skill,
     load_manifest,
 )
 
@@ -46,7 +49,8 @@ BUILTIN_SKILLS_DIR = BASE_DIR / "server" / "skills"
 GIT_URL_RE = re.compile(
     r"^(?:https?://|git@)(?:[\w.-]+[:/])[\w./-]+?(?:\.git)?/?$"
 )
-GITHUB_SHORT_RE = re.compile(r"^github:([\w.-]+/[\w.-]+)$")
+GITHUB_SHORT_RE = re.compile(r"^github:([\w.-]+/[\w.-]+)((?:/[\w.-]+)*)/?$")
+GITHUB_TREE_RE = re.compile(r"^https://github\.com/([\w.-]+/[\w.-]+)/tree/([\w./-]+?)/((?:[\w.-]+/?)+)$")
 
 
 class InstallError(Exception):
@@ -113,14 +117,19 @@ def install_skill(
 
     with tempfile.TemporaryDirectory(prefix="luna-skill-") as tmp:
         staging = Path(tmp) / "skill"
-        _fetch_source(source, staging)
+        subpath = _fetch_source(source, staging)
+        base = staging
+        if subpath:
+            base = (staging / subpath).resolve()
+            if not base.is_relative_to(staging.resolve()) or not base.is_dir():
+                raise InstallError(f"Path '{subpath}' was not found in the repository.")
 
         # Resolve nested skill folder (some repos have skill at root, others in subdir)
-        skill_root = _find_skill_root(staging)
+        skill_root = _find_skill_root(base)
         if skill_root is None:
             raise InstallError(
-                "No skill.json found in the source. "
-                "The skill folder must contain a skill.json at its root."
+                "No skill found in the source. The folder needs a skill.json, or a SKILL.md "
+                "with name and description frontmatter (Agent Skills format)."
             )
 
         # Validate manifest
@@ -155,8 +164,12 @@ def install_skill(
                 )
             shutil.rmtree(target)
 
-        # Move into place
-        shutil.copytree(skill_root, target)
+        # Move into place (never the repo's .git folder)
+        shutil.copytree(skill_root, target, ignore=shutil.ignore_patterns(".git"))
+        if not (target / "skill.json").exists():
+            # Agent Skills format: write the manifest Luna's other skill code reads.
+            payload = {**manifest.to_dict(), "format": "agentskills"}
+            (target / "skill.json").write_text(json.dumps(payload, indent=2), encoding="utf-8")
         _write_install_metadata(target, manifest, source)
 
         logger.info(
@@ -205,27 +218,39 @@ def remove_skill(skill_id: str) -> bool:
 # ── Internal helpers ──────────────────────────────────────────────────────────
 
 
-def _fetch_source(source: str, dest: Path) -> None:
-    """Materialize a source URL/path into dest as a local directory."""
-    # github:user/repo shorthand
+def _fetch_source(source: str, dest: Path) -> str:
+    """Materialize a source URL/path into dest as a local directory.
+
+    Returns the folder inside it that holds the skill ("" for the root): community
+    collections keep many skills in one repo, e.g. github:owner/skills/skills/pdf.
+    """
+    # github:user/repo[/path] shorthand
     short = GITHUB_SHORT_RE.match(source)
     if short:
-        url = f"https://github.com/{short.group(1)}.git"
-        return _git_clone(url, dest)
+        _git_clone(f"https://github.com/{short.group(1)}.git", dest)
+        return short.group(2).strip("/")
+
+    # https://github.com/user/repo/tree/<branch>/<path>
+    tree = GITHUB_TREE_RE.match(source)
+    if tree:
+        _git_clone(f"https://github.com/{tree.group(1)}.git", dest, branch=tree.group(2))
+        return tree.group(3).strip("/")
 
     # git URL
     if GIT_URL_RE.match(source):
-        return _git_clone(source, dest)
+        _git_clone(source, dest)
+        return ""
 
     # file:// scheme
     if source.startswith("file://"):
-        local = Path(source.replace("file://", "", 1))
-        return _copy_local(local, dest)
+        _copy_local(Path(source.replace("file://", "", 1)), dest)
+        return ""
 
     # Local path (Windows or POSIX absolute)
     local = Path(source)
     if local.exists() and local.is_dir():
-        return _copy_local(local, dest)
+        _copy_local(local, dest)
+        return ""
 
     raise InstallError(
         f"Unrecognized source: {source!r}. "
@@ -234,12 +259,13 @@ def _fetch_source(source: str, dest: Path) -> None:
     )
 
 
-def _git_clone(url: str, dest: Path) -> None:
+def _git_clone(url: str, dest: Path, branch: str = "") -> None:
     """Clone a git repo into dest. Shallow clone for speed."""
     logger.debug("git clone %s → %s", url, dest)
+    branch_args = ["--branch", branch] if branch else []
     try:
         result = subprocess.run(
-            ["git", "clone", "--depth", "1", url, str(dest)],
+            ["git", "clone", "--depth", "1", *branch_args, "--", url, str(dest)],
             capture_output=True,
             text=True,
             timeout=120,
@@ -266,13 +292,16 @@ def _copy_local(src: Path, dest: Path) -> None:
 
 def _find_skill_root(folder: Path) -> Optional[Path]:
     """
-    Find the folder containing skill.json.
+    Find the folder containing skill.json, or an Agent Skills SKILL.md.
     Searches the root first, then immediate subdirectories (1 level deep).
     """
-    if (folder / "skill.json").exists():
+    def is_skill(path: Path) -> bool:
+        return (path / "skill.json").exists() or is_agent_skill(path)
+
+    if is_skill(folder):
         return folder
-    for sub in folder.iterdir():
-        if sub.is_dir() and (sub / "skill.json").exists():
+    for sub in sorted(folder.iterdir()):
+        if sub.is_dir() and sub.name != ".git" and is_skill(sub):
             return sub
     return None
 

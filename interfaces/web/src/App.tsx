@@ -65,8 +65,8 @@ export default function App() {
   const { activeView, setOllamaOnline, setPersonality, addMessage, viewMode, theme } = useStore()
   useProactiveStream()
   const [showSplash, setShowSplash] = useState(true)
-  // Mobile: show setup until an API key is configured
-  const [needsSetup, setNeedsSetup] = useState(() => isMobile && !isStandaloneMode())
+  // Mobile: show setup until an API key or a server (e.g. from a Luna key stick) is configured
+  const [needsSetup, setNeedsSetup] = useState(() => isMobile && !isStandaloneMode() && !getApiBase())
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme)
@@ -128,9 +128,22 @@ export default function App() {
     return <MobileSetup onDone={() => setNeedsSetup(false)} />
   }
 
-  // ── Mobile: simple full-screen chat, no sidebar or titlebar ───────────────
-  if (isMobile) {
+  // ── Mobile, API key only (no server): simple full-screen chat ─────────────
+  if (isMobile && isStandaloneMode()) {
     return <ChatWindow />
+  }
+
+  // ── Mobile connected to a Luna server: the full Luna dashboard ────────────
+  if (isMobile) {
+    return (
+      <>
+        <LunaDashboardView />
+        <HologramMapOverlay />
+        <DynamicWidgetOverlay />
+        <StartupSplash show={showSplash} />
+        <SettingsOverlay />
+      </>
+    )
   }
 
   // ── Luna dashboard: full-screen HUD ─────────────────────────────────────────

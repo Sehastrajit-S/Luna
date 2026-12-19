@@ -1,0 +1,2 @@
+# Only for the eval runner (python -m tests.evals.run); the server does not need these.
+time-machine>=3.6   # the simulated clock of the week suite (server/services/eval_clock.py)

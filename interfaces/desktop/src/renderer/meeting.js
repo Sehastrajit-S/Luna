@@ -48,6 +48,7 @@
     orb.setAttribute('aria-label', LABELS[next] || 'Meeting')
     orb.disabled = next === 'starting' || next === 'stopping' || next === 'processing'
     viewBtn.hidden = next !== 'done'
+    window.dispatchEvent(new CustomEvent('luna-meeting', { detail: { state: next, status, meeting, startedAt } }))
   }
 
   function mmss(ms) {
@@ -307,6 +308,16 @@
     } catch {
       try { localStorage.removeItem(ACTIVE_KEY) } catch { /* fine */ }
     }
+  }
+
+  // For the chat/voice meeting widget: the same recorder, driven from a reply.
+  window.lunaMeeting = {
+    state: () => state,
+    status: () => statusEl.textContent,
+    meeting: () => meeting,
+    startedAt: () => startedAt,
+    start: () => (state === 'idle' || state === 'done' || state === 'error') ? startRecording() : null,
+    stop: () => (state === 'recording' ? stopRecording() : null),
   }
 
   window.lunaOpenMeeting = () => {

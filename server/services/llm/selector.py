@@ -1,13 +1,14 @@
 """Priority-based model selection: best Ollama model first, cloud fallback last.
 
 Opt-in with ``llm_auto_select=true``. A background task probes every server in
-``llm_ollama_servers``, ranks the chat models they serve and points
-``llm_provider`` / ``ollama_base_url`` / ``ollama_model`` at the best one. Only
-when no Ollama server offers a usable chat model does it switch ``llm_provider``
-to ``llm_fallback_provider`` (for example openai-compatible → OpenRouter).
+``llm_ollama_servers``, ranks the chat models they serve and records the best
+one in ``state``. Only when no Ollama server offers a usable chat model does it
+choose ``llm_fallback_provider`` (for example openai-compatible → OpenRouter).
 
-The rest of Luna reads those settings at call time, so chat, the agent loop,
-the coding agent and the health route all follow the current choice.
+Settings are never modified. The rest of Luna asks llm/targets.py for the active
+model (``targets.primary()``, ``targets.ollama_base_url()``), so chat, the agent
+loop, the coding agent and the health route all follow the current choice, and
+``targets.chain()`` turns the ranking into a per-request failover order.
 
 A manual choice (``set_override``) bypasses the ranking until it is cleared
 with mode "auto"; it is kept in data/llm_override.json across restarts.
@@ -51,9 +52,11 @@ class Candidate:
 @dataclass
 class SelectorState:
     source: str = "static"            # static | ollama | fallback | manual
+    provider: str = ""                # the chosen provider ("ollama" or the fallback's)
     server: str = ""
     model: str = ""
     always_thinks: bool = False
+    tools: bool = True
     checked_at: float = 0.0
     candidates: list[Candidate] = field(default_factory=list)
     unreachable: list[str] = field(default_factory=list)
@@ -239,32 +242,51 @@ async def probe_server(client: httpx.AsyncClient, server: str) -> list[Candidate
 
 
 def _apply(best: Candidate | None, manual: bool = False) -> None:
-    previous = (state.source, state.server, state.model)
+    """Record the choice in `state`. Settings are never written: targets.primary() reads the choice from here."""
+    previous = (state.source, state.provider, state.server, state.model)
     if best is not None:
-        settings.llm_provider = "ollama"
-        settings.ollama_base_url = best.server
-        settings.ollama_model = best.model
+        state.provider = "ollama"
         state.source, state.server, state.model = "ollama", best.server, best.model
         state.always_thinks = best.always_thinks
+        state.tools = best.tools
     else:
         fallback = settings.llm_fallback_provider.strip().lower()
-        settings.llm_provider = fallback
+        from server.services.llm.targets import configured
+        target = configured(fallback)
+        state.provider = fallback
         state.source, state.server = "fallback", ""
         state.always_thinks = False
-        state.model = settings.openai_model if fallback == "openai-compatible" else ""
+        state.tools = True
+        state.model = target.model if target else ""
     if manual:
         state.source = "manual"
-    current = (state.source, state.server, state.model)
+    current = (state.source, state.provider, state.server, state.model)
     if current != previous:
         if manual:
-            logger.info("LLM selector: manual choice %s %s", settings.llm_provider, state.model)
+            logger.info("LLM selector: manual choice %s %s", state.provider, state.model)
             return
         if best is not None:
             logger.info("LLM selector: using Ollama %s on %s (%.1fB, tools=%s)",
                         best.model, best.server, best.params_b, best.tools)
         else:
             logger.warning("LLM selector: no Ollama model available on %s; falling back to %s",
-                           ", ".join(servers()), settings.llm_provider)
+                           ", ".join(servers()), state.provider)
+
+
+def current_choice():
+    """The selector's pick as a Target, or None before the first probe / without a usable choice."""
+    from server.services.llm.targets import Target, configured
+    if state.source == "static" or not state.provider:
+        return None
+    if state.provider == "ollama":
+        if not (state.server and state.model):
+            return None
+        return Target("ollama", state.model, state.server, always_thinks=state.always_thinks, tools=state.tools)
+    return configured(state.provider)
+
+
+def ranked_candidates() -> list[Candidate]:
+    return sorted(state.candidates, key=lambda c: rank_key(c, _split(settings.llm_model_preference), servers()))
 
 
 async def select_now() -> SelectorState:
@@ -310,7 +332,14 @@ def ollama_think_options(model: str, num_predict: int) -> tuple[bool, int]:
     reply, so ask for think=true (Ollama then returns it in a separate field we
     drop) and leave room for the reasoning on top of the answer budget.
     """
-    if enabled() and state.always_thinks and model == state.model and settings.llm_provider.strip().lower() == "ollama":
+    if enabled() and state.always_thinks and model == state.model and state.provider == "ollama":
+        return True, num_predict + max(0, int(settings.llm_thinking_budget or 0))
+    return False, num_predict
+
+
+def think_options(always_thinks: bool, num_predict: int) -> tuple[bool, int]:
+    """(think flag, num_predict) for a target whose thinking behaviour is known (targets.Target.always_thinks)."""
+    if always_thinks:
         return True, num_predict + max(0, int(settings.llm_thinking_budget or 0))
     return False, num_predict
 
@@ -345,13 +374,19 @@ async def run_forever() -> None:
         await asyncio.sleep(interval)
 
 
+def _active_provider() -> str:
+    from server.services.llm.targets import primary
+    return primary().provider
+
+
 def status() -> dict:
+    from server.services.llm.targets import chain, health
     override = load_override()
     return {
         "auto_select": enabled(),
         "mode": "manual" if override else "auto",
         "override": override,
-        "provider": settings.llm_provider,
+        "provider": _active_provider(),
         "fallback": {"provider": settings.llm_fallback_provider, "label": fallback_label(),
                      "model": settings.openai_model, "ready": fallback_ready()},
         "servers": [{"url": url, "label": label, "online": url not in state.unreachable}
@@ -365,6 +400,9 @@ def status() -> dict:
         "candidates": [
             {"server": c.server, "server_label": server_label(c.server), "model": c.model,
              "params_b": c.params_b, "tools": c.tools, "always_thinks": c.always_thinks}
-            for c in sorted(state.candidates, key=lambda c: rank_key(c, _split(settings.llm_model_preference), servers()))
+            for c in ranked_candidates()
         ],
+        # What a call tries, in order, and targets skipped after a recent failure.
+        "chain": [t.label() for t in chain()],
+        "cooling_down": health(),
     }

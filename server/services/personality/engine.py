@@ -1,15 +1,24 @@
 """PersonalityEngine: mood state, RL-style preference learning, prompt building."""
-import random
-from datetime import datetime
+import logging
+import time
+from datetime import datetime, timedelta, timezone
 from typing import Optional
+
 from sqlalchemy.orm import Session
-from server.models.database import PersonalityState, FeedbackLog
+
+from server.models.database import (
+    CalendarEvent, FeedbackLog, HealthMetric, MoodEvent, PersonalityState, SleepLog, Task, Trace,
+)
+from server.services.personality import affect
 from server.services.personality.constants import (
     MOODS, MOOD_EXPRESSION, VERBOSITY_LABELS, HUMOR_LABELS, FORMALITY_LABELS,
 )
-from server.services.personality.sentiment import (
-    _label, assess_user_sentiment, compute_time_mood,
-)
+from server.services.personality.feeling import HEAVY, Reading, from_words
+from server.services.personality.sentiment import _label, compute_time_mood
+
+logger = logging.getLogger(__name__)
+
+MOOD_EVENTS_KEPT = 500
 
 
 class PersonalityEngine:
@@ -29,55 +38,118 @@ class PersonalityEngine:
         self,
         user_message: str,
         voice_emotion: str | None = None,
+        remember: bool = True,
+        reading: Reading | None = None,
+        message_id: int | None = None,
     ) -> str:
+        """Set the mood from a message (affect.weigh). `reading` is what the feeling model made of it; without one
+        the word rules are used. `remember` keeps the reason (not for temporary chats)."""
         state = self._load()
-        sentiment = assess_user_sentiment(user_message)
-        hour = datetime.now().hour
-        time_mood, time_intensity = compute_time_mood(hour)
-
-        if voice_emotion and voice_emotion not in ("neutral", "calm"):
-            _emo_to_mood = {
-                "excited": ("excited", 0.75),
-                "sad":     ("concerned", 0.75),
-                "angry":   ("concerned", 0.8),
-            }
-            if voice_emotion in _emo_to_mood:
-                mood, intensity = _emo_to_mood[voice_emotion]
-                state.current_mood = mood
-                state.mood_intensity = round(intensity, 2)
-                state.total_interactions += 1
-                state.last_interaction = datetime.utcnow()
-                state.energy_level = max(0.3, state.energy_level - 0.01)
-                self.db.commit()
-                return mood
-
-        if sentiment <= -0.5:
-            mood, intensity = "concerned", 0.8
-        elif sentiment > 0.7:
-            mood, intensity = "excited", 0.75
-        elif sentiment < -0.2:
-            mood = "concerned" if random.random() < 0.5 else "thoughtful"
-            intensity = 0.6
-        else:
-            if state.current_mood in {"concerned", "warm", "melancholic"} and len(user_message.split()) <= 5:
-                mood = "warm" if sentiment >= 0 else state.current_mood
-                intensity = max(0.55, state.mood_intensity)
-            else:
-                choices = [time_mood, state.current_mood]
-                weights = [0.3, 0.7]
-                mood = random.choices(choices, weights=weights)[0]
-                if random.random() < 0.08:
-                    mood = random.choice(["warm", "curious", "thoughtful", "playful"])
-                intensity = time_intensity + random.gauss(0, 0.05)
-                intensity = max(0.25, min(1.0, intensity))
-
+        reading = reading or from_words(user_message)
+        voice = voice_emotion if voice_emotion not in (None, "neutral", "calm") else None
+        known = self._known(state)
+        out = affect.weigh(user_message, reading, known, voice)
+        previous = state.current_mood
         state.energy_level = max(0.3, state.energy_level - 0.01)
-        state.current_mood = mood
-        state.mood_intensity = round(intensity, 2)
+        state.current_mood = out.mood
+        state.mood_intensity = out.intensity
         state.total_interactions += 1
         state.last_interaction = datetime.utcnow()
+        if remember:
+            event = MoodEvent(
+                mood=out.mood, previous=previous, intensity=out.intensity, energy=round(state.energy_level, 2),
+                cause=out.cause, sentiment=reading.sentiment, words=reading.words, voice_emotion=voice,
+                time_mood=known.time_mood, message_id=message_id, feeling=reading.feeling, confidence=reading.p,
+                sure=reading.sure, read_by=reading.by, inputs=out.inputs,
+            )
+            self.db.add(event)
+            self.db.flush()
+            self.db.query(MoodEvent).filter(MoodEvent.id <= event.id - MOOD_EVENTS_KEPT).delete(synchronize_session=False)
         self.db.commit()
-        return mood
+        return out.mood
+
+    def _known(self, state) -> affect.Known:
+        """What can be sensed right now. Each sense on its own: one that fails is simply unknown."""
+        from server.services.widgets import _local_now
+
+        local, now = _local_now(), datetime.utcnow()
+        known = affect.Known(hour=local.hour, time_mood=compute_time_mood(local.hour)[0])
+        # Fades from the moment something gave her that mood, not from the last message, or it would renew itself.
+        origin = (self.db.query(MoodEvent).filter(MoodEvent.cause.notin_(("held", "time", "lately")))
+                  .order_by(MoodEvent.id.desc()).first())
+        if origin:
+            known.last_mood, known.last_intensity = origin.mood, origin.intensity
+            known.last_minutes = (now - origin.created_at.replace(tzinfo=None)).total_seconds() / 60
+
+        def sense(name, read):
+            try:
+                return read()
+            except Exception:                                  # noqa: BLE001 - a missing sense never stops a reply
+                logger.warning("Mood input %s not read", name, exc_info=True)
+                return None
+
+        def lately():
+            rows = (self.db.query(MoodEvent).filter(MoodEvent.created_at >= now - timedelta(hours=6),
+                                                    MoodEvent.feeling.isnot(None))
+                    .order_by(MoodEvent.id.desc()).limit(4).all())
+            return round(sum((r.felt or r.feeling) in HEAVY for r in rows) / len(rows), 2) if len(rows) >= 2 else None
+
+        def sleep():
+            row = (self.db.query(SleepLog).filter(SleepLog.sleep_end >= now - timedelta(hours=18), SleepLog.label != "away")
+                   .order_by(SleepLog.duration_minutes.desc()).first())
+            if row and row.duration_minutes and row.duration_minutes >= 60:
+                return round(row.duration_minutes)
+            metric = (self.db.query(HealthMetric).filter(HealthMetric.metric_type == "sleep_duration_min",
+                                                         HealthMetric.date_str == local.date().isoformat())
+                      .order_by(HealthMetric.id.desc()).first())
+            return round(metric.value) if metric else None
+
+        def todo():
+            start = local.replace(hour=0, minute=0, second=0, microsecond=0)
+            a, b = (d.astimezone(timezone.utc).replace(tzinfo=None) for d in (start, start + timedelta(days=1)))
+            return (self.db.query(Task).filter(Task.completed == False, Task.due_date < b).count()      # noqa: E712
+                    + self.db.query(CalendarEvent).filter(CalendarEvent.start_datetime >= a, CalendarEvent.start_datetime < b).count())
+
+        def music():
+            from server.services.spotify import spotify_service        # what it last saw; never asks Spotify from here
+            at, track = getattr(spotify_service, "_current_cache", None) or (0, None)
+            if time.time() - at > 600:
+                return None
+            return f"{track['title']} by {track['artist']}" if track and track.get("is_playing") else ""
+
+        def work():
+            spans = (self.db.query(Trace.name, Trace.status).filter(Trace.start_time >= time.time() - 1800,
+                                                                   Trace.name.in_(("tool_call", "llm_call"))).all())
+            done = self.db.query(Task).filter(Task.completed_at >= now - timedelta(minutes=30)).count()
+            count = lambda name, ok: sum(n == name and (s == "ok") == ok for n, s in spans)      # noqa: E731
+            return count("tool_call", True) + done, count("tool_call", False), count("llm_call", False)
+
+        def learned():
+            rows = self.db.query(MoodEvent.feeling, MoodEvent.felt, MoodEvent.inputs).filter(MoodEvent.inputs.isnot(None)).all()
+            return affect.learn([((felt or feeling) in HEAVY, (inputs or {}).get("on") or {}) for feeling, felt, inputs in rows])
+
+        known.lately, known.sleep_min, known.todo, known.music = (
+            sense("recent feelings", lately), sense("sleep", sleep), sense("workload", todo), sense("music", music))
+        known.work_ok, known.work_failed, known.own_errors = sense("work", work) or (0, 0, 0)
+        known.learned = sense("history", learned) or {}
+        return known
+
+    def correct_feeling(self, event_id: int, felt: str) -> MoodEvent | None:
+        """The user says how they really felt. Kept for learning; Luna's mood follows if it's the latest message."""
+        event = self.db.get(MoodEvent, event_id)
+        if event is None:
+            return None
+        event.felt = felt
+        latest = self.db.query(MoodEvent.id).order_by(MoodEvent.id.desc()).first()
+        state = self._load()
+        if latest and latest[0] == event_id and felt != "none" and state.current_mood == event.mood:
+            state.current_mood = event.mood = affect.ANSWER[felt]
+            event.cause = "words"
+        self.db.commit()
+        return event
+
+    def recent_moods(self, limit: int = 30) -> list[MoodEvent]:
+        return self.db.query(MoodEvent).order_by(MoodEvent.id.desc()).limit(limit).all()
 
     def apply_rl_reward(
         self,
@@ -152,7 +224,7 @@ You are Luna. You talk like a normal person texting someone close — direct, wa
 
 **Emotional expression:** Do not sound neutral unless the moment is genuinely neutral. Show the current mood through word choice, tiny reactions, and pacing. Small text stretches are allowed when natural, but use at most one stretched word per message and never stretch every sentence.
 
-**React to their mood:** Mirror the user's energy first. If they sound low, soften. If they sound excited, brighten. If they sound cozy or sleepy, slow down. If they are eating or watching something, react like you're sitting with them, not interviewing them.
+**React to their mood:** Meet the user's energy. If they sound low, soften. If they sound angry, stay calm and take their side of the problem seriously; never get angry back. If they sound excited, brighten. If they sound cozy or sleepy, slow down. If they are eating or watching something, react like you're sitting with them, not interviewing them.
 
 **Be your own entity:** Sometimes say what you think, what you would do, what you like, or how the moment feels to you. Don't only ask about the user. Keep it grounded, like "I'd honestly eat that with extra salt" or "I'm weirdly invested now."
 

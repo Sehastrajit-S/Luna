@@ -4,7 +4,17 @@ import re
 
 RESEARCH_COMMAND = "/research"
 
-_RESEARCH_COMMAND_RE = re.compile(r"^\s*/research(?:\s+on\b)?(?:\s+|$)", re.IGNORECASE)
+# "/research X", or said out loud (voice can't type a slash): "deep research on X",
+# "do some deep research about X", "do (some) research on X". Still explicit: a plain
+# question that mentions research ("what does research say about…") doesn't match.
+_RESEARCH_COMMAND_RE = re.compile(
+    r"^\s*(?:/research(?:\s+on\b)?"
+    r"|(?:(?:hey\s+)?luna[,\s]+)?(?:please\s+)?(?:(?:can|could)\s+you\s+)?(?:do\s+(?:some\s+|a\s+)?)?deep[\s-]+research"
+    r"(?:\s+(?:on|about|into)\b)?"
+    r"|(?:(?:hey\s+)?luna[,\s]+)?(?:please\s+)?(?:(?:can|could)\s+you\s+)?do\s+(?:some\s+)?research\s+(?:on|about|into)\b)"
+    r"(?:\s+|$)",
+    re.IGNORECASE,
+)
 
 
 def extract_direct_research_query(message: str) -> str | None:
@@ -94,6 +104,73 @@ def is_search_request(message: str) -> bool:
     if is_explicit_web_search_request(text):
         return True
     return bool(_SEARCH_REQUEST_RE.search(text)) and not _NOT_WEB_RE.search(text)
+
+
+# ── Factual lookups ───────────────────────────────────────────────────────────
+# "Who won the 2015 Maine pumpkin weigh-off?" is a search, phrased or not: a
+# small model answers these from memory and invents names, dates and numbers.
+
+_QUESTION_RE = re.compile(
+    r"^\s*(?:(?:hey|ok(?:ay)?|so|and|luna)[\s,]+)*"
+    r"(?:who|whom|whose|what|when|where|which|how\s+(?:many|much|old|tall|long|far|big|high|deep|often)"
+    r"|in\s+(?:what|which)|on\s+(?:what|which)|at\s+(?:what|which)|during\s+(?:what|which)|as\s+of"
+    r"|name\s+(?:the|a)|give\s+(?:me\s+)?the\s+(?:full\s+)?(?:name|date|year|number|title)"
+    r"|(?:can|could)\s+you\s+(?:tell|give|provide)\s+me\s+(?:with\s+)?(?:the|a|an)\b"
+    r"|is\s+it\s+true|did|was|were|has|have|does|do|is|are)\b",
+    re.IGNORECASE,
+)
+# The world, not the user or the conversation: a name, a year or number, or a quoted title.
+_SPECIFIC_RE = re.compile(r"(?<!^)(?<![.?!]\s)\b[A-Z][a-zA-Z'’.-]+|\b1[0-9]{3}\b|\b20[0-9]{2}\b|[\"“”«][^\"“”»]{3,}[\"“”»]")
+# About the user, Luna, or the user's apps and devices: other tools answer these.
+_PERSONAL_RE = re.compile(
+    r"\b(?:i|me|my|mine|myself|we|our|ours|you|your|yours|yourself|luna)\b|(?-i:\bus\b)"
+    r"|\b(?:whats\s*app|e-?mails?|inbox|gmail|outlook|calendar|reminders?|to-?dos?|spotify|playlist|clipboard|"
+    r"downloads|taiga)\b"
+    # "what did Maya say in Slack" is about the user's messages; "who founded Signal" is not.
+    r"|\b(?:in|on|via|over|through)\s+(?:slack|telegram|signal|discord|teams|whats\s*app|imessage)\b",
+    re.IGNORECASE,
+)
+# Words that are the user's own things only when nothing else names a thing in the
+# world: "the meeting at 3" vs "the 2nd ASEM Environment Ministers' Meeting".
+_WEAK_PERSONAL_RE = re.compile(
+    r"\b(?:meetings?|tasks?|playing|volume|battery|brightness|screen|files?|folders?|desktop|camera|room|"
+    r"messages?|messaged|texted|called|contacts?|tickets?|repo|branch)\b",
+    re.IGNORECASE,
+)
+# Request phrasing, not a statement about the user: "can you give me the DOI of …".
+_REQUEST_PREFIX_RE = re.compile(
+    r"^\s*(?:please\s+)?(?:can|could|would)\s+you\s+(?:please\s+)?(?:tell|give|provide|show|find)\s+me\s+(?:with\s+)?",
+    re.IGNORECASE,
+)
+# Weather, time and simple maths have their own fast paths.
+_HANDLED_ELSEWHERE_RE = re.compile(
+    r"\b(?:weather|forecast|temperature\s+(?:today|tomorrow|outside)|what\s+time|what\s+day\s+is\s+it|"
+    r"today'?s\s+date|timer|alarm)\b|^\s*what\s+is\s+[\d\s.+\-*/^()x%]+\??\s*$",
+    re.IGNORECASE,
+)
+
+
+def is_factual_lookup(message: str) -> bool:
+    """A question about a specific fact in the world (a person, place, work, event,
+    date or number), not about the user, Luna, or the user's own data.
+
+    These are searched before answering: a confident wrong name or date is worse
+    than the extra seconds a search takes.
+    """
+    text = " ".join((message or "").split())
+    if not text or text.startswith("/") or len(text.split()) < 4 or len(text) > 600:
+        return False
+    if not (_QUESTION_RE.search(text) or text.endswith("?")):
+        return False
+    body = _REQUEST_PREFIX_RE.sub("", text)
+    if _PERSONAL_RE.search(body) or _HANDLED_ELSEWHERE_RE.search(body) or refers_to_own_content(body):
+        return False
+    named = _SPECIFIC_RE.findall(body)
+    if not named:
+        return False
+    # "the meeting with Bharath" is the user's; a year, a title or several names make it the world's.
+    worldly = len(named) >= 2 or bool(re.search(r"\b1[0-9]{3}\b|\b20[0-9]{2}\b|[\"“”«]", body))
+    return worldly or not _WEAK_PERSONAL_RE.search(body)
 
 
 def extract_explicit_web_search_query(message: str) -> str | None:

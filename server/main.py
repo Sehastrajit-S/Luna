@@ -1,3 +1,5 @@
+import logging
+import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -12,6 +14,8 @@ from server.services.activity_tracker import Activity
 from server.services.scheduler import luna_scheduler
 from server.routers import chat, memory, calendar, system, voice as voice_router, spotify as spotify_router, state as state_router, train as train_router, sleep as sleep_router, luna as luna_router, agent as agent_router, channels as channels_router, admin as admin_router, workspace_integrations as workspace_integrations_router
 from server.routers.proactive import router as proactive_router
+from server.routers.hud import router as hud_router
+from server.routers.engine import router as engine_router
 from server.routers.coding import router as coding_router
 from server.routers.observe import router as observe_router
 from server.routers.health_integrations import router as health_router
@@ -22,10 +26,16 @@ from server.routers.remote import router as remote_router
 from server.routers.library import router as library_router
 from server.routers.meetings import router as meetings_router
 from server.routers.news import router as news_router
+from server.routers.site_view import router as site_view_router
 from server.routers.shopping import router as shopping_router
 from server.routers.budget import router as budget_router
 from server.routers.tasks import router as tasks_router
 from server.routers.notes import router as notes_router
+from server.routers.knowledge import router as knowledge_router
+from server.routers.vision import router as vision_router
+from server.routers.deskspace import router as deskspace_router
+from server.routers.geo import router as geo_router
+from server.routers.channel_access import router as channel_access_router
 from server.middleware.rate_limit import RateLimitMiddleware
 from server.middleware.logging_middleware import RequestIDMiddleware
 from server.core.logging import configure_logging
@@ -36,6 +46,8 @@ from server.models.database import SessionLocal
 
 # Configure structured logging before anything else logs
 configure_logging()
+from server.services import self_health  # noqa: E402
+self_health.install()      # every ERROR from here on is a self-health signal
 
 
 @asynccontextmanager
@@ -58,15 +70,46 @@ async def lifespan(app: FastAPI):
         luna_scheduler.start()
         start_lifecycle_processes()
     selector_task = None
+    health_task = None
+    if jobs and settings.self_health_enabled:
+        import asyncio
+        health_task = asyncio.create_task(self_health.run_forever())
     if settings.llm_auto_select:
         import asyncio
         from server.services.llm import selector
         await selector.select_now()
         selector_task = asyncio.create_task(selector.run_forever())
+    # Library: notes edited while Luna was down are re-synced; waiting passages get embedded.
+    library_task = None
+    try:
+        from server.services.knowledge import ingest as _library_ingest
+        with SessionLocal() as _db:
+            _library_ingest.sync_all_notes(_db)
+    except Exception as e:  # noqa: BLE001 — the library must never stop Luna starting
+        logging.getLogger(__name__).warning("Library notes sync failed: %s", e)
+    if jobs:
+        import asyncio
+        from server.services.knowledge import search as _library_search
+        library_task = asyncio.create_task(_library_search.run_forever())
+    signal_task = None
+    from server.services import signal_poller
+    if jobs and signal_poller.configured():
+        import asyncio
+        signal_task = asyncio.create_task(signal_poller.run_forever())
     yield
     if selector_task is not None:
         selector_task.cancel()
+    if health_task is not None:
+        health_task.cancel()
+    if signal_task is not None:
+        signal_task.cancel()
+    if library_task is not None:
+        library_task.cancel()
     await tracer.flush()
+    from server.services import luna_browser
+    luna_browser.close()       # Luna's own browser, if it was started
+    from server.services import site_view
+    await site_view.shutdown()   # the one behind the page panel
     if jobs:
         luna_scheduler.stop()
         stop_lifecycle_processes()
@@ -78,6 +121,17 @@ app = FastAPI(
     version="1.0.0",
     lifespan=lifespan,
 )
+
+@app.middleware("http")
+async def refuse_eval_traffic(request, call_next):
+    """Eval scripts tag their requests; only the eval backend (tests/evals/run.py) accepts them, so test
+    sentences never become the real user's memories."""
+    if request.headers.get("x-luna-eval") and not settings.accept_eval_traffic:
+        from fastapi.responses import JSONResponse
+        return JSONResponse(status_code=409, content={"detail": {
+            "kind": "eval_on_live", "message": "This is the live Luna. Run evals with: python -m tests.evals.run"}})
+    return await call_next(request)
+
 
 # Middleware order matters: outermost (first added) wraps everything.
 # RequestID → RateLimit → CORS → route handler
@@ -138,6 +192,7 @@ app.include_router(sleep_router.router)
 app.include_router(luna_router.router)
 app.include_router(agent_router.router)
 app.include_router(channels_router.router)
+app.include_router(channel_access_router)
 app.include_router(admin_router.router)
 app.include_router(workspace_integrations_router.router)
 app.include_router(observe_router)
@@ -151,10 +206,22 @@ app.include_router(remote_router)
 app.include_router(library_router)
 app.include_router(meetings_router)
 app.include_router(news_router)
+app.include_router(site_view_router)
 app.include_router(shopping_router)
 app.include_router(budget_router)
 app.include_router(tasks_router)
 app.include_router(notes_router)
+app.include_router(knowledge_router)
+app.include_router(vision_router)
+app.include_router(deskspace_router)
+app.include_router(geo_router)
+app.include_router(hud_router)
+app.include_router(engine_router)
+if os.environ.get("LUNA_EVAL_MODE") == "1":           # simulated time, for tests/evals only
+    from server.routers.eval_clock import router as eval_clock_router  # noqa: E402
+    app.include_router(eval_clock_router)
+from server.routers.training import router as training_router  # noqa: E402
+app.include_router(training_router)
 
 # Serve Office Add-in static files at /addin/office/
 office_addin_dir = Path(__file__).parent.parent / "interfaces" / "office"

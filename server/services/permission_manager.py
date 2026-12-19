@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 import uuid
 from typing import Literal
 
@@ -70,6 +71,7 @@ class PermissionManager:
         msg = tool.confirm_template
         for k, v in args.items():
             msg = msg.replace(f"{{{k}}}", str(v))
+        msg = re.sub(r"\{[a-z_]+\}", "", msg)        # optional args the model left out
         if not msg:
             msg = f"Run {tool_name}?"
         _pending[confirm_id] = {"tool": tool_name, "args": args, "approved": None}

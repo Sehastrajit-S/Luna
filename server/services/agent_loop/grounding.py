@@ -82,6 +82,8 @@ _NEWS_RE = re.compile(r"\b(?:news|headlines?|current\s+events|what'?s\s+happenin
 _NEWS_ASK_RE = re.compile(r"\?|\b(?:what|any|give|tell|show|get|brief|catch\s+me\s+up|read|top|today'?s|daily|latest)\b",
                           re.IGNORECASE)
 _NEWS_TOPIC_RE = re.compile(r"\b(?:about|on|regarding|from|in)\s+(?:the\s+)?(?P<topic>[^?.!,]{2,40})", re.IGNORECASE)
+_DOMAIN_RE = re.compile(r"\b(?:https?://)?[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}(?:/\S*)?", re.IGNORECASE)
+_OWN_BROWSER_RE = re.compile(r"\b(?:luna'?s|your\s+(?:own\s+)?)\s*browser\b", re.IGNORECASE)
 _NEWS_NOT_TOPIC = {"today", "the world", "world", "the morning", "this morning", "the news"}
 
 _MATH_RE = re.compile(
@@ -117,6 +119,41 @@ def is_general_news(text: str) -> bool:
     return request is not None and not request["topic"]
 
 
+_LIBRARY_ASK_RE = re.compile(
+    r"\b(?:in|from|on|per|according\s+to|check|search|look\s+(?:in|through|up))\s+(?:my|the)\s+"
+    r"(?:notes?|library|docs|documents?|manual|handbook|saved\s+\w+)\b"
+    r"|\bwhat\s+(?:did|do|does)\s+(?:i|my\s+(?:notes?|docs|documents?))\s+(?:say|write|save|note|have)\b"
+    r"|\b(?:i|we)\s+(?:saved|wrote\s+down|noted\s+down)\b.{0,40}\?", re.IGNORECASE)
+# Questions where a grounded answer matters more than speed: health, fixing things, travel safety, Linux.
+# These look in the offline reference collections first (see knowledge/reference.py), in the right one.
+_REF_QUESTION_RE = re.compile(r"\?|^\s*(?:is|are|can|could|should|do|does|when|where)\b"
+                              r"|\b(?:how|what|why|which|should\s+i|can\s+i|is\s+it)\b", re.IGNORECASE)
+# "Do I have any allergies?" asks what Luna knows about the user (memory), not what an encyclopedia says.
+_ABOUT_ME_RE = re.compile(r"^\s*(?:do|did)\s+i\s+have\s+(?:any|an?)\b|^\s*am\s+i\s+allergic\b"
+                          r"|\bwhat\s+(?:allergies|medications?|medicines?|conditions?)\s+(?:do|did|am)\s+i\b"
+                          r"|\bwhat\s+am\s+i\s+allergic\b|\b(?:remember|you\s+know)\b.{0,40}\bmy\b", re.IGNORECASE)
+_REF_TOPICS: tuple[tuple[re.Pattern, str], ...] = (
+    (re.compile(r"\b(?:symptoms?|diseases?|diagnos\w*|medicines?|medications?|dos(?:e|age)|side\s+effects?|infections?|"
+                r"fever|rash|allerg\w+|blood\s+pressure|diabet\w+|vaccin\w+|antibiotics?|ibuprofen|paracetamol|"
+                r"migraine|sprain\w*|burns?|nausea|cough|insomnia|cholesterol)\b", re.IGNORECASE), "medical"),
+    (re.compile(r"\b(?:fix|repair|replace|broken|cracked|won'?t\s+(?:turn\s+on|charge|start|boot)|not\s+(?:charging|working)|"
+                r"leak\w*)\b.{0,60}\b(?:phone|laptop|screen|battery|charger|washing\s+machine|washer|dryer|dishwasher|"
+                r"fridge|boiler|bike|tap|faucet|toilet|zipper|controller|console|printer|vacuum|keyboard|headphones)\b"
+                r"|\b(?:phone|laptop|screen|battery|dishwasher|fridge|boiler|toilet|faucet|printer)\b.{0,40}\b(?:fix|repair|"
+                r"broken|cracked|leak\w*|won'?t\s+(?:turn\s+on|charge|start)|not\s+(?:charging|working))\b", re.IGNORECASE), "repair"),
+    (re.compile(r"\b(?:things\s+to\s+do\s+in|what\s+to\s+(?:see|do)\s+in|is\s+it\s+safe\s+(?:to\s+\w+\s+)?(?:in|to)|"
+                r"visa\s+for|getting\s+around|best\s+time\s+to\s+visit|tap\s+water\s+in)\b", re.IGNORECASE), "travel"),
+    (re.compile(r"\b(?:arch\s*linux|linux|pacman|systemd|systemctl|grub|nmcli|networkmanager|wayland|xorg|pipewire|"
+                r"pulseaudio|journalctl|fstab|sudoers|ubuntu|apt-get|bash\s+script)\b", re.IGNORECASE), "linux"),
+    (re.compile(r"\b(?:windows\s*1[01]|blue\s+screen|bsod|device\s+manager|bios|uefi|registry\s+edit\w*|"
+                r"task\s+manager|my\s+(?:pc|laptop|computer)\s+(?:is|keeps|won'?t)|bluetooth\s+(?:won'?t|not))\b",
+                re.IGNORECASE), "computers"),
+    (re.compile(r"\b(?:etymology|origin\s+of\s+the\s+word|where\s+does\s+the\s+word|how\s+do\s+you\s+pronounce|"
+                r"pronunciation\s+of)\b", re.IGNORECASE), "dictionary"),
+)
+_LIBRARY_SAVE_RE = re.compile(r"\b(?:save|add|keep|store|put|write|create|make|new)\b", re.IGNORECASE)
+
+
 def required_calls(message: str) -> list[tuple[str, dict]]:
     """The calls this message needs before any answer is trustworthy."""
     text = message or ""
@@ -128,6 +165,12 @@ def required_calls(message: str) -> list[tuple[str, dict]]:
         for pattern, tool in _STATE_RULES:
             if pattern.search(text) and (tool, {}) not in calls:
                 calls.append((tool, {}))
+    if _LIBRARY_ASK_RE.search(text) and not _LIBRARY_SAVE_RE.search(text):
+        calls.append(("search_library", {"query": " ".join(text.split())[:300]}))
+    elif not calls and _REF_QUESTION_RE.search(text) and len(text) < 300 and not _ABOUT_ME_RE.search(text):
+        topic = next((t for pattern, t in _REF_TOPICS if pattern.search(text)), None)
+        if topic:
+            calls.append(("reference_search", {"query": " ".join(text.split()), "collection": topic}))
     page = linked_page(text)
     if page and not calls:
         return [("web_fetch", {"url": page})]      # "page.html" in a URL is not a workspace file
@@ -138,7 +181,9 @@ def required_calls(message: str) -> list[tuple[str, dict]]:
     if math:
         op = _OPS[re.sub(r"\s+", " ", math.group(2).lower())]
         calls.append(("calculate", {"expression": f"{math.group(1)}{op}{math.group(3)}"}))
-    news = None if calls else _news_request(text)
+    if _OWN_BROWSER_RE.search(text):
+        return calls        # the user picked Luna's browser: no forced news/web lookups instead of it
+    news = None if calls else _news_request(_DOMAIN_RE.sub(" ", text))   # "news.ycombinator.com" isn't news
     if news is not None:
         calls.append(("daily_news", news))
     if (not calls and _QUESTION_RE.search(text) and _FRESH_RE.search(text)

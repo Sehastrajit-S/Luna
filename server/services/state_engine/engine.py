@@ -19,11 +19,17 @@ class StateEngine:
     LOW_VOL_THRESHOLD  = 0.20
     LOW_SPEED_WPM      = 90
     LEARNED_MIN_EVENTS = 3
+    # A state learned for an hour ("usually focused at 10") needs this many real sightings, and only routines
+    # can be learned: a feeling (low energy) or an event (just woke up, back from work) has to be observed
+    # each time, never assumed from the clock.
+    LEARNED_ROUTINE_MIN = 5
+    LEARNABLE = ("SLEEPING", "FOCUS_MODE", "RELAXING")
 
     def __init__(self):
         self._last_seen: Optional[datetime] = None
         self._current_state: UserState = UserState.NORMAL
         self._state_since: datetime = datetime.now()
+        self._source: str = "default"
 
     def update(
         self,
@@ -37,7 +43,7 @@ class StateEngine:
         now = datetime.now()
         idle  = get_pc_idle_seconds()
         app   = get_active_app()
-        pc_on = idle < 300
+        pc_on = idle is not None and idle < 300
 
         self._mark_seen(now)
         state = self._classify(now, transcript, emotion, volume, speech_speed, pc_on, app, idle, db)
@@ -46,15 +52,18 @@ class StateEngine:
             self._current_state = state
             self._state_since   = now
 
-        self._log(db, now, transcript, emotion, volume, speech_speed, speech_duration,
-                  pc_on, app, idle, state)
+        if self._source != "learned":
+            # A guess from "what's usual at this hour" isn't a new sighting: logging it would make the same
+            # guess more likely next time, until one early guess owns the hour (the LOW_ENERGY loop).
+            self._log(db, now, transcript, emotion, volume, speech_speed, speech_duration,
+                      pc_on, app, idle or 0, state)
         return state
 
     def infer_passive(self, db: Session) -> UserState:
         now   = datetime.now()
         idle  = get_pc_idle_seconds()
         app   = get_active_app()
-        pc_on = idle < 300
+        pc_on = idle is not None and idle < 300
         state = self._classify(now, "", "neutral", None, None, pc_on, app, idle, db)
         self._current_state = state
         return state
@@ -74,6 +83,13 @@ class StateEngine:
     def build_state_context(self, state: Optional[UserState] = None) -> str:
         s = state or self._current_state
         note = STATE_POLICIES.get(s, STATE_POLICIES[UserState.NORMAL]).get("prompt_note", "")
+        try:
+            from server.services import day_status
+
+            day = day_status.prompt_note()          # sick, or off work today: holds whatever the state is
+        except Exception:                           # noqa: BLE001 — the prompt is built without it
+            day = ""
+        note = "\n".join(n for n in (note, day) if n)
         if not note:
             return ""
         mins = int((datetime.now() - self._state_since).total_seconds() / 60)
@@ -140,13 +156,28 @@ class StateEngine:
         speech_speed: Optional[float],
         pc_active: bool,
         active_app: str,
-        idle_seconds: int,
+        idle_seconds: Optional[int],
         db: Session,
     ) -> UserState:
+        """The state, with self._source saying where it came from: "rule" (something seen now), "learned"
+        (what's usual at this hour) or "default"."""
         hour = now.hour
         text_lower = transcript.lower()
+        self._source = "rule"
+        pc_known = idle_seconds is not None
+        idle_seconds = idle_seconds or 0
+        mode, room_empty = _whereabouts()
 
-        if 1 <= hour < 7 and (not pc_active or idle_seconds > 1800):
+        # Away mode knows best: out of the house (phone, "I'm leaving") or gone to bed.
+        if mode == "out":
+            return UserState.OUT
+        if mode == "sleep" and not pc_active and not transcript.strip():
+            return UserState.SLEEPING
+
+        # Asleep only when the PC says nobody's at it, nobody is talking to Luna right now, and the camera (if
+        # it's on) hasn't watched an empty room: out late with the phone left at home isn't asleep.
+        if (1 <= hour < 7 and pc_known and (not pc_active or idle_seconds > 1800) and not transcript.strip()
+                and not room_empty):
             return UserState.SLEEPING
 
         if 5 <= hour < 10 and pc_active:
@@ -184,10 +215,13 @@ class StateEngine:
         row = self._query_learned(db, hour)
         if row:
             try:
-                return UserState(row[0])
+                state = UserState(row[0])
+                self._source = "learned"
+                return state
             except ValueError:
                 pass
 
+        self._source = "default"
         return UserState.NORMAL
 
     def _was_last_state(self, db: Session, target: UserState) -> bool:
@@ -201,10 +235,13 @@ class StateEngine:
 
     def _query_learned(self, db: Session, hour: int):
         try:
-            return db.execute(text(
+            states = ", ".join(f"'{s}'" for s in self.LEARNABLE)
+            row = db.execute(text(
                 "SELECT inferred_state, COUNT(*) as cnt FROM state_events "
-                "WHERE hour = :h GROUP BY inferred_state ORDER BY cnt DESC LIMIT 1"
+                f"WHERE hour = :h AND inferred_state IN ({states}) "
+                "GROUP BY inferred_state ORDER BY cnt DESC LIMIT 1"
             ), {"h": hour}).fetchone()
+            return row if row and row[1] >= self.LEARNED_ROUTINE_MIN else None
         except Exception:
             return None
 
@@ -234,6 +271,36 @@ class StateEngine:
             db.commit()
         except Exception:
             db.rollback()
+
+
+ROOM_EMPTY_MIN = 30     # the camera on and nobody in the room this long: the user is somewhere else
+
+
+def _whereabouts() -> tuple[Optional[str], bool]:
+    """(away mode: "out", "sleep" or None; the camera has watched an empty room for ROOM_EMPTY_MIN)."""
+    mode, empty = None, False
+    try:
+        from server.services import away_mode
+
+        mode = away_mode.mode()
+    except Exception:          # noqa: BLE001 — no away mode: no say
+        pass
+    try:
+        from datetime import timezone
+
+        from server.services import presence
+
+        now = datetime.now(timezone.utc)
+        if away_mode._camera_on(now):
+            p = presence.status(now=now)
+            left = p.get("last_left")
+            if not p.get("present") and left:
+                left_at = datetime.fromisoformat(left)
+                left_at = left_at if left_at.tzinfo else left_at.replace(tzinfo=timezone.utc)
+                empty = (now - left_at).total_seconds() / 60 >= ROOM_EMPTY_MIN
+    except Exception:          # noqa: BLE001 — no camera: can't tell
+        pass
+    return mode, empty
 
 
 state_engine = StateEngine()

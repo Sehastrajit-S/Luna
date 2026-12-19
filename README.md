@@ -149,7 +149,7 @@ Built-in skills for research, coding, documents, datasets, job search and more, 
 | <img src="docs/images/logos/nvidia.png" width="20" height="20" alt="NVIDIA" align="center" /> **NVIDIA NIM** | `nvidia-nim` | `nvidia_nim_api_key` |
 | <img src="docs/images/logos/openai.png" width="20" height="20" alt="OpenAI" align="center" /> <img src="docs/images/logos/lmstudio.png" width="20" height="20" alt="LM Studio" align="center" /> <img src="docs/images/logos/llamacpp.png" width="20" height="20" alt="llama.cpp" align="center" /> **OpenAI, OpenRouter, LM Studio, llama.cpp** | `openai-compatible` | `openai_api_key` (optional for local) |
 
-You can also list several Ollama servers in priority order with a cloud fallback, and switch models from the model pill in the chat box. Every option is documented in [`.env.example`](.env.example).
+You can also list several Ollama servers in priority order, add cloud fallbacks with `llm_fallback_chain` (a failed call moves to the next one automatically), and switch models from the model pill in the chat box. Every option is documented in [`.env.example`](.env.example).
 
 ## Skills
 
@@ -160,6 +160,8 @@ server/skills/my-skill/
 ├── skill.json   ← name, description, optional /trigger command, which tools it may use
 └── SKILL.md     ← the instructions Luna follows
 ```
+
+Community skills in the [Agent Skills](https://agentskills.io) format (a `SKILL.md` with `name` and `description` frontmatter) install the same way: `luna skill:install github:owner/repo/path/to/skill`, or a `https://github.com/…/tree/<branch>/<path>` link. Their `allowed-tools` become Luna permissions, so shell and file access need your OK at install.
 
 Built in: [research](server/skills/research/), [coding agent](server/skills/coding-agent/), [desktop agent](server/skills/desktop-agent/), [dataset builder](server/skills/dataset-builder/), [document drafter](server/skills/document-drafter/), [file builder](server/skills/file-builder/), [resume checker](server/skills/resume-checker/), [job application assistant](server/skills/job-application-assistant/), [workspace suite](server/skills/workspace-suite/), plus search skills for news, papers, products, jobs, local places and tech docs. Start from [`server/skills/_template/`](server/skills/_template/).
 
@@ -181,7 +183,7 @@ Luna also exposes its memory, web, workspace, GitHub, Google and Microsoft tools
 
 <br />
 
-Set `luna_variant=business` in `.env` (or start from [`deploy/.env.business.example`](deploy/.env.business.example)) to get multi-user JWT auth, per-user rate limiting, and Telegram, Discord, Slack and webhook channels. Run it with `npm run luna -- docker:business`. Voice and desktop automation stay in personal mode.
+Set `luna_variant=business` in `.env` (or start from [`deploy/.env.business.example`](deploy/.env.business.example)) to get multi-user JWT auth, per-user rate limiting, and Telegram, WhatsApp, Signal, Discord, Slack and webhook channels. Run it with `npm run luna -- docker:business`. Voice and desktop automation stay in personal mode.
 
 </details>
 
@@ -207,7 +209,25 @@ deploy/        Docker Compose files and .env templates
 scripts/       build, Docker and screenshot helpers
 ```
 
-How a message flows through the server is described in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+## Architecture
+
+<p align="center">
+  <img src="docs/images/architecture.svg" width="100%" alt="Luna architecture: clients and verified channels feed one chat pipeline; the agent loop reads memory, runs tools behind a permission gate, and calls an LLM layer that fails over from the active model to other Ollama servers and then to configured cloud providers."/>
+</p>
+
+**How a message flows.** Every client posts to the same chat stream. The pipeline saves the message, answers small talk without a model, builds context (relevant memories, personality, the conversation's working state, matching skills), runs quick commands, then hands the turn to the **agent loop**: the model calls tools, sees the results and repeats until it can answer. Risky tools (sending a message, closing an app, saving a skill) wait for your approval. Finalize saves the reply and queues background work such as extracting new facts.
+
+**Models.** [`server/services/llm/`](server/services/llm/) decides where each call goes. `targets.chain()` lists the active model first, then the best model on each of your other Ollama servers, then any cloud providers you listed in `llm_fallback_chain`. If a target fails before it has produced any output, the same request moves to the next one, and the failed target is skipped for 30 seconds. Chats never go to a cloud provider you didn't configure. Native tool calling works on Ollama, OpenAI-compatible APIs (OpenAI, OpenRouter, NVIDIA NIM, Groq, Mistral) and Anthropic.
+
+**Memory.** Facts live in SQLite with importance and recency, embeddings in ChromaDB. New facts are deduplicated or checked for contradictions, a nightly job merges near-duplicates and keeps at most `memory_max_facts`, and facts about who you are are never dropped. `search_past_conversations` finds earlier chats. Luna can also save a workflow that worked as a **learned skill** (`save_skill`, with your approval), which it follows the next time a matching request comes in.
+
+**Channels.** Telegram, WhatsApp, Signal, Discord, Slack, GitHub and a generic webhook. Every inbound webhook must prove its sender (Telegram secret token, WhatsApp, Slack and GitHub HMAC, Discord Ed25519, a shared secret for the generic webhook) and stays off until that secret is set; Signal is polled from a local [signal-cli-rest-api](https://github.com/bbernhard/signal-cli-rest-api), so it needs no public URL. Senders listed in `channel_owner_ids` get the full Luna. Anyone else gets a **pairing code** and no model call; approve it with `luna pairing approve CODE`, or by replying `approve CODE` from your own account, and that person gets **their own guest agent**: separate history and notes, none of your memory or accounts, and only sandboxed tools (web search, public pages, and Python in a Docker container with no network). The business variant answers everyone with plain chat instead.
+
+**Setup checks.** `luna doctor` checks tools, models, channels, secrets and access settings, and says how to fix each problem (also at `/api/system/doctor`).
+
+**Observability.** Every LLM call, embedding, tool call and memory lookup is recorded as a trace (provider, model, attempt, latency, tokens, failure reason), served at `/api/observe/metrics` and `/api/observe/traces`. `/api/system/llm-selection` shows the active model, the failover chain and any target cooling down.
+
+More detail on the server internals: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Contributing
 

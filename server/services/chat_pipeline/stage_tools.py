@@ -102,7 +102,7 @@ async def process_tools(ctx: ChatContext) -> None:
         "workspace_read", "workspace_read_base64", "browser_read",
         "github_list_repos", "github_list_issues", "github_list_prs",
         "github_get_pr", "github_summarize_user_pr", "slack_search_messages", "slack_channel_history",
-        "jira_search_issues", "jira_get_issue", "get_system_info", "get_volume",
+        "jira_search_issues", "jira_get_issue", "taiga_search", "taiga_get_item", "get_system_info", "get_volume",
         "get_brightness", "get_clipboard",
     }
 
@@ -142,6 +142,7 @@ async def finish_plain_reply(ctx: ChatContext) -> None:
             await _ensure_promised_action(ctx)
     _save_schedule_now(ctx)
     _confirm_bare_actions(ctx)
+    await _attach_schedule_widget(ctx)
 
 
 _ACTION_TAG_RE = re.compile(r"\[(?:LAUNCH|TASK|EVENT|SPOTIFY|BROWSE|MAP|WIDGET|FACE|AWAY)(?::[^\]]*)?\]")
@@ -184,12 +185,37 @@ def _save_schedule_now(ctx: ChatContext) -> None:
         return
     commands = [c for c in parse_commands(reply, user_message=ctx.user_message) if c["type"] in ("task", "event")]
     lines = [save_and_verify(ctx.db, c) for c in commands]
+    ctx.saved_schedule = commands
     rest = _SCHEDULE_TAG_RE.sub("", reply).strip()
     # The model's own "it's on your calendar" is dropped — the verified lines say it.
     if rest and not CLAIM_RE.search(rest):
         ctx.full_response = "\n".join([rest, *lines])
     else:
         ctx.full_response = "\n".join(lines)
+
+
+async def _attach_schedule_widget(ctx: ChatContext) -> None:
+    """After a reminder or event was saved: show the day it landed on (or the reminder list)."""
+    from server.services import widgets
+
+    if "<!--luna-widget:" in (ctx.full_response or ""):
+        return
+    try:
+        commands = getattr(ctx, "saved_schedule", None) or []
+        if commands:
+            extra = await widgets.saved_widget(ctx.db, commands)
+        else:
+            used = set(getattr(ctx, "tools_used", None) or [])
+            if "create_event" in used:
+                extra = widgets.marker("agenda", **(await widgets.agenda(ctx.db, "today")))
+            elif "create_task" in used:
+                extra = widgets.marker("reminders", **widgets.reminders(ctx.db))
+            else:
+                return
+    except Exception as e:  # noqa: BLE001 — the text reply already says what was saved
+        logger.warning("Schedule widget skipped: %s", e)
+        return
+    ctx.full_response = (ctx.full_response or "") + extra
 
 
 def _confirm_bare_actions(ctx: ChatContext) -> None:
@@ -236,7 +262,13 @@ _PROMISE_RE = re.compile(
     r"\b(?:let(?:'s|\s+me|\s+us)\s+(?:check|look|search|find|see|dig|pull)"
     r"|i(?:'ll|\s+will)\s+(?:check|look|search|find|dig|pull\s+up)"
     r"|(?:checking|searching|looking)\s+(?:that|it|this|now|for|into|up)"
-    r"|one\s+(?:moment|sec(?:ond)?)|give\s+me\s+a\s+(?:moment|sec(?:ond)?))\b",
+    r"|one\s+(?:moment|sec(?:ond)?)|give\s+me\s+a\s+(?:moment|sec(?:ond)?)"
+    # Offering instead of doing: "would you like me to look that up?", "I don't have access to …"
+    r"|(?:would\s+you\s+like|do\s+you\s+want|want|shall|should)\s+(?:me\s+to|i)\s+(?:try\s+to\s+)?"
+    r"(?:check|look|search|find|google|dig|pull)"
+    r"|i\s+(?:don'?t|do\s+not)\s+have\s+(?:real-?time\s+|live\s+|direct\s+|current\s+)?"
+    r"(?:access|information|info|data)\s+(?:to|on|about)"
+    r"|i\s+can\s+(?:try\s+to\s+)?(?:look|search)\s+(?:it\s+|that\s+|this\s+)?(?:up\s+)?(?:online\s+)?(?:for\s+you|if\s+you))\b",
     re.IGNORECASE,
 )
 # Promises about the user's own data belong to other tools, never a web search.

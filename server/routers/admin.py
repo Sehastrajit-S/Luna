@@ -50,6 +50,7 @@ from sqlalchemy.orm import Session
 from server.config import DATA_DIR, settings
 from server.models.database import get_db
 import server.services.db_manager as db_mgr
+from server.services.llm import targets as llm_targets
 
 logger = logging.getLogger(__name__)
 
@@ -195,7 +196,7 @@ def admin_info(request: Request):
     _require_admin(request)
     users = _load_users()
     return {
-        "provider": settings.llm_provider,
+        "provider": llm_targets.primary().provider,
         "model": _current_model(),
         "jwt_enabled": bool(settings.jwt_secret),
         "rate_limit_enabled": settings.rate_limit_enabled,
@@ -283,12 +284,12 @@ def list_providers(request: Request):
     """Return all configured LLM providers and which is active."""
     _require_admin(request)
     return {
-        "active": settings.llm_provider,
+        "active": llm_targets.primary().provider,
         "providers": {
             "ollama": {
                 "configured": True,
-                "model": settings.ollama_model,
-                "base_url": settings.ollama_base_url,
+                "model": llm_targets.ollama_model(),
+                "base_url": llm_targets.ollama_base_url(),
             },
             "openai-compatible": {
                 "configured": bool(settings.openai_api_key or settings.openai_base_url),
