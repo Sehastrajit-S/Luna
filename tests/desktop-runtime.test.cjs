@@ -57,6 +57,7 @@ test('fresh packaged setup installs Python, libraries and browser with hidden pr
   assert.equal(r.calls[1].args[0], 'pip')
   assert.equal(r.calls[2].bin, r.python)
   assert.equal(r.calls[2].args.join(' '), '-m playwright install chromium')
+  assert.equal(r.calls[2].options.env.PLAYWRIGHT_BROWSERS_PATH, path.join(path.dirname(path.dirname(r.python)), '..', 'browsers'))
   assert.ok(r.calls.every(call => call.options.windowsHide === true))
   assert.equal(JSON.parse(fs.readFileSync(r.stamp)).browser, true)
   await r.ensure()

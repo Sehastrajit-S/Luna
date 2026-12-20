@@ -60,10 +60,11 @@ export default function Setup() {
               <pre><code>{`curl -fsSL https://www.luna-ai-engine.com/install.sh | sh     # macOS / Linux
 irm https://www.luna-ai-engine.com/install.ps1 | iex          # Windows (PowerShell)`}</code></pre>
             </CodeFile>
+            <p>Use the downloaded installer or one terminal command. Either route installs Luna and handles first-launch setup; you do not need both.</p>
           </Step>
           <Step num="2" title="Open it">
             <p>
-              The first launch downloads a private copy of Python and Luna's libraries into the app's own folder
+              The first launch downloads a private copy of Python, Luna's libraries and its browser into your user profile
               (a few minutes, once), then starts the server. You don't install Python yourself. When a Luna server
               is already running on port 8899, the app uses it instead.
             </p>
@@ -85,8 +86,8 @@ npm run web       # Luna at http://localhost:8899`}</code></pre>
         <p>Open <strong>Settings → AI model</strong> in Luna, or set it in <code>.env</code>.</p>
         <ul>
           <li>
-            <strong>Ollama (local, free, private):</strong> install <a href="https://ollama.com">Ollama</a> and pull a
-            model, e.g. <code>ollama pull qwen2.5:7b</code>. Docker Compose includes Ollama.
+            <strong>Ollama (local, free, private):</strong> follow Luna’s welcome screen to get the Ollama desktop app,
+            then choose <strong>Download local model</strong>. You can reopen this from <strong>Settings → AI model → Set up a local model</strong>. Docker Compose includes Ollama.
           </li>
           <li><strong>A cloud model:</strong> pick a provider and paste its API key: Anthropic, Google, Groq, Mistral, Cohere, NVIDIA NIM, or any OpenAI-compatible service such as OpenRouter.</li>
         </ul>

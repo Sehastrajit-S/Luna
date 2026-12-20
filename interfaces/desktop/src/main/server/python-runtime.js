@@ -47,8 +47,13 @@ function paths() {
       UV_CACHE_DIR: path.join(base, 'uv-cache'),
       UV_NO_CONFIG: '1',
       UV_PYTHON_PREFERENCE: 'only-managed',
+      PLAYWRIGHT_BROWSERS_PATH: browserPath(),
     },
   }
+}
+
+function browserPath() {
+  return path.join(app.getPath('userData'), 'browsers')
 }
 
 function requirementsHash(requirements) {
@@ -97,7 +102,7 @@ async function ensurePython({ root, requirements, onProgress = () => {} }) {
   const p = paths()
   const hash = requirementsHash(requirements)
   const stamp = readStamp(p.stamp)
-  if (stamp && stamp.requirements === hash && stamp.browser === true && fs.existsSync(p.python)) return p.python
+  if (stamp && stamp.requirements === hash && stamp.browser_path === browserPath() && fs.existsSync(p.python)) return p.python
 
   const total = 3
   if (!fs.existsSync(p.python)) {
@@ -114,8 +119,8 @@ async function ensurePython({ root, requirements, onProgress = () => {} }) {
   await runUv(p.python, ['-m', 'playwright', 'install', 'chromium'], p.uvEnv,
     line => onProgress({ step: 3, total, title: 'Preparing web tools', detail: line }))
 
-  fs.writeFileSync(p.stamp, JSON.stringify({ requirements: hash, browser: true, app: app.getVersion(), at: new Date().toISOString() }))
+  fs.writeFileSync(p.stamp, JSON.stringify({ requirements: hash, browser: true, browser_path: browserPath(), app: app.getVersion(), at: new Date().toISOString() }))
   return p.python
 }
 
-module.exports = { ensurePython }
+module.exports = { ensurePython, browserPath }

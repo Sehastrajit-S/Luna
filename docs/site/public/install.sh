@@ -85,7 +85,7 @@ install_app() {
       ;;
     Linux)
       case "$arch" in
-        x86_64|amd64) larch="x86_64" ;;
+        x86_64|amd64) larch="(x64|x86_64)" ;;
         aarch64|arm64) larch="arm64" ;;
         *) fail "no desktop build for ${arch}; use --docker" ;;
       esac
@@ -95,20 +95,28 @@ install_app() {
       say "Downloading ${url##*/}"
       download "$url" "${dest}/luna.AppImage"
       chmod +x "${dest}/luna.AppImage"
+      # Extract instead of mounting through FUSE: first launch must not require
+      # an extra system package or a follow-up sudo command.
+      base="${HOME}/.local/share/luna"
+      release="${base}/${url##*/}"
+      mkdir -p "$release"
+      say "Preparing the desktop app"
+      (cd "$release" && "${dest}/luna.AppImage" --appimage-extract >/dev/null)
+      app="${release}/squashfs-root/AppRun"
+      [ -x "$app" ] || fail "the downloaded app could not be prepared. Try the installer again."
       apps="${HOME}/.local/share/applications"
       mkdir -p "$apps"
       cat > "${apps}/luna.desktop" <<DESKTOP
 [Desktop Entry]
 Name=Luna
 Comment=Open-source, self-hosted AI assistant
-Exec=${dest}/luna.AppImage
+Exec="${app}"
 Terminal=false
 Type=Application
 Categories=Utility;
 DESKTOP
-      say "Installed to ${dest}/luna.AppImage (also in your app menu)"
-      echo "    Run it with: ${dest}/luna.AppImage"
-      echo "    If it won't start, install FUSE: sudo apt install libfuse2   (Ubuntu/Debian)"
+      say "Installed. Opening Luna (also available in your app menu)..."
+      nohup "$app" >"${base}/desktop.log" 2>&1 </dev/null &
       ;;
     *) fail "unsupported OS: ${os}. On Windows, run in PowerShell: irm https://www.luna-ai-engine.com/install.ps1 | iex" ;;
   esac

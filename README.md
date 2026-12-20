@@ -55,10 +55,9 @@ The desktop apps set themselves up on first launch (no Python install needed) an
 
 **No commands or file edits:** download the installer, open Luna, and follow the welcome screen. For local chat, use **Get Ollama** to install its desktop app, then return to Luna and click **Download local model**. For a cloud model, choose **Use a cloud provider** and save your provider and API key in Settings. Luna installs its own Python, libraries, and browser automatically. Internet access is needed for the first download.
 
-<details>
-<summary>Developer and server installation options</summary>
-
 **One-line install**
+
+Choose either the downloaded installer above or one terminal command below. Both install Luna and handle first-launch setup; you do not need to use both.
 
 macOS / Linux (Terminal):
 
@@ -87,8 +86,6 @@ git clone https://github.com/Sehastrajit-S/Luna.git && cd Luna
 npm run setup             # asks a few questions, installs dependencies, writes configuration
 npm run web               # opens Luna at http://localhost:8899
 ```
-
-</details>
 
 **Use it from your phone or another computer:** share it privately over Tailscale with `npm run serve:tailscale`.
 

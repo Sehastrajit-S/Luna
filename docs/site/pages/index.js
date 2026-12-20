@@ -404,6 +404,7 @@ export default function Home() {
             </div>
             <div className="lp-install-cmds">
               <h3>Or install from a terminal</h3>
+              <p className="lp-install-hint">Choose either the download above or one command below. Both install Luna and handle first-launch setup; no extra setup commands or configuration files are needed.</p>
               <p><span>macOS / Linux</span><code>{INSTALL_COMMANDS.unix}</code></p>
               <p><span>Windows (PowerShell)</span><code>{INSTALL_COMMANDS.windows}</code></p>
               <p className="lp-install-hint">With Docker running, the macOS/Linux command starts the Luna server instead. See <Link href="/docker">Docker</Link>.</p>
