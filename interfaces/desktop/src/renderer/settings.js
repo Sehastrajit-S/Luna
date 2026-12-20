@@ -87,6 +87,13 @@
       const heading = document.createElement('h2')
       heading.textContent = name
       section.append(heading)
+      if (name === 'AI model') {
+        const setup = document.createElement('button')
+        setup.type = 'button'
+        setup.textContent = 'Set up a local model'
+        setup.addEventListener('click', () => window.lunaOpenSetup?.())
+        section.append(setup)
+      }
       for (const field of items) {
         const row = document.createElement('div')
         row.className = 'settings-row'

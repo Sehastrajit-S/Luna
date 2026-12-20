@@ -69,7 +69,10 @@ function startLocalServer() {
         const healthy = await backend.waitUntilHealthy({
           onSlow: () => setupWindow.showProgress({ title: 'Starting Luna', detail: 'Loading the server. This takes a few seconds.' }),
         })
-        if (!healthy) logger.warn('Server did not answer its health check in time; opening the window anyway')
+        if (!healthy) {
+          backend.shutdown()
+          throw new Error('Luna could not start. Try again to restart setup.')
+        }
         resolve()
       } catch (error) {
         logger.error(`Local server setup failed: ${error.message}`)

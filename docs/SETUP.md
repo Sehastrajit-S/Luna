@@ -1,5 +1,7 @@
 # Setting up Luna
 
+**To install and run without commands:** download the desktop installer from [Releases](https://github.com/Sehastrajit-S/Luna/releases/latest), open Luna, and follow the welcome screen. Luna downloads its own Python, libraries and browser. Choose **Get Ollama** for local chat, install and open the Ollama desktop app, then return to Luna, check again and click **Download local model**. Or choose **Use a cloud provider** and save your provider and API key in Settings. No configuration files need editing. First launch requires internet access.
+
 Luna is a **server** (it does the thinking and keeps your chats, memory and files) and **apps** that talk to it: the desktop app, any browser, and the phone app. Set up the server once, on the computer that will run it, then use it from that computer (**Local**) or from your other devices (**Remote**, over Tailscale).
 
 - [1. Pick how to run the server](#1-pick-how-to-run-the-server)
@@ -39,12 +41,9 @@ docker compose -f deploy/compose.cloud.yml up -d    # Luna only, for a cloud mod
 
 ### B. Desktop app
 
-1. Download it from [luna-ai-engine.com](https://www.luna-ai-engine.com/#download) (it picks the right file for your computer), or from [Releases](https://github.com/Sehastrajit-S/Luna/releases/latest): `Luna-Setup.exe` (Windows), `Luna-macos-arm64.dmg` / `Luna-macos-x64.dmg` (macOS), `Luna-linux-x86_64.AppImage` (Linux). Or from a terminal:
-   ```bash
-   curl -fsSL https://www.luna-ai-engine.com/install.sh | sh     # macOS / Linux
-   irm https://www.luna-ai-engine.com/install.ps1 | iex          # Windows (PowerShell)
-   ```
-2. Open Luna. The first launch downloads a private copy of Python and Luna's libraries into the app's own folder (a few minutes, once), then starts the server. You don't install Python yourself.
+1. Download it from [luna-ai-engine.com](https://www.luna-ai-engine.com/#download) (it picks the right file for your computer), or from [Releases](https://github.com/Sehastrajit-S/Luna/releases/latest): `Luna-Setup-<version>.exe` (Windows), `Luna-<version>-macos-arm64.dmg` / `Luna-<version>-macos-x64.dmg` (macOS), `Luna-<version>-linux-x64.AppImage` (Linux).
+2. Open Luna. The first launch downloads a private copy of Python, Luna's libraries and its browser into your user profile, then starts the server. Progress and a **Try again** button appear in the app if a download fails.
+3. Follow the welcome screen to download a local model or configure a cloud provider. You can reopen local model setup from **Settings → AI model → Set up a local model**.
 
 When a Luna server is already running on port 8899 (from Docker or source), the desktop app uses it instead. Your chats, memory and settings live in the app's data folder, so updating the app never touches them.
 
@@ -52,12 +51,13 @@ When a Luna server is already running on port 8899 (from Docker or source), the 
 
 ```bash
 git clone https://github.com/Sehastrajit-S/Luna.git && cd Luna
-npm install
-npm run setup     # picks a model, installs Python and Node packages, writes .env
+npm run setup     # asks a few questions, installs dependencies, writes configuration
 npm run web       # Luna at http://localhost:8899
 ```
 
-Desktop app from source: `npm --prefix interfaces/desktop start`.
+No manual file edits are needed. Choose local Ollama during setup, or configure a cloud provider and API key in **Settings → AI model** after starting Luna. For local models, install Ollama first; setup pulls the selected models. Optional integrations can be configured later.
+
+Desktop app from source: answer **y** to the desktop dependencies question during setup, then run `npm --prefix interfaces/desktop start`. On Windows, you can also double-click `setup.bat` to run the same setup wizard.
 
 ## 2. Choose a model
 
@@ -118,7 +118,7 @@ Details: [REMOTE.md](REMOTE.md).
 |---|---|
 | Docker | `docker pull ghcr.io/sehastrajit-s/luna:latest`, then recreate the container (or `docker compose -f deploy/compose.yml pull && docker compose -f deploy/compose.yml up -d`). Your data stays in the volume. |
 | Desktop app | Download the new `Luna-Setup-<version>.exe` from Releases, quit Luna (including the tray icon), and run it. Settings and chats are kept. |
-| From source | `git pull`, `npm install`, `pip install -r server/requirements.txt`, then restart the server. |
+| From source | `git pull`, `npm run luna -- install`, then restart the server. |
 
 Building installers yourself: `npm run build:desktop` writes `dist/desktop/Luna-Setup-<version>.exe`. All build output goes under `dist/<target>/` (desktop, android, ios, server) and is never committed.
 
