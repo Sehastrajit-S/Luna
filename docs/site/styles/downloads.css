@@ -1,0 +1,63 @@
+/* Download page: one platform and one installation method at a time. */
+.dl-page { min-height: 100vh; background: radial-gradient(ellipse at 50% 0, #211135 0, #09090f 48%); color: #f4f1fb; }
+.dl-main { width: min(900px, calc(100% - 48px)); margin: 0 auto; padding: 120px 0 30px; }
+.dl-heading { text-align: center; margin-bottom: 38px; }
+.dl-eyebrow { color: #bca0ee; font-size: 11px; font-weight: 650; letter-spacing: .2em; }
+.dl-heading h1 { font-size: clamp(36px, 5vw, 58px); line-height: 1.1; letter-spacing: -.045em; font-weight: 650; margin: 15px 0 18px; }
+.dl-heading h1 span { color: #bba0ec; }
+.dl-heading > p { color: #a6a0b4; font-size: 15px; }
+.dl-picker { border: 1px solid #38303f; border-radius: 22px; background: #111016; box-shadow: 0 24px 100px #0004; overflow: hidden; }
+.dl-platforms { border: 0; padding: 26px 30px 28px; min-width: 0; }
+.dl-platforms legend { float: left; width: 100%; margin-bottom: 20px; }
+.dl-platforms legend, .dl-install h2 { font-size: 14px; font-weight: 550; letter-spacing: -.01em; }
+.dl-platforms legend > span, .dl-install h2 > span { font-size: 11px; color: #8e799e; margin-right: 12px; }
+.dl-platform-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; clear: both; }
+.dl-platform-grid button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 11px; padding: 18px 8px; color: #9e99ac; border: 1px solid #302b39; border-radius: 12px; background: #17141e; cursor: pointer; font-size: 13px; transition: background .15s, border-color .15s; }
+.dl-platform-grid button:hover { background: #231c2d; border-color: #78608f; }
+.dl-platform-grid button[aria-pressed=true] { color: #eee3ff; background: #2b1e3c; border-color: #a37ace; box-shadow: 0 0 0 1px #a37ace33; }
+.dl-install { padding: 24px 30px 30px; border-top: 1px solid #302b39; background: #15121c; }
+.dl-install-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 30px; margin-bottom: 18px; }
+.dl-architecture { display: flex; align-items: center; gap: 8px; font-size: 11px; color: #a7a0b3; }
+.dl-architecture select { background: #221b2c; color: #ece3f8; border: 1px solid #43364f; border-radius: 7px; padding: 5px 7px; font-size: 12px; }
+.dl-methods { display: inline-flex; border: 1px solid #3b3048; border-radius: 9px; padding: 4px; gap: 4px; }
+.dl-methods button { border: 0; padding: 8px 16px; border-radius: 6px; font-size: 12px; background: transparent; color: #aaa0b7; cursor: pointer; }
+.dl-methods button[aria-pressed=true] { color: #f1e8ff; background: #39274b; }
+.dl-content { padding-top: 28px; }
+.dl-content h3 { font-size: 20px; font-weight: 550; letter-spacing: -.02em; }
+.dl-content p { color: #aaa2b8; font-size: 13px; margin: 5px 0 0; }
+.dl-app-mark { display: flex; align-items: center; gap: 16px; margin-bottom: 22px; }
+.dl-app-mark > img { padding: 8px; background: #2c203a; border-radius: 12px; }
+.dl-primary { display: inline-flex; gap: 26px; align-items: center; justify-content: center; border: 1px solid #b28aea; border-radius: 9px; padding: 12px 23px; color: #fff; background: #8050b9; font: inherit; font-size: 14px; font-weight: 550; cursor: pointer; margin-top: 12px; }
+.dl-primary:hover { background: #9462d0; }
+.dl-primary:disabled { cursor: wait; opacity: .6; }
+.dl-content small { display: block; margin-top: 12px; color: #8e839e; font-size: 11px; overflow-wrap: anywhere; }
+.dl-content small a { text-decoration: underline; }
+.dl-content .dl-next { margin-top: 22px; font-size: 12px; color: #a299ae; }
+.dl-command { display: flex; gap: 18px; align-items: center; justify-content: space-between; margin-top: 20px; padding: 17px; border: 1px solid #44374f; border-radius: 10px; background: #0b090f; }
+.dl-command code { color: #d6b8f6; font-size: 12px; overflow-wrap: anywhere; }
+.dl-command button, .dl-retry { flex-shrink: 0; cursor: pointer; font-size: 11px; border: 1px solid #574367; color: #d7c3e9; padding: 8px 11px; background: #24182f; border-radius: 6px; }
+.dl-retry { margin-left: 12px; }
+.dl-copy-status { display: block; min-height: 18px; font-size: 11px; color: #bcb0ce; margin-top: 5px; }
+.dl-help { display: flex; justify-content: center; flex-wrap: wrap; gap: 28px; padding: 24px 0; font-size: 12px; color: #8e849c; }
+.dl-help a { color: #c5aedf; }
+.dl-help a:hover { text-decoration: underline; }
+.dl-footer { border-top: 1px solid #28222f; padding-top: 20px; text-align: center; font-size: 11px; color: #756b83; }
+.dl-page button:focus-visible, .dl-page a:focus-visible, .dl-page select:focus-visible { outline: 2px solid #d2a8ff; outline-offset: 4px; }
+@media(max-width: 600px) {
+  .dl-main { width: calc(100% - 28px); padding-top: 105px; }
+  .dl-heading { margin-bottom: 26px; }
+  .dl-heading > p { font-size: 13px; max-width: 270px; margin: 0 auto; }
+  .dl-platforms, .dl-install { padding: 21px 18px; }
+  .dl-platform-grid { grid-template-columns: repeat(3, 1fr); gap: 7px; }
+  .dl-platform-grid button { padding: 12px 4px; font-size: 11px; gap: 7px; }
+  .dl-install-head { align-items: flex-start; flex-direction: column; }
+  .dl-methods { display: flex; }
+  .dl-methods button { flex: 1; padding: 8px; }
+  .dl-command { flex-direction: column; align-items: stretch; gap: 12px; }
+  .dl-command button { align-self: flex-start; }
+  .dl-content h3 { font-size: 18px; }
+  .dl-help { gap: 15px; font-size: 11px; }
+  .dl-page .site-nav-inner { padding: 0 14px; }
+  .dl-page .site-nav-link { padding: 7px 9px; font-size: 12px; }
+  .dl-page .site-nav-cta { padding: 7px 10px; font-size: 12px; }
+}
