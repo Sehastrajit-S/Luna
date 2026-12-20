@@ -33,6 +33,7 @@ Use these existing Luna pieces before adding new abstractions:
 - Microsoft 365: `server/services/workspace_integrations/microsoft.py`, `server/mcp/server_microsoft.py`
 - Slack channel ingestion/replies: `server/routers/channels.py`, `server/services/channel_bridge.py`
 - Luna's own browser (Playwright MCP client, own saved logins, runs headless): `server/services/luna_browser.py`, tools `luna_browser_*`
+- Laya (fast intent router and feeling reader, runs on any machine in its own env; heads on Hugging Face `Sehastrajit/luna-laya`): `server/services/laya.py`, `server/laya_service/serve.py`, `docs/laya.md`
 - MCP servers: `server/mcp/`
 - Observability primitives: audit log, telemetry, health routes, and tool result verification.
 

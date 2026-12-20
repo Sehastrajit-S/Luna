@@ -96,6 +96,10 @@ async def lifespan(app: FastAPI):
     if jobs and signal_poller.configured():
         import asyncio
         signal_task = asyncio.create_task(signal_poller.run_forever())
+    # Laya (fast intent and feeling reader) sets itself up and starts in the background; test instances skip it.
+    from server.services import laya
+    if jobs:
+        laya.start()
     yield
     if selector_task is not None:
         selector_task.cancel()
@@ -108,6 +112,7 @@ async def lifespan(app: FastAPI):
     await tracer.flush()
     from server.services import luna_browser
     luna_browser.close()       # Luna's own browser, if it was started
+    laya.stop()
     from server.services import site_view
     await site_view.shutdown()   # the one behind the page panel
     if jobs:
