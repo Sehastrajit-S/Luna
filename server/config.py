@@ -386,6 +386,14 @@ class Settings(BaseSettings):
     # Set a shared secret to authenticate inbound webhooks.
     health_webhook_secret: str = ""
 
+    # ── Budget (double-entry ledger, server/services/ledger.py) ───────────────
+    # ISO 4217 code the Budget app and Luna's money tools show amounts in (INR, EUR, ...).
+    budget_currency: str = "USD"
+    # Where spending comes from and income goes when the user doesn't say ("Assets:Cash", "Assets:HDFC Savings").
+    budget_default_account: str = "Assets:Cash"
+    # Entries above this amount need the user's yes before Luna saves them from chat. 0 = never ask.
+    budget_confirm_above: float = 1000
+
     # ── CORS ──────────────────────────────────────────────────────────────────
     # Comma-separated list of allowed origins. Empty = localhost defaults.
     # Example: "http://localhost:5173,https://luna.example.com"

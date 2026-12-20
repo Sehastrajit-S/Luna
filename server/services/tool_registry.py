@@ -107,6 +107,19 @@ TOOL_REGISTRY: dict[str, ToolDef] = {
     "room_inventory":   ToolDef("room_inventory", "Everything the room camera remembers in the room: what's in view now, what's usually there, and what was seen earlier and when. Use it for 'what's in my room' / 'list everything here'", RiskLevel.SAFE, []),
     "room_near":        ToolDef("room_near", "What the room camera remembers near a given thing (e.g. what's on or by the desk)", RiskLevel.SAFE, ["thing"]),
     "calculate":        ToolDef("calculate", "Work out arithmetic exactly. Use it for any calculation instead of doing math in your head", RiskLevel.SAFE, ["expression"]),
+    # Money (double-entry ledger; ported from Budget Buddy). Writes are local and undoable with ledger_undo,
+    # like create_task; amounts above budget_confirm_above ask the user first.
+    "expenses_record":  ToolDef("expenses_record", "Record money the user spent on something, under one of their spending categories. Several things for one total: one call per thing", RiskLevel.SAFE, ["amount", "category", "item", "paid_from", "date", "note", "confirmed"]),
+    "ledger_income":    ToolDef("ledger_income", "Record money the user received: salary, pension, interest, a gift", RiskLevel.SAFE, ["amount", "source", "into_account", "date", "note", "confirmed"]),
+    "ledger_transfer":  ToolDef("ledger_transfer", "Move money between two of the user's own accounts: cash withdrawal, bank transfer, paying a credit card. Not for spending", RiskLevel.SAFE, ["amount", "from_account", "to_account", "date", "note", "confirmed"]),
+    "ledger_undo":      ToolDef("ledger_undo", "Undo money entries by reversing them (the last one from the last day if no id is given)", RiskLevel.SAFE, ["entry_id", "entry_ids"]),
+    "ledger_add_account": ToolDef("ledger_add_account", "Add a money account or a spending/income category, optionally with today's balance", RiskLevel.SAFE, ["name", "opening_balance"]),
+    "ledger_opening_balance": ToolDef("ledger_opening_balance", "Set what is really in (or owed on) a money account today; posts the difference", RiskLevel.SAFE, ["account", "balance"]),
+    "budget_set":       ToolDef("budget_set", "Set a monthly spending limit for a category ('groceries 8000 a month')", RiskLevel.SAFE, ["category", "monthly", "from_month"]),
+    "budget_status":    ToolDef("budget_status", "How much of each category's monthly budget is used", RiskLevel.SAFE, ["month"]),
+    "ledger_report":    ToolDef("ledger_report", "What the user spent per category and received per source in a month, and what was saved", RiskLevel.SAFE, ["month"]),
+    "ledger_balances":  ToolDef("ledger_balances", "Balances of the user's money accounts (cash, banks, cards, loans)", RiskLevel.SAFE),
+    "ledger_entries":   ToolDef("ledger_entries", "List recent money entries with their ids, by month or category", RiskLevel.SAFE, ["month", "category", "limit"]),
     "compare_store_prices": ToolDef("compare_store_prices", "Compare the current price of one product at Walmart, Costco, Target, Sam's Club and Safeway, from Google Shopping listings. Use it when the user asks where something is cheapest, wants prices compared across stores, or names these stores", RiskLevel.SAFE, ["product", "stores"]),
     # ── GitHub ──────────────────────────────────────────────────────────────────
     "github_list_repos": ToolDef("github_list_repos", "List your GitHub repositories sorted by last updated", RiskLevel.SAFE),
@@ -300,6 +313,8 @@ def get_tools_for_prompt() -> str:
         "(not google_workspace, which reads mail through the API)",
         "  - launch_app failed to find an app → the result lists close names; retry launch_app with one of them, don't web_search",
         "  - User asks to CREATE a task or calendar event → create_task / create_event",
+        "  - User says they SPENT, PAID or BOUGHT something → expenses_record; got PAID / received money → ledger_income; "
+        "asks what they spent, how much budget is left, or their balances → ledger_report / budget_status / ledger_balances",
         "",
         "DO NOT describe what you would do — DO IT by emitting the tool_call JSON.",
         "DO NOT say 'Sure, checking your Gmail' without also emitting the tool_call JSON.",

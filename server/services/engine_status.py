@@ -251,6 +251,7 @@ _TREE = (
     ("chat", "Web and news", ("web_", "browse", "read_website", "open_website", "daily_news", "compare_store_prices")),
     ("chat", "Messages", ("message_contact", "open_chat", "brief_messages", "slack_")),
     ("chat", "Tasks and calendar", ("create_task", "create_event", "create_agent_task", "work_briefing")),
+    ("chat", "Money", ("expenses_", "ledger_", "budget_")),
     ("chat", "Memory", ("save_memory", "forget_memory", "search_conversation", "search_past_conversations")),
     ("chat", "Library", ("search_library", "reference_search", "save_to_library", "start_recipe", "recipe_control",
                          "analyze_data", "dataset_search", "calculate")),

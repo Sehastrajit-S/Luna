@@ -1,7 +1,14 @@
 """Personal budget: categories with monthly limits, expenses and income.
 
-Everything stays in Luna's own database. Amounts are stored as whole cents so
-sums never drift; the API speaks dollars (floats rounded to cents).
+The Budget page's API (routers/budget.py), on top of Luna's double-entry ledger
+(services/ledger.py, ported from Budget Buddy). Categories are Expenses:* accounts,
+an expense is an entry from the default money account to a category, an income one
+from Income:Other into it. History is append-only: editing an entry reverses it
+and posts the corrected one, deleting reverses it. A transaction's id is the first
+entry of that chain, so it stays the same across edits.
+
+Amounts are stored as whole minor units so sums never drift; the API speaks currency
+units (floats rounded to cents) in settings.budget_currency.
 
 Also reads a receipt photo (on-device OCR) into a draft expense — merchant,
 total, date and a guessed category — that the user reviews before saving.
@@ -17,68 +24,26 @@ from datetime import date, datetime
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from server.models.database import BudgetCategory, BudgetTransaction
+from server.config import settings
+from server.models.database import LedgerAccount, LedgerBudget, LedgerEntry, LedgerPosting
+from server.services import ledger
+from server.services.ledger import LedgerError as BudgetError  # noqa: F401  (routers/budget.py imports it from here)
+from server.services.ledger import DEFAULT_CATEGORIES, parse_day, parse_month  # noqa: F401
 
 KINDS = ("expense", "income")
-MAX_CENTS = 100_000_000          # $1,000,000 per entry
+MAX_CENTS = ledger.MAX_MINOR
 TREND_MONTHS = 6
 FIXED_CATEGORIES = {"housing", "bills"}     # paid once a month; not extrapolated by pace
-
-# Seeded the first time the budget is opened. Limits start unset (0) — the
-# user's budget is theirs to set, not ours to guess.
-# Icon names come from the desktop UI's icons.js (lunaIcon.BUDGET).
-DEFAULT_CATEGORIES = [
-    ("Groceries", "cart"), ("Dining", "dining"), ("Transport", "car"), ("Housing", "home"),
-    ("Bills", "bulb"), ("Shopping", "bag"), ("Health", "health"), ("Entertainment", "film"),
-    ("Other", "box"),
-]
-
-
-class BudgetError(Exception):
-    def __init__(self, kind: str, message: str):
-        super().__init__(message)
-        self.kind = kind
-        self.message = message
 
 
 # ── helpers ────────────────────────────────────────────────────────────────
 
 def to_cents(amount: float) -> int:
-    cents = int(round(float(amount) * 100))
-    if cents <= 0:
-        raise BudgetError("bad_request", "Amount must be more than zero.")
-    if cents > MAX_CENTS:
-        raise BudgetError("bad_request", "That amount is too large.")
-    return cents
+    return ledger.to_minor(amount)
 
 
 def dollars(cents: int) -> float:
-    return round((cents or 0) / 100, 2)
-
-
-def parse_month(month: str | None) -> str:
-    if not month:
-        return date.today().strftime("%Y-%m")
-    if not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", month):
-        raise BudgetError("bad_request", "Month must look like 2026-11.")
-    return month
-
-
-def parse_day(value: str | None) -> str:
-    if not value:
-        return date.today().isoformat()
-    try:
-        return date.fromisoformat(value).isoformat()
-    except ValueError as e:
-        raise BudgetError("bad_request", "Date must look like 2026-11-17.") from e
-
-
-def _shift(month: str, delta: int) -> str:
-    y, m = map(int, month.split("-"))
-    m += delta
-    y += (m - 1) // 12
-    m = (m - 1) % 12 + 1
-    return f"{y:04d}-{m:02d}"
+    return ledger.from_minor(cents)
 
 
 def _days_in(month: str) -> int:
@@ -88,31 +53,58 @@ def _days_in(month: str) -> int:
 
 
 def ensure_categories(db: Session) -> None:
-    if db.query(BudgetCategory.id).first():
-        return
-    for i, (name, icon) in enumerate(DEFAULT_CATEGORIES):
-        db.add(BudgetCategory(name=name, icon=icon, limit_cents=0, sort=i))
-    db.commit()
+    ledger.ensure_ledger(db)
 
 
-def category_dict(c: BudgetCategory) -> dict:
-    return {"id": c.id, "name": c.name, "icon": c.icon, "limit": dollars(c.limit_cents)}
+def _limit(db: Session, account: LedgerAccount, month: str | None = None) -> int:
+    return ledger.limits_for_month(db, month or parse_month(None)).get(account.id, 0)
 
 
-def transaction_dict(t: BudgetTransaction) -> dict:
-    return {
-        "id": t.id, "kind": t.kind, "amount": dollars(t.amount_cents),
-        "description": t.description, "category_id": t.category_id,
-        "date": t.date_str, "source": t.source,
-    }
+def category_dict(db: Session, c: LedgerAccount, month: str | None = None) -> dict:
+    return {"id": c.id, "name": ledger.short_name(c), "icon": c.icon, "limit": dollars(_limit(db, c, month))}
 
 
-def _category(db: Session, category_id: int | None) -> int | None:
+def _category(db: Session, category_id: int | None) -> LedgerAccount | None:
     if category_id is None:
         return None
-    if not db.get(BudgetCategory, category_id):
+    acct = db.get(LedgerAccount, category_id)
+    if not acct or acct.type != "expense" or acct.hidden:
         raise BudgetError("not_found", "That category doesn't exist any more.")
-    return category_id
+    return acct
+
+
+def _default_account(db: Session) -> LedgerAccount:
+    name = settings.budget_default_account or "Assets:Cash"
+    acct = ledger.find_account(db, name)
+    return acct or ledger.add_account(db, name, commit=False)
+
+
+def _view(db: Session, entry: LedgerEntry) -> dict | None:
+    """An entry as the Budget page shows it, or None for entries it doesn't list (transfers, balances)."""
+    lines = ledger.lines_of(db, entry.id)
+    spent = [(a, amount) for a, amount in lines if a.type == "expense" and amount > 0]
+    earned = [(a, amount) for a, amount in lines if a.type == "income" and amount < 0]
+    if spent:
+        kind, amount = "expense", sum(amount for _, amount in spent)
+        acct = spent[0][0]
+        category_id = None if acct.hidden else acct.id
+    elif earned:
+        kind, amount, category_id = "income", -sum(amount for _, amount in earned), None
+    else:
+        return None
+    return {"id": entry.root_id or entry.id, "kind": kind, "amount": dollars(amount),
+            "description": entry.memo, "category_id": category_id, "date": entry.date_str,
+            "source": entry.source if entry.source in ("manual", "receipt") else "manual"}
+
+
+def _month_entries(db: Session, month: str, newest_first: bool = True) -> list[dict]:
+    order = (LedgerEntry.date_str.desc(), LedgerEntry.id.desc()) if newest_first else \
+            (LedgerEntry.date_str, LedgerEntry.id)
+    entries = (db.query(LedgerEntry)
+               .filter(LedgerEntry.date_str.like(f"{month}-%"), ledger.live_entries())
+               .order_by(*order).all())
+    views = [_view(db, e) for e in entries]
+    return [v for v in views if v]
 
 
 # ── summary ────────────────────────────────────────────────────────────────
@@ -123,56 +115,52 @@ def summary(db: Session, month: str | None = None, today: date | None = None) ->
     month = parse_month(month)
     today = today or date.today()
 
-    cats = db.query(BudgetCategory).order_by(BudgetCategory.sort, BudgetCategory.id).all()
-    txns = (db.query(BudgetTransaction)
-            .filter(BudgetTransaction.date_str.like(f"{month}-%"))
-            .order_by(BudgetTransaction.date_str.desc(), BudgetTransaction.id.desc())
-            .all())
-
+    cats = ledger.categories(db)
+    visible = {c.id for c in cats}
+    by_account = ledger.sums_by_account(db, month, ("expense", "income"))
+    expense_ids = {a.id for a in db.query(LedgerAccount).filter(LedgerAccount.type == "expense").all()}
     spent_by: dict[int | None, int] = {}
     spent = income = 0
-    for t in txns:
-        if t.kind == "income":
-            income += t.amount_cents
+    for aid, total in by_account.items():
+        if aid in expense_ids:
+            spent += total
+            key = aid if aid in visible else None
+            spent_by[key] = spent_by.get(key, 0) + total
         else:
-            spent += t.amount_cents
-            spent_by[t.category_id] = spent_by.get(t.category_id, 0) + t.amount_cents
+            income -= total
 
+    limits = ledger.limits_for_month(db, month)
     categories = [
-        {**category_dict(c), "spent": dollars(spent_by.get(c.id, 0))}
+        {"id": c.id, "name": ledger.short_name(c), "icon": c.icon, "limit": dollars(limits.get(c.id, 0)),
+         "spent": dollars(spent_by.get(c.id, 0))}
         for c in cats
     ]
     if spent_by.get(None):
         categories.append({"id": None, "name": "Uncategorized", "icon": "tag", "limit": 0,
                            "spent": dollars(spent_by[None])})
-    budget_cents = sum(c.limit_cents for c in cats)
+    budget_cents = sum(limits.get(c.id, 0) for c in cats)
 
     # Pace: how far through the month we are. Fixed costs (rent, bills) are
     # paid once, so only everyday spending is averaged and extrapolated.
     days = _days_in(month)
     this_month = today.strftime("%Y-%m")
     elapsed = today.day if month == this_month else (days if month < this_month else 0)
-    fixed = sum(spent_by.get(c.id, 0) for c in cats if c.name.lower() in FIXED_CATEGORIES)
+    fixed = sum(spent_by.get(c.id, 0) for c in cats if ledger.short_name(c).lower() in FIXED_CATEGORIES)
     everyday = spent - fixed
     projected = fixed + round(everyday / elapsed * days) if elapsed and month == this_month else spent
 
     # Trend: spent and income for the last few months, oldest first.
-    first = _shift(month, -(TREND_MONTHS - 1))
-    rows = (db.query(func.substr(BudgetTransaction.date_str, 1, 7), BudgetTransaction.kind,
-                     func.sum(BudgetTransaction.amount_cents))
-            .filter(BudgetTransaction.date_str >= f"{first}-01",
-                    BudgetTransaction.date_str <= f"{month}-31")
-            .group_by(func.substr(BudgetTransaction.date_str, 1, 7), BudgetTransaction.kind)
-            .all())
-    totals = {(m, k): v for m, k, v in rows}
+    first = ledger.shift_month(month, -(TREND_MONTHS - 1))
+    totals = ledger.totals_by_month(db, first, month)
     trend = [
         {"month": m, "spent": dollars(totals.get((m, "expense"), 0)),
          "income": dollars(totals.get((m, "income"), 0))}
-        for m in (_shift(first, i) for i in range(TREND_MONTHS))
+        for m in (ledger.shift_month(first, i) for i in range(TREND_MONTHS))
     ]
 
     return {
         "month": month,
+        "currency": ledger.currency(),
         "spent": dollars(spent),
         "income": dollars(income),
         "budget": dollars(budget_cents),
@@ -183,58 +171,64 @@ def summary(db: Session, month: str | None = None, today: date | None = None) ->
         "days_in_month": days,
         "days_elapsed": elapsed,
         "categories": categories,
-        "transactions": [transaction_dict(t) for t in txns],
+        "transactions": _month_entries(db, month),
         "trend": trend,
     }
 
 
 # ── transactions ───────────────────────────────────────────────────────────
 
+def _lines(db: Session, kind: str, cents: int, category: LedgerAccount | None) -> list:
+    money = _default_account(db)
+    if kind == "income":
+        return [(money, cents), (ledger.require_account(db, "Income:Other"), -cents)]
+    return [(category or ledger.uncategorized(db), cents), (money, -cents)]
+
+
 def add_transaction(db: Session, *, amount: float, kind: str = "expense", description: str = "",
                     category_id: int | None = None, day: str | None = None,
                     source: str = "manual") -> dict:
+    ensure_categories(db)
     if kind not in KINDS:
         raise BudgetError("bad_request", "Kind must be expense or income.")
-    t = BudgetTransaction(
-        kind=kind, amount_cents=to_cents(amount), description=description.strip()[:200],
-        category_id=None if kind == "income" else _category(db, category_id),
-        date_str=parse_day(day), source=source if source in ("manual", "receipt") else "manual",
-    )
-    db.add(t)
-    db.commit()
-    db.refresh(t)
-    return transaction_dict(t)
+    cents = to_cents(amount)
+    category = None if kind == "income" else _category(db, category_id)
+    entry = ledger.post(db, day=parse_day(day), memo=description, lines=_lines(db, kind, cents, category),
+                        source=source if source in ("manual", "receipt") else "manual")
+    return _view(db, entry)
+
+
+def _live(db: Session, txn_id: int) -> tuple[LedgerEntry, dict]:
+    entry = ledger.live_entry_for(db, txn_id)
+    view = _view(db, entry) if entry else None
+    if not entry or not view:
+        raise BudgetError("not_found", "That entry doesn't exist any more.")
+    return entry, view
 
 
 def update_transaction(db: Session, txn_id: int, changes: dict) -> dict:
-    t = db.get(BudgetTransaction, txn_id)
-    if not t:
-        raise BudgetError("not_found", "That entry doesn't exist any more.")
-    if "kind" in changes:
-        if changes["kind"] not in KINDS:
-            raise BudgetError("bad_request", "Kind must be expense or income.")
-        t.kind = changes["kind"]
-    if "amount" in changes:
-        t.amount_cents = to_cents(changes["amount"])
-    if "description" in changes:
-        t.description = (changes["description"] or "").strip()[:200]
-    if "category_id" in changes:
-        t.category_id = _category(db, changes["category_id"])
-    if "date" in changes:
-        t.date_str = parse_day(changes["date"])
-    if t.kind == "income":
-        t.category_id = None
+    """Edit = reverse the current version and post the corrected one (same transaction id)."""
+    entry, view = _live(db, txn_id)
+    kind = changes.get("kind", view["kind"])
+    if kind not in KINDS:
+        raise BudgetError("bad_request", "Kind must be expense or income.")
+    cents = to_cents(changes["amount"]) if "amount" in changes else to_cents(view["amount"])
+    description = (changes["description"] or "") if "description" in changes else view["description"]
+    day = parse_day(changes["date"]) if "date" in changes else view["date"]
+    category_id = changes["category_id"] if "category_id" in changes else view["category_id"]
+    category = None if kind == "income" else _category(db, category_id)
+    lines = _lines(db, kind, cents, category)
+    ledger.reverse(db, entry.id, commit=False)
+    new = ledger.post(db, day=day, memo=description.strip()[:200], lines=lines, source=entry.source,
+                      item=entry.item, root_id=entry.root_id or entry.id, commit=False)
     db.commit()
-    db.refresh(t)
-    return transaction_dict(t)
+    return _view(db, new)
 
 
 def delete_transaction(db: Session, txn_id: int) -> None:
-    t = db.get(BudgetTransaction, txn_id)
-    if not t:
-        raise BudgetError("not_found", "That entry doesn't exist any more.")
-    db.delete(t)
-    db.commit()
+    """Delete = reverse: the entry stays in history, marked as undone."""
+    entry, _ = _live(db, txn_id)
+    ledger.reverse(db, entry.id)
 
 
 # ── categories ─────────────────────────────────────────────────────────────
@@ -243,9 +237,13 @@ def _clean_name(db: Session, name: str, skip_id: int | None = None) -> str:
     name = (name or "").strip()[:40]
     if not name:
         raise BudgetError("bad_request", "Give the category a name.")
-    clash = db.query(BudgetCategory).filter(func.lower(BudgetCategory.name) == name.lower()).first()
+    if ":" in name:
+        raise BudgetError("bad_request", "A category name can't contain ':'.")
+    clash = (db.query(LedgerAccount)
+             .filter(func.lower(LedgerAccount.name) == f"expenses:{name}".lower(),
+                     LedgerAccount.hidden.is_(False)).first())
     if clash and clash.id != skip_id:
-        raise BudgetError("conflict", f"There's already a {clash.name} category.")
+        raise BudgetError("conflict", f"There's already a {ledger.short_name(clash)} category.")
     return name
 
 
@@ -258,38 +256,37 @@ def _limit_cents(limit: float | None) -> int:
 
 def add_category(db: Session, *, name: str, icon: str = "", limit: float = 0) -> dict:
     ensure_categories(db)
-    last = db.query(func.max(BudgetCategory.sort)).scalar() or 0
-    c = BudgetCategory(name=_clean_name(db, name), icon=(icon or "").strip()[:8],
-                       limit_cents=_limit_cents(limit), sort=last + 1)
-    db.add(c)
+    acct = ledger.add_account(db, f"Expenses:{_clean_name(db, name)}", icon=icon, commit=False)
+    cents = _limit_cents(limit)
+    if cents:
+        ledger.set_budget(db, acct, cents, commit=False)
     db.commit()
-    db.refresh(c)
-    return category_dict(c)
+    db.refresh(acct)
+    return category_dict(db, acct)
 
 
 def update_category(db: Session, cat_id: int, changes: dict) -> dict:
-    c = db.get(BudgetCategory, cat_id)
-    if not c:
-        raise BudgetError("not_found", "That category doesn't exist any more.")
+    c = _category(db, cat_id)
     if "name" in changes:
-        c.name = _clean_name(db, changes["name"], skip_id=c.id)
+        c.name = f"Expenses:{_clean_name(db, changes['name'], skip_id=c.id)}"
     if "icon" in changes:
         c.icon = (changes["icon"] or "").strip()[:8]
     if "limit" in changes:
-        c.limit_cents = _limit_cents(changes["limit"])
+        ledger.set_budget(db, c, _limit_cents(changes["limit"]), changes.get("from_month"), commit=False)
     db.commit()
     db.refresh(c)
-    return category_dict(c)
+    return category_dict(db, c)
 
 
 def delete_category(db: Session, cat_id: int) -> None:
-    """Delete a category; its expenses stay, as Uncategorized."""
-    c = db.get(BudgetCategory, cat_id)
-    if not c:
-        raise BudgetError("not_found", "That category doesn't exist any more.")
-    db.query(BudgetTransaction).filter(BudgetTransaction.category_id == cat_id) \
-        .update({BudgetTransaction.category_id: None})
-    db.delete(c)
+    """Delete a category; its expenses stay (history is append-only), shown as Uncategorized."""
+    c = _category(db, cat_id)
+    db.query(LedgerBudget).filter(LedgerBudget.account_id == c.id).delete()
+    if db.query(LedgerPosting.id).filter(LedgerPosting.account_id == c.id).first():
+        c.hidden = True
+        c.name = f"{c.name}~deleted-{c.id}"      # frees the name for a new category
+    else:
+        db.delete(c)
     db.commit()
 
 
@@ -297,16 +294,13 @@ def delete_category(db: Session, cat_id: int) -> None:
 
 def export_csv(db: Session, month: str | None = None) -> str:
     month = parse_month(month)
-    names = {c.id: c.name for c in db.query(BudgetCategory).all()}
-    txns = (db.query(BudgetTransaction)
-            .filter(BudgetTransaction.date_str.like(f"{month}-%"))
-            .order_by(BudgetTransaction.date_str, BudgetTransaction.id).all())
+    names = {a.id: ledger.short_name(a) for a in db.query(LedgerAccount).filter(LedgerAccount.type == "expense")}
     out = io.StringIO()
     w = csv.writer(out)
     w.writerow(["Date", "Type", "Category", "Description", "Amount"])
-    for t in txns:
-        w.writerow([t.date_str, t.kind, names.get(t.category_id, "") if t.kind == "expense" else "",
-                    _csv_safe(t.description), f"{dollars(t.amount_cents):.2f}"])
+    for t in _month_entries(db, month, newest_first=False):
+        w.writerow([t["date"], t["kind"], names.get(t["category_id"], "") if t["kind"] == "expense" else "",
+                    _csv_safe(t["description"]), f"{t['amount']:.2f}"])
     return out.getvalue()
 
 

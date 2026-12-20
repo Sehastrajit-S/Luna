@@ -49,6 +49,13 @@ TOOL_GROUPS: tuple[tuple[re.Pattern, tuple[str, ...]], ...] = tuple(
          ("get_volume", "set_volume", "mute_audio", "unmute_audio", "get_brightness", "set_brightness",
           "lock_screen", "turn_off_display", "sleep_system", "get_clipboard", "set_clipboard", "get_system_info")),
         (r"\b(?:dashboard|infra(?:structure)?|server(?:'s)?\s+screen)\b", ("server_screen",)),
+        # Money: the user's ledger and budgets (services/ledger_tools.py).
+        (r"\b(?:spent|spend(?:ing)?|paid|pay(?:ing)?|bought|expenses?|budgets?|income|salary|pension|"
+         r"earned|received|refund|withdr[ae]w|transfer(?:red)?|balances?|savings|saved|money|cash|bank|"
+         r"rupees?|rs\.?|inr|bucks|dollars?|categor(?:y|ies)|ledger|undo\s+(?:that|it|the\s+last))\b|[₹$€£]\s?\d",
+         ("expenses_record", "ledger_income", "ledger_transfer", "ledger_undo", "ledger_add_account",
+          "ledger_opening_balance", "budget_set", "budget_status", "ledger_report", "ledger_balances",
+          "ledger_entries")),
         (r"\b(?:audio|speakers?|headphones?|headset|realtek|output\s+device|bathroom)\b", ("switch_audio",)),
         (r"\b(?:previous|last)\s+(?:song|track)\b|\bgo\s+back\b", ("spotify_prev",)),
         (r"\bapps?\b|\bapplications?\b|\bprograms?\b", ("list_apps",)),
