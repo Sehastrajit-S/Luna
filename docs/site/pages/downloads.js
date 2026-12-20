@@ -1,224 +1,152 @@
+import Head from 'next/head';
 import Link from 'next/link';
-import DocsLayout from '../components/DocsLayout';
-import { Callout, CodeFile, NextSteps } from '../components/Docs';
-import DownloadButton, { DOWNLOADS, INSTALL_COMMANDS } from '../components/DownloadButton';
+import { useEffect, useState } from 'react';
+import { useRouter } from 'next/router';
+import PlatformIcon from '../components/PlatformIcon';
+import { detectPlatform, INSTALL_COMMANDS } from '../components/DownloadButton';
 
-const repoUrl = 'https://github.com/Sehastrajit-S/Luna';
-const releasesUrl = `${repoUrl}/releases/latest`;
-
-const toc = [
-  { id: 'quick', label: 'Quick install' },
-  { id: 'desktop', label: 'Desktop' },
-  { id: 'mobile', label: 'Mobile' },
-  { id: 'web', label: 'Web and Docker' },
-  { id: 'developer', label: 'Developer tools' },
-  { id: 'source', label: 'Source install' },
+const RELEASES = 'https://github.com/Sehastrajit-S/Luna/releases/latest';
+const PLATFORMS = [
+  { id: 'windows', label: 'Windows', icon: 'windows', detail: 'Windows 10 / 11 · 64-bit' },
+  { id: 'mac', label: 'macOS', icon: 'apple', detail: 'Apple silicon and Intel' },
+  { id: 'linux', label: 'Linux', icon: 'linux', detail: 'AppImage · x64 and ARM64' },
+  { id: 'android', label: 'Android', icon: 'android', detail: 'Phones and tablets · APK' },
+  { id: 'ios', label: 'iPhone / iPad', icon: 'apple', detail: 'Use Luna in Safari' },
 ];
 
-const platforms = [
-  {
-    name: 'Windows',
-    status: 'Packaged',
-    device: 'Windows 10/11 x64',
-    download: 'Luna-Setup.exe',
-    href: DOWNLOADS.windows.href,
-    notes: 'The full desktop app: local or remote server, push-to-talk voice, meeting mode, tray and desktop automation.',
-  },
-  {
-    name: 'macOS',
-    status: 'DMG',
-    device: 'Apple silicon or Intel',
-    download: 'Luna-macos-arm64.dmg (Intel: Luna-macos-x64.dmg)',
-    href: DOWNLOADS.mac.href,
-    notes: 'Not signed yet: right-click the app and choose Open the first time. Everything else is set up on first launch.',
-  },
-  {
-    name: 'Linux',
-    status: 'AppImage',
-    device: 'x64 and arm64',
-    download: 'Luna-linux-x86_64.AppImage (also arm64)',
-    href: DOWNLOADS.linux.href,
-    notes: 'Make it executable and run it. For a headless server, use the Docker image or the server zip.',
-  },
-  {
-    name: 'Android',
-    status: 'APK',
-    device: 'Android phones and tablets',
-    download: 'Luna-android.apk',
-    href: DOWNLOADS.android.href,
-    notes: 'Install the APK, then point it at your server over Tailscale. Obtainium can keep it updated. Or just open Luna in the phone browser.',
-  },
-  {
-    name: 'iPhone / iPad',
-    status: 'Simulator',
-    device: 'iOS and iPadOS',
-    download: 'iOS simulator build or signed local build',
-    href: '#mobile',
-    notes: 'The repo can produce an iOS simulator package. Real devices require Apple signing.',
-  },
-  {
-    name: 'Browser',
-    status: 'Supported',
-    device: 'Desktop, tablet, phone, LAN devices',
-    download: 'Open your Luna address',
-    href: '#web',
-    notes: 'Any browser works, with a phone layout on small screens. Reach your server from anywhere over Tailscale.',
-  },
-  {
-    name: 'VS Code',
-    status: 'Extension',
-    device: 'VS Code on desktop',
-    download: 'VSIX extension',
-    href: `${repoUrl}/tree/main/interfaces/vscode`,
-    notes: 'Connects to the Luna server on the same computer and shares its conversation context.',
-  },
-];
-
-function DownloadCard({ item }) {
-  return (
-    <a className="download-card" href={item.href}>
-      <div className="download-card-top">
-        <h3>{item.name}</h3>
-        <span>{item.status}</span>
-      </div>
-      <p className="download-device">{item.device}</p>
-      <p>{item.notes}</p>
-      <strong>{item.download}</strong>
-    </a>
-  );
+function findAsset(assets, platform, arch) {
+  const patterns = {
+    windows: /^Luna-Setup(?:-[\d.]+)?\.exe$/i,
+    mac: new RegExp(`^Luna-(?:[\\d.]+-)?macos-${arch}\\.dmg$`, 'i'),
+    linux: new RegExp(`^Luna-(?:[\\d.]+-)?linux-${arch === 'x64' ? '(x64|x86_64)' : 'arm64'}\\.AppImage$`, 'i'),
+    android: /^Luna-(?:[\d.]+-)?android\.apk$/i,
+  };
+  return assets.find(asset => patterns[platform]?.test(asset.name)
+    && asset.browser_download_url?.startsWith('https://github.com/Sehastrajit-S/Luna/releases/download/'));
 }
 
 export default function Downloads() {
+  const router = useRouter();
+  const [platform, setPlatform] = useState('windows');
+  const [arch, setArch] = useState('arm64');
+  const [method, setMethod] = useState('installer');
+  const [release, setRelease] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [copied, setCopied] = useState(false);
+  const [copyError, setCopyError] = useState(false);
+  const [retry, setRetry] = useState(0);
+
+  useEffect(() => {
+    if (!router.isReady) return;
+    const requested = router.query.platform;
+    const detected = PLATFORMS.some(item => item.id === requested) ? requested : detectPlatform();
+    if (detected) { setPlatform(detected); setArch(detected === 'mac' ? 'arm64' : 'x64'); }
+  }, [router.isReady, router.query.platform]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 10000);
+    setLoading(true);
+    fetch('https://api.github.com/repos/Sehastrajit-S/Luna/releases/latest', { signal: controller.signal })
+      .then(response => { if (!response.ok) throw new Error('Release unavailable'); return response.json(); })
+      .then(data => { if (!Array.isArray(data.assets)) throw new Error('No release assets'); setRelease(data); })
+      .catch(() => setRelease(null))
+      .finally(() => { clearTimeout(timeout); setLoading(false); });
+    return () => { clearTimeout(timeout); controller.abort(); };
+  }, [retry]);
+
+  const selected = PLATFORMS.find(item => item.id === platform);
+  const desktop = ['windows', 'mac', 'linux'].includes(platform);
+  const asset = findAsset(release?.assets || [], platform, arch);
+  const command = platform === 'windows' ? INSTALL_COMMANDS.windows : INSTALL_COMMANDS.unix;
+
+  function choosePlatform(id) {
+    setPlatform(id);
+    setArch(id === 'mac' ? 'arm64' : 'x64');
+    setCopied(false);
+    setCopyError(false);
+  }
+
+  async function copy() {
+    try { await navigator.clipboard.writeText(command); setCopied(true); setCopyError(false); }
+    catch { setCopyError(true); }
+  }
+
   return (
-    <DocsLayout
-      title="Downloads"
-      description="Download Luna for Windows, macOS, Linux and Android, or run it with Docker. Free and open source."
-      toc={toc}
-    >
-      <section>
-        <p>
-          Every release publishes desktop apps for Windows, macOS and Linux, an Android APK, an iOS simulator
-          build, a server zip, and a container image, with SHA-256 checksums and build provenance. Not sure which you need? Start with <Link href="/setup">Setup</Link>.
-        </p>
-        <p>
-          <a className="docs-inline-button" href={releasesUrl} target="_blank" rel="noopener noreferrer">
-            Open Latest Release
-          </a>
-          <a className="docs-inline-button secondary" href={repoUrl} target="_blank" rel="noopener noreferrer">
-            View Repository
-          </a>
-        </p>
-      </section>
-
-      <section>
-        <h2 id="quick">Quick install</h2>
-        <p><DownloadButton className="docs-inline-button" fallbackHref="#desktop" /></p>
-        <p>
-          The desktop app is all you need: on first launch it downloads its own copy of Python and Luna's
-          libraries (a few minutes, once), then starts. No Python install, no terminal.
-        </p>
-        <CodeFile label="or from a terminal">
-          <pre><code>{`# macOS / Linux (starts the Docker server instead if Docker is running)
-${INSTALL_COMMANDS.unix}
-
-# Windows (PowerShell)
-${INSTALL_COMMANDS.windows}`}</code></pre>
-        </CodeFile>
-        <p>
-          Android: add Luna to{' '}
-          <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/Sehastrajit-S/Luna" target="_blank" rel="noopener noreferrer">Obtainium</a>{' '}
-          to get updates automatically.
-        </p>
-      </section>
-
-      <section>
-        <h2 id="desktop">Desktop</h2>
-        <div className="download-grid">
-          {platforms.slice(0, 3).map((item) => <DownloadCard key={item.name} item={item} />)}
+    <div className="dl-page">
+      <Head>
+        <title>Download Luna — your AI, your device</title>
+        <meta name="description" content="Choose your platform, then download Luna or install with one terminal command. Setup runs automatically." />
+        <link rel="canonical" href="https://www.luna-ai-engine.com/downloads" />
+      </Head>
+      <nav className="site-nav" aria-label="Main navigation">
+        <div className="site-nav-inner">
+          <Link href="/" className="site-nav-brand" aria-label="Luna home"><img src="/images/icon-512.png" alt="" width={26} height={26} /><span className="site-nav-logo">Luna</span></Link>
+          <div className="site-nav-links">
+            <a href="https://github.com/Sehastrajit-S/Luna" className="site-nav-link">GitHub</a>
+            <Link href="/getting-started" className="site-nav-link">Docs</Link>
+            <Link href="/downloads" className="site-nav-cta" aria-current="page">Downloads</Link>
+          </div>
         </div>
-
-        <Callout type="info" title="Full desktop features">
-          <p>
-            Push-to-talk, tray controls and OS automation need the desktop app. It starts a local server
-            for you, or connects to one on another computer over Tailscale. The installer isn't code-signed
-            yet, so Windows SmartScreen asks once: More info → Run anyway.
-          </p>
-        </Callout>
-      </section>
-
-      <section>
-        <h2 id="mobile">Mobile</h2>
-        <div className="download-grid">
-          {platforms.slice(3, 5).map((item) => <DownloadCard key={item.name} item={item} />)}
-        </div>
-
-        <CodeFile label="build mobile locally">
-          <pre><code>{`npm install
-npm run build:mobile       # builds the web UI and syncs it into interfaces/mobile
-# then open interfaces/mobile/android in Android Studio, or interfaces/mobile/ios in Xcode`}</code></pre>
-        </CodeFile>
-      </section>
-
-      <section>
-        <h2 id="web">Web and Docker</h2>
-        <div className="download-grid">
-          <DownloadCard item={platforms[5]} />
-        </div>
-
-        <CodeFile label="browser UI">
-          <pre><code>{`npm run web
-# Open http://localhost:8899`}</code></pre>
-        </CodeFile>
-
-        <CodeFile label="Docker">
-          <pre><code>{`docker run -d --name luna --restart unless-stopped \\
-  -p 127.0.0.1:8899:8899 -v luna_data:/app/data \\
-  ghcr.io/sehastrajit-s/luna:latest
-# Open http://localhost:8899`}</code></pre>
-        </CodeFile>
-        <p>Compose files for Ollama, GPU, cloud-only and business setups are on <Link href="/docker">Docker</Link>. To open Luna on your phone, see <Link href="/setup#remote">Remote over Tailscale</Link>.</p>
-      </section>
-
-      <section>
-        <h2 id="developer">Developer tools</h2>
-        <div className="download-grid">
-          <DownloadCard item={platforms[6]} />
-        </div>
-
-        <CodeFile label="Luna CLI (Node.js 18+)">
-          <pre><code>{`npm i -g github:Sehastrajit-S/Luna
-luna setup`}</code></pre>
-        </CodeFile>
-
-        <CodeFile label="VS Code extension">
-          <pre><code>{`cd interfaces/vscode
-npm install
-npm run compile
-npx vsce package`}</code></pre>
-        </CodeFile>
-      </section>
-
-      <section>
-        <h2 id="source">Source install</h2>
-        <p>
-          Source install is the universal fallback for Windows, macOS, and Linux.
-          It is also the best path if you want to develop Luna or build your own packages.
-        </p>
-
-        <CodeFile label="terminal">
-          <pre><code>{`git clone https://github.com/Sehastrajit-S/Luna.git
-cd Luna
-npm install
-npm run setup
-npm run web       # http://localhost:8899`}</code></pre>
-        </CodeFile>
-      </section>
-
-      <NextSteps items={[
-        { href: '/setup', label: 'Setup', title: 'Local & Remote', desc: 'Set up the server and connect your devices.' },
-        { href: '/environment', label: 'Config', title: 'Environment', desc: 'Set models, providers, auth, and integrations.' },
-        { href: '/troubleshooting', label: 'Help', title: 'Troubleshooting', desc: 'Fix install, backend, and model issues.' },
-      ]} />
-    </DocsLayout>
+      </nav>
+      <main className="dl-main">
+        <header className="dl-heading">
+          <span className="dl-eyebrow">FREE & OPEN SOURCE</span>
+          <h1>A little more Luna.<br /><span>On your device.</span></h1>
+          <p>Pick your platform. Choose how to install. We’ll handle the setup.</p>
+        </header>
+        <section className="dl-picker" aria-label="Install Luna">
+          <fieldset className="dl-platforms">
+            <legend><span>01</span> Choose your platform</legend>
+            <div className="dl-platform-grid">
+              {PLATFORMS.map(item => (
+                <button key={item.id} type="button" aria-pressed={platform === item.id} onClick={() => choosePlatform(item.id)}>
+                  <PlatformIcon name={item.icon} size={25} /><span>{item.label}</span>
+                </button>
+              ))}
+            </div>
+          </fieldset>
+          <section className="dl-install" aria-labelledby="dl-method-heading">
+            <div className="dl-install-head">
+              <h2 id="dl-method-heading"><span>02</span> {desktop ? 'Choose how to install' : `Get Luna on ${selected.label}`}</h2>
+              {(platform === 'mac' || platform === 'linux') && (
+                <label className="dl-architecture">{platform === 'mac' ? 'Mac chip' : 'Architecture'}
+                  <select value={arch} onChange={event => { setArch(event.target.value); setCopied(false); }}>
+                    {platform === 'mac' ? <><option value="arm64">Apple silicon</option><option value="x64">Intel</option></> : <><option value="x64">x64</option><option value="arm64">ARM64</option></>}
+                  </select>
+                </label>
+              )}
+            </div>
+            {desktop && <div className="dl-methods" role="group" aria-label="Installation method">
+              <button type="button" aria-pressed={method === 'installer'} onClick={() => { setMethod('installer'); setCopied(false); }}>Download installer</button>
+              <button type="button" aria-pressed={method === 'terminal'} onClick={() => { setMethod('terminal'); setCopied(false); }}>Terminal command</button>
+            </div>}
+            {platform === 'ios' ? (
+              <div className="dl-content"><h3>Your Luna, on the go.</h3><p>Open your Luna server in Safari. Tap Share, then Add to Home Screen.</p><Link href="/setup#remote" className="dl-primary">Connect your iPhone or iPad</Link><small>A Luna server on another computer is required.</small></div>
+            ) : desktop && method === 'terminal' ? (
+              <div className="dl-content" key={`${platform}-terminal`}>
+                <h3>One command. Ready to go.</h3>
+                <p>Paste this into {platform === 'windows' ? 'PowerShell' : 'Terminal'}. It installs Luna and opens it for you.</p>
+                <div className="dl-command"><code>{command}</code><button type="button" onClick={copy}>{copied ? 'Copied!' : 'Copy command'}</button></div>
+                <span className="dl-copy-status" role="status">{copyError ? 'Select the command above and copy it manually.' : copied ? 'Command copied to clipboard.' : ''}</span>
+                {platform !== 'windows' && <small>With Docker running, this starts the Luna server instead. <Link href="/docker">Docker details</Link></small>}
+              </div>
+            ) : (
+              <div className="dl-content" key={`${platform}-${arch}-installer`}>
+                <div className="dl-app-mark"><img src="/images/icon-512.png" alt="" width={46} height={46} /><div><h3>Luna for {selected.label}</h3><p>{selected.detail}</p></div></div>
+                {loading ? <button type="button" className="dl-primary" disabled>Finding latest release…</button>
+                  : asset ? <a className="dl-primary" href={asset.browser_download_url}>Download for {selected.label}<span aria-hidden="true">↓</span></a>
+                  : <div className="dl-unavailable"><p>{release ? 'This build is not in the latest release yet.' : 'We couldn’t load the latest release.'}</p><a href={RELEASES} className="dl-primary">View releases on GitHub</a><button type="button" className="dl-retry" onClick={() => setRetry(value => value + 1)}>Check again</button></div>}
+                {asset && <small>{release.tag_name} · {asset.name} · {Math.round(asset.size / 1024 / 1024)} MB</small>}
+                <p className="dl-next">{platform === 'android' ? 'Install the APK, then connect to your Luna server.' : 'Open Luna after installation. Python, libraries, and model setup are handled in the app.'}</p>
+              </div>
+            )}
+            <noscript><a href={RELEASES}>Download the latest release on GitHub</a></noscript>
+          </section>
+        </section>
+        <div className="dl-help"><span>Need a hand? <Link href="/setup">Setup guide</Link></span><span>Running a server? <Link href="/docker">Docker</Link></span><a href={RELEASES}>All releases</a></div>
+        <footer className="dl-footer">Your machine. Your models. Your Luna.</footer>
+      </main>
+    </div>
   );
 }

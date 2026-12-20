@@ -80,7 +80,7 @@ export default function Workflow() {
         <title>Workflow — L.U.N.A.</title>
         <meta name="description" content="How L.U.N.A. works: input, context assembly, LLM inference, tool execution, memory, and privacy." />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <link rel="icon" href="/images/logo.svg" type="image/svg+xml" />
+        <link rel="icon" href="/images/icon-512.png" type="image/png" />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
@@ -129,7 +129,7 @@ export default function Workflow() {
         <nav className="site-nav" aria-label="Main navigation">
           <div className="site-nav-inner">
             <Link href="/" className="site-nav-brand" aria-label="L.U.N.A. home">
-              <img src="/images/logo.svg" alt="" width={26} height={26} />
+              <img src="/images/icon-512.png" alt="" width={26} height={26} />
               <span className="site-nav-logo">L.U.N.A.</span>
             </Link>
             <div className="site-nav-links">
@@ -138,8 +138,8 @@ export default function Workflow() {
               </a>
               <div className="site-nav-divider" aria-hidden="true" />
               <Link href="/" className="site-nav-link"><span>Home</span></Link>
+              <Link href="/getting-started" className="site-nav-link">Docs</Link>
               <Link href="/downloads" className="site-nav-cta">Downloads</Link>
-              <Link href="/getting-started" className="site-nav-cta">Docs →</Link>
             </div>
           </div>
         </nav>
@@ -220,7 +220,7 @@ export default function Workflow() {
         <footer className="lp-footer" style={{ background: '#030306', position: 'relative', zIndex: 2 }}>
           <div className="lp-footer-inner">
             <div className="lp-footer-brand">
-              <img src="/images/logo.svg" alt="" width={22} height={22} />
+              <img src="/images/icon-512.png" alt="" width={22} height={22} />
               <div className="lp-footer-brand-text">
                 <span className="lp-footer-name">L.U.N.A.</span>
                 <span className="lp-footer-tagline">Large Unified Nexus Mind AI</span>

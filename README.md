@@ -33,7 +33,7 @@
 Luna is an open-source, self-hosted AI assistant and agent engine, a private alternative to hosted chatbots. Chat with it or talk to it, hand it your files, let it take meeting notes, search the web and write documents, and keep everything on hardware you own. It runs local LLMs through Ollama out of the box, or any cloud model you choose: Claude, Gemini, OpenAI, Groq, Mistral and more.
 
 - **Private by default.** Inference runs locally through Ollama. Memory, chats and files stay in your own SQLite database.
-- **Any model.** One line in `.env` switches between Ollama, Claude, Gemini, Groq, Mistral, Cohere, NVIDIA NIM or any OpenAI-compatible endpoint.
+- **Any model.** Choose your provider in Settings → AI model: Ollama, Claude, Gemini, Groq, Mistral, Cohere, NVIDIA NIM or any OpenAI-compatible endpoint.
 - **Remembers you.** Facts and preferences carry over between conversations.
 - **Works with your files.** Attach PDFs, Word, Excel, slides, images or code. Everything you share, and everything Luna makes, lands in the Library.
 - **Extend it in plain text.** A skill is a folder with a short JSON file and a Markdown file. No Python needed.
@@ -53,7 +53,11 @@ Luna is an open-source, self-hosted AI assistant and agent engine, a private alt
 
 The desktop apps set themselves up on first launch (no Python install needed) and run a local server, or connect to one on another computer.
 
+**No commands or file edits:** download the installer, open Luna, and follow the welcome screen. For local chat, use **Get Ollama** to install its desktop app, then return to Luna and click **Download local model**. For a cloud model, choose **Use a cloud provider** and save your provider and API key in Settings. Luna installs its own Python, libraries, and browser automatically. Internet access is needed for the first download.
+
 **One-line install**
+
+Choose either the downloaded installer above or one terminal command below. Both install Luna and handle first-launch setup; you do not need to use both.
 
 macOS / Linux (Terminal):
 
@@ -79,8 +83,7 @@ Open http://localhost:8899, then pick a model in **Settings → AI model** (a lo
 
 ```bash
 git clone https://github.com/Sehastrajit-S/Luna.git && cd Luna
-npm install
-npm run setup             # picks a model, installs dependencies, writes .env
+npm run setup             # asks a few questions, installs dependencies, writes configuration
 npm run web               # opens Luna at http://localhost:8899
 ```
 

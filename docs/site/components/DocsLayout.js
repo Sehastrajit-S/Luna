@@ -159,7 +159,7 @@ export default function DocsLayout({ title, description, toc, children }) {
         <meta name="twitter:description" content={description} />
         <meta name="twitter:image" content={`${SITE_URL}/images/og.png`} />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <link rel="icon" href="/images/logo.svg" type="image/svg+xml" />
+        <link rel="icon" href="/images/icon-512.png" type="image/png" />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -172,7 +172,7 @@ export default function DocsLayout({ title, description, toc, children }) {
           <div className="docs-topbar-inner">
             <div className="docs-topbar-left">
               <Link href="/" className="docs-topbar-brand">
-                <img src="/images/logo.svg" alt="" width={22} height={22} />
+                <img src="/images/icon-512.png" alt="" width={22} height={22} />
                 <span className="docs-topbar-logo">L.U.N.A.</span>
               </Link>
               <div className="docs-topbar-sep" />
@@ -191,8 +191,8 @@ export default function DocsLayout({ title, description, toc, children }) {
               <a href="https://github.com/Sehastrajit-S/Luna" target="_blank" rel="noopener noreferrer" className="docs-topbar-link">
                 <GitHubIcon /> GitHub
               </a>
+              <Link href="/" className="docs-topbar-link">Home</Link>
               <Link href="/downloads" className="docs-topbar-cta">Downloads</Link>
-              <Link href="/" className="docs-topbar-cta">← Home</Link>
             </div>
           </div>
         </header>

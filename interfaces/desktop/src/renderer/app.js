@@ -42,6 +42,7 @@ window.addEventListener('keydown', e => {
 })
 
 function openSettingsView() {
+  window.lunaLeaveVoice?.()
   showView(viewSettings)
   window.loadSettingsView?.()
 }

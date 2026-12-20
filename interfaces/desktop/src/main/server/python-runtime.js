@@ -47,8 +47,13 @@ function paths() {
       UV_CACHE_DIR: path.join(base, 'uv-cache'),
       UV_NO_CONFIG: '1',
       UV_PYTHON_PREFERENCE: 'only-managed',
+      PLAYWRIGHT_BROWSERS_PATH: browserPath(),
     },
   }
+}
+
+function browserPath() {
+  return path.join(app.getPath('userData'), 'browsers')
 }
 
 function requirementsHash(requirements) {
@@ -91,16 +96,15 @@ async function ensurePython({ root, requirements, onProgress = () => {} }) {
 
   const uv = uvBinary()
   if (!uv) {
-    logger.warn('uv is not bundled with this build; falling back to the system Python')
-    return sourcePython(root)
+    throw new Error('This installer is missing a required setup component. Download the latest Luna installer and open it again.')
   }
 
   const p = paths()
   const hash = requirementsHash(requirements)
   const stamp = readStamp(p.stamp)
-  if (stamp && stamp.requirements === hash && fs.existsSync(p.python)) return p.python
+  if (stamp && stamp.requirements === hash && stamp.browser_path === browserPath() && fs.existsSync(p.python)) return p.python
 
-  const total = 2
+  const total = 3
   if (!fs.existsSync(p.python)) {
     onProgress({ step: 1, total, title: 'Downloading Python', detail: 'One-time setup. This takes a minute.' })
     await runUv(uv, ['venv', '--python', PYTHON_VERSION, '--seed', p.venv], p.uvEnv,
@@ -111,8 +115,12 @@ async function ensurePython({ root, requirements, onProgress = () => {} }) {
   await runUv(uv, ['pip', 'install', '--python', p.python, '-r', requirements], p.uvEnv,
     line => onProgress({ step: 2, total, title: 'Installing Luna', detail: line }))
 
-  fs.writeFileSync(p.stamp, JSON.stringify({ requirements: hash, app: app.getVersion(), at: new Date().toISOString() }))
+  onProgress({ step: 3, total, title: 'Preparing web tools', detail: 'Downloading Luna’s private browser. No browser setup is needed.' })
+  await runUv(p.python, ['-m', 'playwright', 'install', 'chromium'], p.uvEnv,
+    line => onProgress({ step: 3, total, title: 'Preparing web tools', detail: line }))
+
+  fs.writeFileSync(p.stamp, JSON.stringify({ requirements: hash, browser: true, browser_path: browserPath(), app: app.getVersion(), at: new Date().toISOString() }))
   return p.python
 }
 
-module.exports = { ensurePython }
+module.exports = { ensurePython, browserPath }

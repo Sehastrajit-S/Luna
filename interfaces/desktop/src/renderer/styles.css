@@ -3254,3 +3254,12 @@ body.rail-hidden .mb-note { left: 24px; }
 @media (prefers-reduced-motion: reduce) { .voice-only.has-sphere.has-side > .vo-widget { animation: none; } }
 
 body:has(.window-controls:not([hidden])) .vo-side-close { right: 138px; }   /* clear of the desktop window buttons */
+/* The native dialog keeps first-launch setup keyboard accessible. */
+.model-setup { width: min(540px, calc(100vw - 32px)); padding: 30px; border: 1px solid #d4d4dc; border-radius: 20px; background: #fafafa; color: #202027; font: 15px/1.6 system-ui, sans-serif; }
+.model-setup::backdrop { background: rgb(15 12 25 / 55%); }
+.model-setup h1 { margin: 0 0 12px; font-size: 25px; }
+.model-setup-status { min-height: 64px; overflow-wrap: anywhere; }
+.model-setup-actions { display: grid; gap: 10px; margin-top: 20px; }
+.model-setup-actions button { padding: 12px 16px; border: 1px solid #d4d4dc; border-radius: 10px; background: #fff; color: #292434; font: inherit; cursor: pointer; }
+.model-setup-actions button:first-child { background: #6d28d9; color: #fff; border-color: #6d28d9; }
+.model-setup-actions button:disabled { opacity: .55; cursor: wait; }

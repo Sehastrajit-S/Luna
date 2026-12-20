@@ -30,7 +30,7 @@ const trayService = require('./services/tray-service')
 const updaterService = require('./services/updater-service')
 const connectionStore = require('./services/connection-store')
 
-const { ensurePython } = require('./server/python-runtime')
+const { ensurePython, browserPath } = require('./server/python-runtime')
 const { resolveDataPaths } = require('./server/data-paths')
 const setupWindow = require('./windows/setup-window')
 
@@ -61,7 +61,9 @@ function startLocalServer() {
             cwd: ROOT,
             pythonBin,
             scriptPath: path.join(ROOT, 'server', 'server.py'),
-            env: { LUNA_DATA_DIR: DATA_DIR, LUNA_ENV_FILE: ENV_PATH },
+            env: { LUNA_DATA_DIR: DATA_DIR, LUNA_ENV_FILE: ENV_PATH,
+              ...(app.isPackaged ? { PLAYWRIGHT_BROWSERS_PATH: browserPath() } : {}),
+            },
           })
         }
         // Open the window only once the server answers, so the first requests
@@ -69,7 +71,10 @@ function startLocalServer() {
         const healthy = await backend.waitUntilHealthy({
           onSlow: () => setupWindow.showProgress({ title: 'Starting Luna', detail: 'Loading the server. This takes a few seconds.' }),
         })
-        if (!healthy) logger.warn('Server did not answer its health check in time; opening the window anyway')
+        if (!healthy) {
+          backend.shutdown()
+          throw new Error('Luna could not start. Try again to restart setup.')
+        }
         resolve()
       } catch (error) {
         logger.error(`Local server setup failed: ${error.message}`)

@@ -1,8 +1,7 @@
 import Head from 'next/head';
 import Link from 'next/link';
 import { SITE_URL } from '../components/DocsLayout';
-import DownloadButton, { DOWNLOADS, INSTALL_COMMANDS } from '../components/DownloadButton';
-import PlatformIcon from '../components/PlatformIcon';
+import DownloadButton from '../components/DownloadButton';
 
 const GitHubIcon = () => (
   <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -101,16 +100,6 @@ const modelGroups = [
   { label: 'Or use the cloud', items: ['Claude', 'Gemini', 'OpenAI', 'Groq', 'Mistral', 'Cohere', 'NVIDIA NIM', 'OpenRouter'] },
 ];
 
-const platforms = [
-  { name: 'Windows', icon: 'windows', file: 'Installer (.exe)', href: DOWNLOADS.windows.href },
-  { name: 'macOS', icon: 'apple', file: 'Apple silicon · .dmg', href: DOWNLOADS.mac.href },
-  { name: 'macOS', icon: 'apple', file: 'Intel · .dmg', href: DOWNLOADS.mac.alt.href },
-  { name: 'Linux', icon: 'linux', file: 'x86_64 · AppImage', href: DOWNLOADS.linux.href },
-  { name: 'Android', icon: 'android', file: 'App (.apk)', href: DOWNLOADS.android.href },
-  { name: 'iPhone & iPad', icon: 'apple', file: 'Safari · Add to Home Screen', href: '/setup#remote' },
-  { name: 'Docker', icon: 'docker', file: 'Server + web UI, any OS', href: '/docker' },
-];
-
 const faqs = [
   { q: 'What is Luna?',
     a: 'Luna is a free, open-source AI assistant and agent engine that you run yourself. It chats, listens, remembers, writes meeting minutes, works with your files and connects to apps like GitHub, Google Workspace and Microsoft 365. Your conversations and files stay on your own hardware.' },
@@ -188,7 +177,7 @@ export default function Home() {
           dangerouslySetInnerHTML={{ __html: JSON.stringify(FAQ_JSON_LD) }}
         />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <link rel="icon" href="/images/logo.svg" type="image/svg+xml" />
+        <link rel="icon" href="/images/icon-512.png" type="image/png" />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
@@ -214,7 +203,7 @@ export default function Home() {
         <nav className="site-nav">
           <div className="site-nav-inner">
             <Link href="/" className="site-nav-brand" aria-label="Luna home">
-              <img src="/images/logo.svg" alt="" width={26} height={26} />
+              <img src="/images/icon-512.png" alt="" width={26} height={26} />
               <span className="site-nav-logo">Luna</span>
             </Link>
             <div className="site-nav-links">
@@ -223,8 +212,8 @@ export default function Home() {
               </a>
               <div className="site-nav-divider" aria-hidden="true" />
               <Link href="/workflow" className="site-nav-link"><span>Workflow</span></Link>
+              <Link href="/getting-started" className="site-nav-link">Docs</Link>
               <Link href="/downloads" className="site-nav-cta">Downloads</Link>
-              <Link href="/getting-started" className="site-nav-cta">Docs →</Link>
             </div>
           </div>
         </nav>
@@ -393,26 +382,9 @@ export default function Home() {
             <h2 id="download-h" className="lp-section-h2">Get Luna for every device.</h2>
             <p className="lp-section-sub">Free. Install it like any other app; Luna sets up everything else on first launch.</p>
             <div className="lp-download-hero">
-              <DownloadButton fallbackHref="#all-platforms" />
+              <DownloadButton />
             </div>
-            <div className="lp-platforms" id="all-platforms">
-              {platforms.map((p) => (
-                p.href.startsWith('http')
-                  ? <a key={p.href} href={p.href} className="lp-platform"><PlatformIcon name={p.icon} size={28} className="lp-platform-icon" /><span className="lp-platform-text"><strong>{p.name}</strong><span>{p.file}</span></span></a>
-                  : <Link key={p.href} href={p.href} className="lp-platform"><PlatformIcon name={p.icon} size={28} className="lp-platform-icon" /><span className="lp-platform-text"><strong>{p.name}</strong><span>{p.file}</span></span></Link>
-              ))}
-            </div>
-            <div className="lp-install-cmds">
-              <h3>Or install from a terminal</h3>
-              <p><span>macOS / Linux</span><code>{INSTALL_COMMANDS.unix}</code></p>
-              <p><span>Windows (PowerShell)</span><code>{INSTALL_COMMANDS.windows}</code></p>
-              <p className="lp-install-hint">With Docker running, the macOS/Linux command starts the Luna server instead. See <Link href="/docker">Docker</Link>.</p>
-            </div>
-            <p className="lp-download-note">
-              Android: get automatic updates with{' '}
-              <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/Sehastrajit-S/Luna" target="_blank" rel="noopener noreferrer">Obtainium</a>.
-              {' '}New to self-hosting? Follow the <Link href="/setup">step-by-step setup guide</Link>.
-            </p>
+            <p className="lp-download-note">Windows, macOS, Linux, Android, and iPhone. Pick your platform, then choose the installer or a terminal command.</p>
           </div>
         </section>
 
@@ -449,7 +421,7 @@ export default function Home() {
         <footer className="lp-footer">
           <div className="lp-footer-inner">
             <div className="lp-footer-brand">
-              <img src="/images/logo.svg" alt="Luna logo" width={22} height={22} />
+              <img src="/images/icon-512.png" alt="Luna logo" width={22} height={22} />
               <div className="lp-footer-brand-text">
                 <span className="lp-footer-name">Luna</span>
                 <span className="lp-footer-tagline">The open-source AI engine you own</span>
