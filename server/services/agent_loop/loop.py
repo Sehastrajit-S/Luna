@@ -70,12 +70,51 @@ class ToolOutcome:
     is_error: bool = False
 
 
+_MODEL_NOT_FOUND = re.compile(r"model ['\"]?([^'\"]+?)['\"]? not found", re.IGNORECASE)
+
+
+def _provider_detail(exc: Exception) -> str:
+    """The provider's own error text (Ollama answers {"error": "model 'x' not found"}), or ''."""
+    if isinstance(exc, httpx.HTTPStatusError):
+        try:
+            body = exc.response.json()
+        except ValueError:  # not JSON
+            try:
+                return exc.response.text.strip()[:300]
+            except httpx.ResponseNotRead:  # streamed body never read
+                return ""
+        except httpx.ResponseNotRead:
+            return ""
+        if isinstance(body, dict):
+            err = body.get("error")
+            if isinstance(err, dict):  # OpenAI-style {"error": {"message": ...}}
+                err = err.get("message")
+            return str(err or "").strip()
+        return ""
+    text = str(exc)
+    return text.split("Ollama error:", 1)[1].strip() if "Ollama error:" in text else ""
+
+
 def _model_error(exc: Exception) -> str:
-    """What went wrong with the model, and what to do when it simply isn't there (a new install, Ollama not running)."""
-    text = f"The model request failed: {exc}"
+    """What went wrong with the model, in one sentence the user can act on."""
     if isinstance(exc, (httpx.ConnectError, httpx.ConnectTimeout, ConnectionError)):
-        text += ". Luna can't reach an AI model: start Ollama, or choose another provider in Settings → AI model."
-    return text
+        return "Luna can't reach an AI model: start Ollama, or choose another provider in Settings → AI model."
+    detail = _provider_detail(exc)
+    missing = _MODEL_NOT_FOUND.search(detail)
+    if missing:
+        name = missing.group(1)
+        return (f"The model “{name}” isn't installed in Ollama. Run `ollama pull {name}`, "
+                "or pick an installed model in Settings → AI model.")
+    status = exc.response.status_code if isinstance(exc, httpx.HTTPStatusError) else None
+    if status in (401, 403):
+        return "The AI provider rejected Luna's API key. Check the key in Settings → AI model."
+    if status == 429:
+        return "The AI provider is rate limiting Luna. Wait a moment and try again."
+    if isinstance(exc, httpx.TimeoutException):
+        return "The AI model took too long to answer. Try again, or pick a smaller model in Settings → AI model."
+    if status is not None:
+        return f"The AI model returned an error ({status}{': ' + detail if detail else ''})."
+    return f"The model request failed: {detail or exc}"
 
 
 def _is_error(text: str) -> bool:
@@ -502,7 +541,7 @@ class AgentLoop:
         except Exception as e:
             logger.error("Agent loop failed: %s", e, exc_info=True)
             yield {"type": "error", "message": _model_error(e)}
-            final = AssistantTurn(content=f"I couldn't finish that: the model request failed ({e}).")
+            final = AssistantTurn(content=f"I couldn't finish that. {_model_error(e)}")
 
         text = format_luna_response(final.content or "")
         if self.saved:
