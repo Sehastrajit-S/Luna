@@ -20,10 +20,15 @@ def _b(description: str) -> dict:
     return {"type": "boolean", "description": description}
 
 
+def _num(description: str, **extra) -> dict:
+    return {"type": "number", "description": description, **extra}
+
+
 def _obj(properties: dict | None = None, required: tuple[str, ...] = ()) -> dict:
     return {"type": "object", "properties": properties or {}, "required": list(required)}
 
 
+_DAY = "Local date, format YYYY-MM-DD"
 _LOCAL_DT = "Local date and time, format YYYY-MM-DDTHH:MM (e.g. 2026-09-23T18:00)"
 _REPO = "GitHub repo as owner/name. Empty string uses the user's default repo"
 _PATH = "Path relative to the workspace root"
@@ -198,6 +203,56 @@ TOOL_SCHEMAS: dict[str, dict] = {
         "limit": _i("How many headlines, 1-20 (default 8)", minimum=1, maximum=20),
     }),
     "calculate": _obj({"expression": _s("Arithmetic expression, e.g. 17*23 or (1200*0.15)+40")}, ("expression",)),
+    # Money: Luna's double-entry ledger (services/ledger_tools.py, ported from Budget Buddy)
+    "expenses_record": _obj({
+        "amount": _num("How much was spent, in the user's currency", exclusiveMinimum=0),
+        "category": _s("An existing spending category, e.g. Groceries (the part after 'Expenses:')"),
+        "item": _s("What was bought, in a few plain words: 'milk', 'petrol'"),
+        "paid_from": _s("Account the money came from, e.g. 'Assets:HDFC Savings'. Omit for the usual account"),
+        "date": _s(f"Day it was spent. {_DAY}. Omit for today"),
+        "note": _s("Short note"),
+        "confirmed": _b("true only after the user said yes to a large amount"),
+    }, ("amount", "category")),
+    "ledger_income": _obj({
+        "amount": _num("How much came in", exclusiveMinimum=0),
+        "source": _s("Income account, e.g. 'Income:Salary', 'Income:Interest', 'Income:Other'"),
+        "into_account": _s("Account it landed in. Omit for the usual account"),
+        "date": _s(f"{_DAY}. Omit for today"), "note": _s("Short note"),
+        "confirmed": _b("true only after the user said yes to a large amount"),
+    }, ("amount", "source")),
+    "ledger_transfer": _obj({
+        "amount": _num("How much moved", exclusiveMinimum=0),
+        "from_account": _s("Full account name money left, e.g. 'Assets:HDFC Savings'"),
+        "to_account": _s("Full account name it went to, e.g. 'Assets:Cash' or 'Liabilities:HDFC Credit Card'"),
+        "date": _s(f"{_DAY}. Omit for today"), "note": _s("Short note"),
+        "confirmed": _b("true only after the user said yes to a large amount"),
+    }, ("amount", "from_account", "to_account")),
+    "ledger_undo": _obj({
+        "entry_id": _i("Entry to undo. Omit to undo the last entry from the last day"),
+        "entry_ids": {"type": "array", "items": {"type": "integer"}, "description": "Several entries to undo"},
+    }),
+    "ledger_add_account": _obj({
+        "name": _s("Full name with its type: 'Assets:HDFC Savings', 'Liabilities:Credit Card', 'Income:Rent', "
+                   "'Expenses:School Fees'"),
+        "opening_balance": _num("For a bank, cash, wallet, card or loan account: what is in it (or owed) today"),
+    }, ("name",)),
+    "ledger_opening_balance": _obj({
+        "account": _s("Money account, e.g. 'Assets:HDFC Savings'"),
+        "balance": _num("What is really in it (or owed on it) today"),
+    }, ("account", "balance")),
+    "budget_set": _obj({
+        "category": _s("Spending category, e.g. Groceries"),
+        "monthly": _num("Monthly limit. 0 removes the budget from that month on", minimum=0),
+        "from_month": _s("First month it applies, YYYY-MM. Omit for this month"),
+    }, ("category", "monthly")),
+    "budget_status": _obj({"month": _s("YYYY-MM. Omit for this month")}),
+    "ledger_report": _obj({"month": _s("YYYY-MM. Omit for this month")}),
+    "ledger_balances": _obj(),
+    "ledger_entries": _obj({
+        "month": _s("Only this month, YYYY-MM"),
+        "category": _s("Only this spending category"),
+        "limit": _i("How many, newest first (default 20, at most 50)", minimum=1, maximum=50),
+    }),
     "room_where_is": _obj({"thing": _s("The thing to find, e.g. keys, glasses, black bag")}, ("thing",)),
     "room_inventory": _obj({}),
     "room_changes": _obj({"minutes": _i("How far back to look, in minutes (default 120)")}),
@@ -284,6 +339,7 @@ READ_ONLY_TOOLS: frozenset[str] = frozenset({
     "list_apps", "list_open_apps", "project_read_file", "read_website", "luna_browser_read", "brief_messages", "web_search", "use_skill", "web_research", "deep_research", "dataset_search", "analyze_data", "work_briefing", "web_fetch", "browser_read",
     "workspace_read", "workspace_read_base64", "list_skills", "search_conversation", "search_past_conversations",
     "get_volume", "get_brightness", "get_clipboard", "get_system_info", "calculate", "daily_news", "compare_store_prices",
+    "budget_status", "ledger_report", "ledger_balances", "ledger_entries",
     "room_where_is", "room_changes", "room_near", "room_inventory",
     "github_list_repos", "github_list_issues", "github_list_prs", "github_get_pr", "github_summarize_user_pr",
     "slack_search_messages", "slack_channel_history", "jira_search_issues", "jira_get_issue",

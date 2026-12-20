@@ -208,6 +208,12 @@ async def _execute_tool_call(tc: dict, db: Session, conversation_id: int) -> str
                 return await asyncio.to_thread(room_answers.whats_near, str(args.get("thing", "")))
             return await asyncio.to_thread(room_answers.what_changed, int(args.get("minutes") or 120))
 
+        elif tool_name in ("expenses_record", "ledger_income", "ledger_transfer", "ledger_undo",
+                           "ledger_add_account", "ledger_opening_balance", "budget_set", "budget_status",
+                           "ledger_report", "ledger_balances", "ledger_entries"):
+            from server.services import ledger_tools
+            return await asyncio.to_thread(ledger_tools.run, tool_name, args, db)
+
         elif tool_name == "calculate":
             from server.services.calculator import calculate
             return calculate(str(args.get("expression", "")))

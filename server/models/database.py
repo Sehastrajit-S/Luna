@@ -1,6 +1,6 @@
 from sqlalchemy import (
     create_engine, Column, Integer, String, Float, Boolean,
-    DateTime, Text, JSON, ForeignKey, func, event, text
+    DateTime, Text, JSON, ForeignKey, UniqueConstraint, func, event, text
 )
 from sqlalchemy.orm import declarative_base, sessionmaker, relationship
 from sqlalchemy.pool import NullPool, QueuePool
@@ -414,6 +414,80 @@ class BudgetTransaction(Base):
     date_str     = Column(String, nullable=False, index=True)          # YYYY-MM-DD
     source       = Column(String, nullable=False, default="manual")    # manual | receipt
     created_at   = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+
+
+# ── Ledger (double-entry, ported from Budget Buddy) ──────────────────────────
+# Amounts are whole minor units (cents, paise). Positive = debit (money into that
+# account), negative = credit (out of it); every entry's lines sum to zero.
+# Entries and their lines are append-only: a mistake is undone by a reversing
+# entry, never by editing history (server/services/ledger.py).
+
+class LedgerAccount(Base):
+    """Chart of accounts. Spending categories are Expenses:* accounts, e.g. Expenses:Groceries."""
+    __tablename__ = "ledger_accounts"
+    id          = Column(Integer, primary_key=True, index=True)
+    name        = Column(String, nullable=False, unique=True)     # Assets:Cash, Expenses:Groceries, ...
+    type        = Column(String, nullable=False)                  # asset | liability | income | expense | equity
+    icon        = Column(String, nullable=False, default="")
+    sort        = Column(Integer, nullable=False, default=0)
+    hidden      = Column(Boolean, nullable=False, default=False)  # deleted category: history kept, not listed
+    created_at  = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+
+
+class LedgerEntry(Base):
+    """One balanced entry (a 'transaction'): a date, a memo and two or more lines."""
+    __tablename__ = "ledger_entries"
+    id          = Column(Integer, primary_key=True, index=True)
+    date_str    = Column(String, nullable=False, index=True)      # YYYY-MM-DD
+    memo        = Column(String, nullable=False, default="")
+    item        = Column(String, nullable=True)                   # what was bought ("milk"), if said
+    source      = Column(String, nullable=False, default="manual")  # manual | receipt | chat | import
+    reverses    = Column(Integer, ForeignKey("ledger_entries.id"), nullable=True, unique=True)
+    # The first entry of an edit chain (NULL: this entry is its own first). An edit reverses the entry
+    # and posts a corrected one with the same root, so the Budget page's transaction id stays the same.
+    root_id     = Column(Integer, nullable=True, index=True)
+    created_at  = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+
+
+class LedgerPosting(Base):
+    """A line of an entry."""
+    __tablename__ = "ledger_postings"
+    id          = Column(Integer, primary_key=True, index=True)
+    entry_id    = Column(Integer, ForeignKey("ledger_entries.id"), nullable=False, index=True)
+    account_id  = Column(Integer, ForeignKey("ledger_accounts.id"), nullable=False, index=True)
+    amount      = Column(Integer, nullable=False)
+
+
+class LedgerBudget(Base):
+    """A monthly limit for a spending category. The latest row on or before a month is that month's
+    limit, so changing a budget never rewrites history; 0 removes it from that month on."""
+    __tablename__ = "ledger_budgets"
+    id          = Column(Integer, primary_key=True, index=True)
+    account_id  = Column(Integer, ForeignKey("ledger_accounts.id"), nullable=False, index=True)
+    from_month  = Column(String, nullable=False)                  # YYYY-MM
+    monthly     = Column(Integer, nullable=False)                 # minor units
+    created_at  = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    __table_args__ = (UniqueConstraint("account_id", "from_month", name="uq_ledger_budget_month"),)
+
+
+# SQLite enforces append-only itself (other databases: the service layer).
+LEDGER_SQLITE_TRIGGERS = (
+    """CREATE TRIGGER IF NOT EXISTS ledger_entries_no_delete BEFORE DELETE ON ledger_entries
+       BEGIN SELECT RAISE(ABORT, 'ledger is append-only: post a reversing entry instead'); END""",
+    """CREATE TRIGGER IF NOT EXISTS ledger_entries_no_update BEFORE UPDATE ON ledger_entries
+       BEGIN SELECT RAISE(ABORT, 'ledger is append-only: post a reversing entry instead'); END""",
+    """CREATE TRIGGER IF NOT EXISTS ledger_postings_no_change BEFORE UPDATE ON ledger_postings
+       BEGIN SELECT RAISE(ABORT, 'ledger is append-only: post a reversing entry instead'); END""",
+    """CREATE TRIGGER IF NOT EXISTS ledger_postings_no_delete BEFORE DELETE ON ledger_postings
+       BEGIN SELECT RAISE(ABORT, 'ledger is append-only: post a reversing entry instead'); END""",
+)
+
+
+@event.listens_for(LedgerPosting.__table__, "after_create")
+def _ledger_triggers(target, connection, **kw):
+    if connection.dialect.name == "sqlite":
+        for ddl in LEDGER_SQLITE_TRIGGERS:
+            connection.execute(text(ddl))
 
 
 def init_db():

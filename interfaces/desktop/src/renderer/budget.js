@@ -2,7 +2,7 @@
  * Budget app (Apps → Budget): monthly overview, categories
  * with limits, expenses and income, a 6-month trend, receipt scanning
  * (on-device OCR on the Luna server), CSV export and "Ask Luna".
- * Data lives in Luna's database via /api/budget.
+ * Data lives in Luna's double-entry ledger via /api/budget.
  */
 'use strict'
 
@@ -12,8 +12,13 @@
   const root = $('view-budget')
   if (!root) return
 
-  const money = new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD' })
+  // The server's currency (settings budget_currency), from each summary.
+  let money = new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD' })
   const fmt = n => money.format(n || 0)
+  function useCurrency(code) {
+    if (!code || money.resolvedOptions().currency === code) return
+    try { money = new Intl.NumberFormat(undefined, { style: 'currency', currency: code }) } catch { /* unknown code */ }
+  }
   const today = () => new Date().toLocaleDateString('en-CA')            // YYYY-MM-DD, local time
   const thisMonth = () => today().slice(0, 7)
 
@@ -83,6 +88,7 @@
       const result = await api(`/summary?month=${month}`)
       if (id !== requestId) return
       data = result
+      useCurrency(result.currency)
       render()
     } catch (error) {
       if (id !== requestId) return
