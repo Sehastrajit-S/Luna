@@ -8,7 +8,7 @@ changes `settings`: the configuration in `settings` / `.env` is only read.
     chain()    primary, then the best model on each other reachable Ollama server,
                then the cloud fallbacks. Cloud fallbacks are only ever used when
                configured: llm_fallback_chain (e.g. "openai-compatible,anthropic"),
-               or llm_fallback_provider when llm_auto_select is on. Chats never leave
+               or llm_fallback_provider when llm_auto_select=true. Chats never leave
                the user's machines unless they asked for that.
 
 Failover (llm/client.py, llm/tool_calling.py) walks chain(), skipping targets that
@@ -110,7 +110,7 @@ def primary() -> Target:
 def _fallback_providers() -> list[str]:
     from server.services.llm import selector
     chain = [_norm(p) for p in (settings.llm_fallback_chain or "").split(",") if p.strip()]
-    if not chain and selector.enabled() and settings.llm_fallback_provider:
+    if not chain and selector.fallback_allowed() and settings.llm_fallback_provider:
         chain = [_norm(settings.llm_fallback_provider)]
     return chain
 

@@ -25,6 +25,12 @@ def _ollama_base() -> str:
     return (settings.ollama_base_url or "http://127.0.0.1:11434").rstrip("/")
 
 
+def _active_model() -> str:
+    """The chat model in use (the selector's pick), not just the configured default."""
+    from server.services.llm.targets import ollama_model
+    return ollama_model()
+
+
 async def _infra(client: httpx.AsyncClient) -> dict[str, Any] | None:
     try:
         r = await client.get(INFRA_URL, timeout=6)
@@ -89,7 +95,7 @@ def _luna() -> dict[str, Any]:
         "uptime_s": round(now - _started),
         "problems_24h": sorted(recent, key=lambda r: -r["count"])[:5],
         "missions_running": sum(1 for m in missions.list_missions() if m["status"] in ("running", "waiting")),
-        "model": settings.ollama_model,
+        "model": _active_model(),
     }
 
 
