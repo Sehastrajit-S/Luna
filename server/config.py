@@ -81,10 +81,13 @@ class Settings(BaseSettings):
     # Ollama server for embeddings when it differs from the chat server (blank = ollama_base_url).
     ollama_embed_base_url: str = ""
 
-    # Priority-based model selection (opt-in, services/llm/selector.py): probe
-    # llm_ollama_servers, use the best chat model any of them serves, and switch
-    # to llm_fallback_provider only when no Ollama model is available.
-    llm_auto_select: bool = False
+    # Priority-based model selection (services/llm/selector.py): probe
+    # llm_ollama_servers and use the best chat model any of them serves.
+    # Unset (default): on when llm_provider is ollama, local models only; an
+    #   ollama_model you set still wins while it is installed.
+    # true: also switch to llm_fallback_provider when no Ollama model is available.
+    # false: always use ollama_model as configured.
+    llm_auto_select: bool | None = None
     llm_ollama_servers: str = ""        # comma-separated base URLs; earlier wins ties (blank = ollama_base_url)
     llm_model_preference: str = ""      # comma-separated Ollama model names, best first (unlisted: by size)
     llm_fallback_provider: str = "openai-compatible"
@@ -501,6 +504,9 @@ def reload_settings() -> None:
             setattr(settings, field, getattr(fresh, field))
         except Exception:
             pass
+    # setattr marks every field as set; keep only what the env actually sets, so
+    # "did the user choose this?" checks (llm/selector.py) stay right after a reload.
+    object.__setattr__(settings, "__pydantic_fields_set__", set(fresh.model_fields_set))
     _apply_runtime_secrets(settings)
 
 

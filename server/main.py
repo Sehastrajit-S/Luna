@@ -74,9 +74,9 @@ async def lifespan(app: FastAPI):
     if jobs and settings.self_health_enabled:
         import asyncio
         health_task = asyncio.create_task(self_health.run_forever())
-    if settings.llm_auto_select:
+    from server.services.llm import selector
+    if selector.enabled():
         import asyncio
-        from server.services.llm import selector
         await selector.select_now()
         selector_task = asyncio.create_task(selector.run_forever())
     # Library: notes edited while Luna was down are re-synced; waiting passages get embedded.

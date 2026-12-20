@@ -1,9 +1,13 @@
 """Priority-based model selection: best Ollama model first, cloud fallback last.
 
-Opt-in with ``llm_auto_select=true``. A background task probes every server in
+On by default when ``llm_provider`` is ollama (``llm_auto_select`` unset), off
+with ``llm_auto_select=false``. A background task probes every server in
 ``llm_ollama_servers``, ranks the chat models they serve and records the best
-one in ``state``. Only when no Ollama server offers a usable chat model does it
-choose ``llm_fallback_provider`` (for example openai-compatible → OpenRouter).
+one in ``state``, so Luna uses the best model installed on the user's machine
+rather than a fixed default that may not be pulled. Only with
+``llm_auto_select=true``, and only when no Ollama server offers a usable chat
+model, does it choose ``llm_fallback_provider`` (for example openai-compatible →
+OpenRouter): chats never leave the user's machines unless they asked for that.
 
 Settings are never modified. The rest of Luna asks llm/targets.py for the active
 model (``targets.primary()``, ``targets.ollama_base_url()``), so chat, the agent
@@ -14,7 +18,8 @@ A manual choice (``set_override``) bypasses the ranking until it is cleared
 with mode "auto"; it is kept in data/llm_override.json across restarts.
 
 Ranking (best first):
-1. position in ``llm_model_preference`` (listed models beat unlisted ones),
+1. position in ``llm_model_preference``, with an ``ollama_model`` the user set
+   (in .env or Settings) ahead of it (listed models beat unlisted ones),
 2. native tool calling support (Luna's agent loop relies on it),
 3. parameter count (bigger is better),
 4. position of the server in ``llm_ollama_servers`` (tie-breaker).
@@ -177,12 +182,21 @@ def rank_key(candidate: Candidate, preference: list[str], server_order: list[str
     return (pref_index(candidate.model), 0 if candidate.tools else 1, -candidate.params_b, server_index)
 
 
+def preference() -> list[str]:
+    """llm_model_preference, led by ollama_model when the user set it (not just the built-in default)."""
+    wanted = _split(settings.llm_model_preference)
+    chosen = (settings.ollama_model or "").strip()
+    if chosen and "ollama_model" in settings.model_fields_set and chosen not in wanted:
+        wanted.insert(0, chosen)
+    return wanted
+
+
 def pick_best(candidates: list[Candidate]) -> Candidate | None:
     if not candidates:
         return None
-    preference = _split(settings.llm_model_preference)
+    wanted = preference()
     order = servers()
-    return min(candidates, key=lambda c: rank_key(c, preference, order))
+    return min(candidates, key=lambda c: rank_key(c, wanted, order))
 
 
 def _thinking_only(caps: list[str] | None, template: str) -> bool:
@@ -249,6 +263,10 @@ def _apply(best: Candidate | None, manual: bool = False) -> None:
         state.source, state.server, state.model = "ollama", best.server, best.model
         state.always_thinks = best.always_thinks
         state.tools = best.tools
+    elif not manual and not fallback_allowed():
+        # Nothing usable on Ollama and no cloud fallback asked for: keep the configured model.
+        state.source, state.provider, state.server, state.model = "static", "", "", ""
+        state.always_thinks, state.tools = False, True
     else:
         fallback = settings.llm_fallback_provider.strip().lower()
         from server.services.llm.targets import configured
@@ -268,6 +286,9 @@ def _apply(best: Candidate | None, manual: bool = False) -> None:
         if best is not None:
             logger.info("LLM selector: using Ollama %s on %s (%.1fB, tools=%s)",
                         best.model, best.server, best.params_b, best.tools)
+        elif state.source == "static":
+            logger.warning("LLM selector: no Ollama chat model found on %s; using %s as configured",
+                           ", ".join(servers()), settings.ollama_model)
         else:
             logger.warning("LLM selector: no Ollama model available on %s; falling back to %s",
                            ", ".join(servers()), state.provider)
@@ -286,7 +307,7 @@ def current_choice():
 
 
 def ranked_candidates() -> list[Candidate]:
-    return sorted(state.candidates, key=lambda c: rank_key(c, _split(settings.llm_model_preference), servers()))
+    return sorted(state.candidates, key=lambda c: rank_key(c, preference(), servers()))
 
 
 async def select_now() -> SelectorState:
@@ -322,7 +343,15 @@ def _apply_choice() -> None:
 
 
 def enabled() -> bool:
-    return bool(settings.llm_auto_select)
+    """llm_auto_select when set; unset means on for Ollama users."""
+    if settings.llm_auto_select is not None:
+        return bool(settings.llm_auto_select)
+    return (settings.llm_provider or "").strip().lower() == "ollama"
+
+
+def fallback_allowed() -> bool:
+    """Cloud fallback needs llm_auto_select=true: the default auto-pick stays on the user's machines."""
+    return settings.llm_auto_select is True
 
 
 def ollama_think_options(model: str, num_predict: int) -> tuple[bool, int]:
