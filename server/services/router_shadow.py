@@ -1,10 +1,10 @@
 """Shadow mode for the fast router (Laya, experiments/laya_router): asked about every message, never acted on.
 
-At the start of a turn the user's own words go to the router service (on the PC's GPU box, LAYA_ROUTER_URL) in
-the background. After Luna has answered, one line is logged with the router's pick next to what Luna actually
+At the start of a turn the user's own words go to Laya's router head (server/services/laya.py: on this machine, or
+the service LAYA_ROUTER_URL names) in the background. After Luna has answered, one line is logged with the router's pick next to what Luna actually
 did. That log is the training data for retraining the router, and the evidence for when it's good enough to act.
 
-Nothing here changes a reply. With LAYA_ROUTER_URL unset, or the service down, it does nothing.
+Nothing here changes a reply. While Laya is off, setting up or down, it does nothing.
 
 Log: DATA_DIR/training/router-shadow-YYYY-MM.jsonl, one JSON object per turn:
   text, router {group, p, abstain, route, ms}, would_act (+ why_not), luna {route, command, tools, group}, agree
@@ -14,7 +14,6 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-import os
 import re
 import threading
 from datetime import datetime, timezone
@@ -22,6 +21,7 @@ from datetime import datetime, timezone
 import httpx
 
 from server.config import DATA_DIR
+from server.services import laya
 
 logger = logging.getLogger(__name__)
 
@@ -55,18 +55,19 @@ TAG_GROUP = {"SPOTIFY": "music", "LAUNCH": "apps", "TASK": "schedule", "EVENT": 
 
 
 def enabled() -> bool:
-    return bool(os.environ.get("LAYA_ROUTER_URL"))
+    return laya.endpoint() is not None
 
 
 async def ask(words: str) -> dict | None:
     """The router's pick for these words, or None (not configured, down, slow)."""
-    url = os.environ.get("LAYA_ROUTER_URL", "").rstrip("/")
-    if not url or not words.strip():
+    where = laya.endpoint()
+    if not where or not words.strip():
         return None
+    url, token = where
     try:
         async with httpx.AsyncClient(timeout=TIMEOUT_S) as client:
             r = await client.post(f"{url}/route", json={"text": words[:2000]},
-                                  headers={"X-Router-Token": os.environ.get("LAYA_ROUTER_TOKEN", "")})
+                                  headers={"X-Router-Token": token})
         if r.status_code != 200:
             logger.info("Router shadow: service answered %s", r.status_code)
             return None

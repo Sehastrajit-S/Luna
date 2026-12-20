@@ -399,13 +399,20 @@ async def services() -> list[dict[str, Any]]:
         return _checks["services"]
     from server.services.hud.systems import _pc
 
-    router = os.environ.get("LAYA_ROUTER_URL", "").rstrip("/")
+    from server.services import laya
+
+    where = laya.endpoint()
+    router = where[0] if where else ""
     speech = settings.tts_local_url.rstrip("/") if settings.tts_provider == "local" else ""
     async with httpx.AsyncClient() as client:
         pc, *rest = await asyncio.gather(
             _pc(client),
             *([_answers(client, "Speech", f"{speech}/health", "hears you and speaks")] if speech else []),
             *([_answers(client, "Laya", f"{router}/health", "reads feelings, guesses intent")] if router else []))
+    setting_up = laya.status()
+    if not router and setting_up["state"] in ("installing", "starting", "failed"):
+        rest.append({"name": "Laya", "what": "reads feelings, guesses intent", "ms": None, "note": setting_up["detail"],
+                     "state": "error" if setting_up["state"] == "failed" else "warning"})
     loaded = [str(m.get("name") if isinstance(m, dict) else m).split("/")[-1].split(":")[0] for m in pc.get("loaded") or []]
     gpu = {"name": "Graphics PC", "what": "runs the models", "ms": None,
            "state": {"online": "ok", "offline": "error"}.get(pc["state"], "unknown"),

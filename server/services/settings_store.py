@@ -41,6 +41,9 @@ SCHEMA: list[dict] = [
     {"key": "llm_provider", "label": "AI provider", "section": "AI model", "type": "select", "options": _LLM_PROVIDERS},
     {"key": "ollama_model", "label": "Chat model (Ollama)", "section": "AI model", "type": "select",
      "options_from": "ollama_models"},
+    {"key": "laya_enabled", "label": "Laya (fast intent and feeling reader)", "section": "AI model", "type": "toggle",
+     "restart": True, "help": "Runs a small 0.8B model on this computer to read how you feel and what you want. "
+                              "The first start downloads about 2.5 GB; it uses about 2 GB of memory."},
     {"key": "vision_model", "label": "Image model (Ollama)", "section": "AI model", "type": "select",
      "options_from": "ollama_models", "help": "Reads attached images."},
     {"key": "ollama_base_url", "label": "Ollama URL", "section": "AI model", "type": "text"},

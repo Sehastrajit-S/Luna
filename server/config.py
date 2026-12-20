@@ -320,6 +320,16 @@ class Settings(BaseSettings):
     luna_browser_headless: bool = True          # runs out of sight; "log in to <site>" opens a window
     luna_browser_idle_s: int = 600              # close it after this long unused
     luna_browser_node: str = ""                 # node.exe; empty finds it on PATH or in common folders
+
+    # ── Laya: fast intent router and feeling reader (server/services/laya.py) ──
+    # Luna sets Laya up in its own Python environment (data/laya) and runs it on this machine. The first start
+    # downloads about 2.5 GB (torch, the 0.8B reader, the trained heads). LAYA_ROUTER_URL instead uses a Laya
+    # service on another computer.
+    laya_enabled: bool = True
+    laya_models_repo: str = "Sehastrajit/luna-laya"     # Hugging Face repo with router/, feeling/, moment/
+    laya_models_revision: str = "main"
+    laya_device: str = "auto"                   # auto (GPU when free, else CPU) | cpu | cuda (installs CUDA torch)
+    laya_python: str = ""                       # Python 3.11+ to build its environment from; empty = Luna's own
     enterprise_workflow_base_branch: str = "main"
     enterprise_workflow_test_command: str = "python -W ignore -m unittest discover -s tests/tools -p \"test_*.py\" -v"
 

@@ -1,17 +1,19 @@
-"""How a message says its writer feels, read by the Laya model on the PC (POST LAYA_ROUTER_URL/feeling;
-experiments/laya_router/feeling_layer.py). It reads the whole message, so "I'm not happy" comes out right.
+"""How a message says its writer feels, read by Laya's feeling head (POST <laya>/feeling; server/services/laya.py
+runs it on this machine, or LAYA_ROUTER_URL points at another one). It reads the whole message, so "I'm not happy"
+comes out right.
 
-When the PC is off or slow, the word rules in sentiment.py answer instead and the reading says so.
+While Laya is still setting up, or is off, down or slow, the word rules in sentiment.py answer instead and the
+reading says so.
 """
 from __future__ import annotations
 
 import logging
-import os
 import time
 from dataclasses import dataclass, field
 
 import httpx
 
+from server.services import laya
 from server.services.personality.sentiment import assess_user_sentiment, feeling_words
 
 logger = logging.getLogger(__name__)
@@ -46,13 +48,14 @@ def from_words(text: str) -> Reading:
 
 async def _ask(text: str) -> dict | None:
     global _resting_until, _slow
-    url = os.environ.get("LAYA_ROUTER_URL", "").rstrip("/")
-    if not url or time.monotonic() < _resting_until:
+    where = laya.endpoint()
+    if not where or time.monotonic() < _resting_until:
         return None
+    url, token = where
     try:
         async with httpx.AsyncClient(timeout=TIMEOUT) as client:
             r = await client.post(f"{url}/feeling", json={"text": text},
-                                  headers={"X-Router-Token": os.environ.get("LAYA_ROUTER_TOKEN", "")})
+                                  headers={"X-Router-Token": token})
         r.raise_for_status()
         got = r.json()
         _slow = 0
