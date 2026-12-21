@@ -1,6 +1,9 @@
 """Tool handlers for productivity."""
 
+import asyncio
 import json
+
+from server.services import ledger_tools
 
 from server.services.tool_runner.call import ToolCall
 
@@ -97,7 +100,12 @@ async def create_agent_task(call: ToolCall) -> str | None:
     return f"agent task created: {task['id']}"
 
 
+async def run_ledger_tool(call: ToolCall) -> str:
+    return await asyncio.to_thread(ledger_tools.run, call.tool_name, call.args, call.db)
+
+
 TOOLS = {
+    **dict.fromkeys((*ledger_tools.WRITE_TOOLS, *ledger_tools.READ_TOOLS), run_ledger_tool),
     "calculate": calculate,
     "create_task": schedule_item,
     "create_event": schedule_item,

@@ -39,13 +39,13 @@ async def _free_vision() -> None:
     import httpx
     from server.config import settings
 
-    from server.services.llm.targets import ollama_base_url
+    from server.services.llm.targets import ollama_base_url, ollama_model
     base = ollama_base_url()
     try:
         async with httpx.AsyncClient(timeout=httpx.Timeout(5.0, connect=2.0)) as client:
             loaded = (await client.get(f"{base}/api/ps")).json().get("models") or []
             names = {(m.get("name") or m.get("model") or "").split(":")[0] for m in loaded}
-            if settings.ollama_model.split(":")[0] in names:
+            if ollama_model().split(":")[0] in names:
                 return                  # both are loaded already: they fit, and unloading one would only cost a reload
             for m in loaded:
                 name = m.get("name") or m.get("model") or ""

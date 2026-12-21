@@ -41,7 +41,19 @@ docker compose -f deploy/compose.cloud.yml up -d    # Luna only, for a cloud mod
 
 ### B. Desktop app
 
-1. Download it from [luna-ai-engine.com](https://www.luna-ai-engine.com/#download) (it picks the right file for your computer), or from [Releases](https://github.com/Sehastrajit-S/Luna/releases/latest): `Luna-Setup-<version>.exe` (Windows), `Luna-<version>-macos-arm64.dmg` / `Luna-<version>-macos-x64.dmg` (macOS), `Luna-<version>-linux-x64.AppImage` (Linux).
+1. Choose one route: download the installer from [luna-ai-engine.com](https://www.luna-ai-engine.com/#download) or [Releases](https://github.com/Sehastrajit-S/Luna/releases/latest), **or** run the one-line terminal installer below. Both install Luna and handle first-launch setup; you do not need both.
+
+   macOS / Linux:
+   ```sh
+   curl -fsSL https://www.luna-ai-engine.com/install.sh | sh
+   ```
+
+   Windows (PowerShell):
+   ```powershell
+   irm https://www.luna-ai-engine.com/install.ps1 | iex
+   ```
+
+   With Docker running, the macOS/Linux command starts the Luna server instead.
 2. Open Luna. The first launch downloads a private copy of Python, Luna's libraries and its browser into your user profile, then starts the server. Progress and a **Try again** button appear in the app if a download fails.
 3. Follow the welcome screen to download a local model or configure a cloud provider. You can reopen local model setup from **Settings → AI model → Set up a local model**.
 

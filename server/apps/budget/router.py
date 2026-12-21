@@ -1,11 +1,11 @@
-"""Budget page: monthly overview, categories with limits, expenses and income.
+"""Budget page: monthly overview, categories with limits, expenses and income (on the ledger).
 
 GET    /api/budget/summary?month=YYYY-MM   totals, per-category spend, entries, 6-month trend
 POST   /api/budget/transactions            add an expense or income
 PATCH  /api/budget/transactions/{id}       edit one
-DELETE /api/budget/transactions/{id}
+DELETE /api/budget/transactions/{id}       undo it (history is append-only)
 POST   /api/budget/categories              add a category
-PATCH  /api/budget/categories/{id}         rename, change icon or monthly limit
+PATCH  /api/budget/categories/{id}         rename, change icon or monthly limit (from_month on)
 DELETE /api/budget/categories/{id}         its expenses become Uncategorized
 GET    /api/budget/export.csv?month=       the month's entries as CSV
 POST   /api/budget/receipt                 receipt photo (multipart "image") → draft expense
@@ -64,6 +64,8 @@ class CategoryPatch(BaseModel):
     name: Optional[str] = Field(None, min_length=1, max_length=40)
     icon: Optional[str] = Field(None, max_length=8)
     limit: Optional[float] = Field(None, ge=0)
+    # Month the new limit starts (YYYY-MM). Default: this month; a category's first limit covers all months.
+    from_month: Optional[str] = Field(None, pattern=r"^\d{4}-(0[1-9]|1[0-2])$")
 
 
 @router.get("/summary")

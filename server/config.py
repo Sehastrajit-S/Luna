@@ -81,10 +81,13 @@ class Settings(BaseSettings):
     # Ollama server for embeddings when it differs from the chat server (blank = ollama_base_url).
     ollama_embed_base_url: str = ""
 
-    # Priority-based model selection (opt-in, services/llm/selector.py): probe
-    # llm_ollama_servers, use the best chat model any of them serves, and switch
-    # to llm_fallback_provider only when no Ollama model is available.
-    llm_auto_select: bool = False
+    # Priority-based model selection (services/llm/selector.py): probe
+    # llm_ollama_servers and use the best chat model any of them serves.
+    # Unset (default): on when llm_provider is ollama, local models only; an
+    #   ollama_model you set still wins while it is installed.
+    # true: also switch to llm_fallback_provider when no Ollama model is available.
+    # false: always use ollama_model as configured.
+    llm_auto_select: bool | None = None
     llm_ollama_servers: str = ""        # comma-separated base URLs; earlier wins ties (blank = ollama_base_url)
     llm_model_preference: str = ""      # comma-separated Ollama model names, best first (unlisted: by size)
     llm_fallback_provider: str = "openai-compatible"
@@ -393,6 +396,14 @@ class Settings(BaseSettings):
     # Set a shared secret to authenticate inbound webhooks.
     health_webhook_secret: str = ""
 
+    # ── Budget (double-entry ledger, server/services/ledger.py) ───────────────
+    # ISO 4217 code the Budget app and Luna's money tools show amounts in (INR, EUR, ...).
+    budget_currency: str = "USD"
+    # Where spending comes from and income goes when the user doesn't say ("Assets:Cash", "Assets:HDFC Savings").
+    budget_default_account: str = "Assets:Cash"
+    # Entries above this amount need the user's yes before Luna saves them from chat. 0 = never ask.
+    budget_confirm_above: float = 1000
+
     # ── CORS ──────────────────────────────────────────────────────────────────
     # Comma-separated list of allowed origins. Empty = localhost defaults.
     # Example: "http://localhost:5173,https://luna.example.com"
@@ -511,6 +522,9 @@ def reload_settings() -> None:
             setattr(settings, field, getattr(fresh, field))
         except Exception:
             pass
+    # setattr marks every field as set; keep only what the env actually sets, so
+    # "did the user choose this?" checks (llm/selector.py) stay right after a reload.
+    object.__setattr__(settings, "__pydantic_fields_set__", set(fresh.model_fields_set))
     _apply_runtime_secrets(settings)
 
 

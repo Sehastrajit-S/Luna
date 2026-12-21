@@ -46,6 +46,9 @@ class RegistryToolTests(unittest.TestCase):
             "get_clipboard", "set_clipboard", "get_system_info",
             "calculate", "save_memory", "forget_memory", "daily_news",  # test_grounding.py
             "compare_store_prices",  # test_store_prices.py
+            "expenses_record", "ledger_income", "ledger_transfer", "ledger_undo", "ledger_add_account",
+            "ledger_opening_balance", "budget_set", "budget_status", "ledger_report", "ledger_balances",
+            "ledger_entries",  # test_ledger.py
             "room_where_is", "room_changes", "room_near", "room_inventory",  # test_room_answers.py
             "github_list_repos", "github_list_issues", "github_create_issue", "github_comment",
             "github_list_prs", "github_get_pr", "github_summarize_user_pr", "github_create_pr",

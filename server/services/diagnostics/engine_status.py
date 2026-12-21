@@ -28,6 +28,13 @@ from server.config import DATA_DIR, settings
 
 logger = logging.getLogger(__name__)
 
+
+def _active_model() -> str:
+    """The chat model in use (the selector's pick), not just the configured default."""
+    from server.services.llm.targets import ollama_model
+    return ollama_model()
+
+
 ENGINE, INFRA = "engine", "infra"
 NAMES = {ENGINE: "Luna dashboard", INFRA: "infra hub"}
 DAY, HOUR = 86400, 3600
@@ -244,6 +251,7 @@ _TREE = (
     ("chat", "Web and news", ("web_", "browse", "read_website", "open_website", "daily_news", "compare_store_prices")),
     ("chat", "Messages", ("message_contact", "open_chat", "brief_messages", "slack_")),
     ("chat", "Tasks and calendar", ("create_task", "create_event", "create_agent_task", "work_briefing")),
+    ("chat", "Money", ("expenses_", "ledger_", "budget_")),
     ("chat", "Memory", ("save_memory", "forget_memory", "search_conversation", "search_past_conversations")),
     ("chat", "Library", ("search_library", "reference_search", "save_to_library", "start_recipe", "recipe_control",
                          "analyze_data", "dataset_search", "calculate")),
@@ -473,7 +481,7 @@ def _collect(now: float) -> dict[str, Any]:
             bar["failed"] += state != "ok"
         return {
             "parts": parts, "tools": _tools(spans), "knowledge": _knowledge(db, now), "mood": _mood(db),
-            "model": {"name": settings.ollama_model.split("/")[-1].removesuffix(":latest"), "calls": len(calls),
+            "model": {"name": _active_model().split("/")[-1].removesuffix(":latest"), "calls": len(calls),
                       "failed": len(calls) - len(good), "context": settings.llm_context_window,
                       "tokens_in": sum(r[3].get("tokens_in") or 0 for r in good),
                       "tokens_out": sum(r[3].get("tokens_out") or 0 for r in good), "hours": hours},

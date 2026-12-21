@@ -60,6 +60,8 @@ The desktop apps set themselves up on first launch (no Python install needed) an
 
 **One-line install**
 
+Choose either the downloaded installer above or one terminal command below. Both install Luna and handle first-launch setup; you do not need to use both.
+
 macOS / Linux (Terminal):
 
 ```bash
