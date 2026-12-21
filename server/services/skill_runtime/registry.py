@@ -77,7 +77,7 @@ class SearchSkill:
 
 
 def _skill_dirs() -> list[Path]:
-    from server.services.skill_manager import SKILL_DIRS
+    from server.services.skill_runtime.skill_manager import SKILL_DIRS
     return SKILL_DIRS
 
 

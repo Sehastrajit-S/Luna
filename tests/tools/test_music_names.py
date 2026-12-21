@@ -8,9 +8,9 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from server.models.database import Base, HeardName
-from server.services import music_names as names
+from server.services.media import music_names as names
 from server.services.command_parser.intents import parse_user_spotify_request as parse
-from server.services.spotify import SpotifyService
+from server.plugins.spotify.client import SpotifyService
 
 PLAYED = [names.Track("Raga of Revenge", ("Anirudh Ravichander",), 30), names.Track("Jujubee", ("Anirudh Ravichander", "Dhee"), 9),
           names.Track("Meesaya Murukku", ("Hiphop Tamizha",), 5), names.Track("Hello", ("Sushin Shyam",), 2),
@@ -123,14 +123,14 @@ class LearningTests(unittest.TestCase):
 
 class FavouriteTests(unittest.IsolatedAsyncioTestCase):
     def test_a_misheard_favourite_is_saved_under_its_real_name(self) -> None:
-        from server.services.music_taste import put_right
+        from server.services.media.music_taste import put_right
         with mock.patch.object(names, "played", return_value=PLAYED):
             self.assertEqual(put_right("User's favorite song is Misei Murke by Boctomelog"), "User's favorite song is Meesaya Murukku by Hiphop Tamizha")
             for same in ("User's favorite song is Yellow by Coldplay", "User likes the song Misei Murke", "User lives in Denver"):
                 self.assertEqual(put_right(same), same)
 
     def test_a_complaint_is_not_a_favourite(self) -> None:
-        from server.services.music_taste import named_by_user as named
+        from server.services.media.music_taste import named_by_user as named
         with mock.patch.object(names, "played", return_value=PLAYED):
             said = "Barry, I meant my favorite song, not literally"
             self.assertFalse(named("Barry by Kairo X", said, said))
@@ -144,7 +144,7 @@ class FavouriteTests(unittest.IsolatedAsyncioTestCase):
                 self.assertFalse(named("Baarish by Risk Music", said, said), said)
 
     def test_asking_for_a_song_does_not_make_it_the_favourite(self) -> None:
-        from server.services.music_taste import called_favourite as said
+        from server.services.media.music_taste import called_favourite as said
         talk = ("User: No, my favorite song is actually Misei Murke. Assistant: Got it. User: I meant Jujubi by Anirudh. "
                 "Assistant: Jujubi. User: play that")
         self.assertTrue(said("my favorite song is actually Misei Murke", talk))
@@ -153,7 +153,7 @@ class FavouriteTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_not_my_favourite_puts_the_real_one_back(self) -> None:
         from server.models.database import Fact
-        from server.services import music_taste
+        from server.services.media import music_taste
         from server.services.memory_manager import MemoryManager
         engine = create_engine("sqlite://")
         Base.metadata.create_all(engine)
@@ -200,8 +200,8 @@ class FindTests(unittest.TestCase):
     def find(self, query: str, results: dict, known: str | None = None) -> str:
         sp = mock.Mock()
         sp.search.side_effect = lambda q, type, limit: {"tracks": {"items": results.get(q, [])}}
-        with mock.patch("server.services.spotify.learned_for", return_value=known), \
-                mock.patch("server.services.spotify.played", return_value=PLAYED):
+        with mock.patch("server.plugins.spotify.client.learned_for", return_value=known), \
+                mock.patch("server.plugins.spotify.client.played", return_value=PLAYED):
             return SpotifyService._find(mock.Mock(), sp, query)["name"]
 
     def test_a_song_spotify_knows_by_that_name_and_artist_wins(self) -> None:

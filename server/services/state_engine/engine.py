@@ -84,7 +84,7 @@ class StateEngine:
         s = state or self._current_state
         note = STATE_POLICIES.get(s, STATE_POLICIES[UserState.NORMAL]).get("prompt_note", "")
         try:
-            from server.services import day_status
+            from server.services.activity import day_status
 
             day = day_status.prompt_note()          # sick, or off work today: holds whatever the state is
         except Exception:                           # noqa: BLE001 — the prompt is built without it
@@ -280,7 +280,7 @@ def _whereabouts() -> tuple[Optional[str], bool]:
     """(away mode: "out", "sleep" or None; the camera has watched an empty room for ROOM_EMPTY_MIN)."""
     mode, empty = None, False
     try:
-        from server.services import away_mode
+        from server.services.away import mode as away_mode
 
         mode = away_mode.mode()
     except Exception:          # noqa: BLE001 — no away mode: no say
@@ -288,7 +288,7 @@ def _whereabouts() -> tuple[Optional[str], bool]:
     try:
         from datetime import timezone
 
-        from server.services import presence
+        from server.services.perception import presence
 
         now = datetime.now(timezone.utc)
         if away_mode._camera_on(now):

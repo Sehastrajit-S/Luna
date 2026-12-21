@@ -9,7 +9,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from server.models.database import Base, Fact
-from server.services import music_taste
+from server.services.media import music_taste
 from server.services.memory_manager import trust
 
 
@@ -67,7 +67,7 @@ class FavouriteTests(unittest.TestCase):
 
     def test_something_i_like(self) -> None:
         self.add('User likes the song "One Name" by Anirudh')
-        with mock.patch("server.services.music_names.played", return_value=[]):
+        with mock.patch("server.services.media.music_names.played", return_value=[]):
             self.assertEqual(music_taste.resolve("something I like", self.db).query, "One Name by Anirudh")
 
     def test_agent_tool_uses_it_too(self) -> None:

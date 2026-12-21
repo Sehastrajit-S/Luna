@@ -1,8 +1,8 @@
 'use strict'
-// Deskspace: what was said → which widget (interfaces/desktop/src/renderer/deskspace.js). Run: node --test <file>
+// Deskspace: what was said → which widget (interfaces/desktop/src/renderer/apps/deskspace/app.js). Run: node --test <file>
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { parse, addressed, stripWake } = require('../../interfaces/desktop/src/renderer/deskspace.js')
+const { parse, addressed, stripWake } = require('../../interfaces/desktop/src/renderer/apps/deskspace/app.js')
 
 const kind = text => parse(text).kind
 

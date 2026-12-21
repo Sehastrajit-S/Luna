@@ -74,7 +74,7 @@ async def lab():
 
 @router.post("/lab/{ref}/move")
 async def lab_move(ref: int, payload: dict = Body(default={})):
-    from server.services import taiga
+    from server.services.work_integrations import taiga
     try:
         return await lab_svc.move(ref, str(payload.get("status", "")))
     except ValueError as exc:
@@ -85,7 +85,7 @@ async def lab_move(ref: int, payload: dict = Body(default={})):
 
 @router.post("/lab/request")
 async def lab_request(payload: dict = Body(default={})):
-    from server.services import taiga
+    from server.services.work_integrations import taiga
     try:
         return await lab_svc.ask_claude_code(str(payload.get("text", "")))
     except ValueError as exc:

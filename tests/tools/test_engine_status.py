@@ -9,7 +9,7 @@ from unittest import mock
 
 from tests.tools import _bootstrap  # noqa: F401
 
-from server.services import engine_status as es
+from server.services.diagnostics import engine_status as es
 
 
 class EngineStatusTest(unittest.TestCase):
@@ -21,7 +21,7 @@ class EngineStatusTest(unittest.TestCase):
             p = mock.patch.object(target, value[0], value[1])
             p.start()
             self.addCleanup(p.stop)
-        p = mock.patch("server.services.audit_log.AUDIT_PATH", self.tmp / "audit.log")
+        p = mock.patch("server.services.access.audit_log.AUDIT_PATH", self.tmp / "audit.log")
         p.start()
         self.addCleanup(p.stop)
 
@@ -112,7 +112,7 @@ class HealthTests(EngineStatusTest):
         log.write_text("""cut in half
 2026-12-16 20:14:01 | INFO    | luna.http                      | [98-60a] GET /api/hud/recipes/active 200 (4.1ms) [98-60a1]
 2026-12-16 20:14:02 | WARNING | luna.http                      | [98-60b] GET /api/hud/recipes/active 500 (4.1ms) [98-60b1]
-2026-12-16 20:14:03 | INFO    | server.services.stt            | [98-60c] STT 6.3s audio in 9230ms: 'Hello'
+2026-12-16 20:14:03 | INFO    | server.services.voice.stt            | [98-60c] STT 6.3s audio in 9230ms: 'Hello'
 2026-12-16 20:14:04 | ERROR   | chromadb.telemetry.product.posthog | [-] Failed to send telemetry event
 2026-12-16 20:14:04 | INFO    | apscheduler.executors.default  | [-] Running job "tick (trigger: interval[0:01:00], next run at: 2026-12-16 20:15:04 MST)" (scheduled at 2026-12-16 20:14:04.25-07:00)
 2026-12-16 20:14:04 | INFO    | apscheduler.executors.default  | [-] Job "tick (trigger: interval[0:01:00], next run at: 2026-12-16 20:15:04 MST)" executed successfully
@@ -128,7 +128,7 @@ Traceback (most recent call last):
     def test_devices_are_read_now_and_then(self):
         asked = []
         group = {"title": "Camera", "items": [{"name": "Camera", "detail": "Off", "kind": "camera", "on": False}]}
-        self.patch("server.services.known_devices.read", lambda: (asked.append(1) or "", [group]))
+        self.patch("server.services.perception.known_devices.read", lambda: (asked.append(1) or "", [group]))
         self.patch(es, "_devices", {"at": 0.0, "groups": []})
         self.assertEqual(es.devices(), [group])
         self.assertEqual(es.devices(), [group])
@@ -149,13 +149,13 @@ Traceback (most recent call last):
             time.sleep(0.05)
         s.shutdown()
         self.assertEqual(es._results["sync"]["note"], "RuntimeError: no network")
-        self.patch("server.services.self_health.problems", lambda: [])
+        self.patch("server.services.diagnostics.self_health.problems", lambda: [])
         wrong = es.problems([], [], {"jobs": [{"name": "sync", "state": "error", "note": "no network",
                                               "last_at": 1, "failed": 1}]}, time.time())
         self.assertEqual(wrong[0]["title"], "Background job failed: sync")
 
     def test_every_tool_has_its_place_in_the_tree(self):
-        from server.services.tool_registry import TOOL_REGISTRY
+        from server.services.tool_runner.tool_registry import TOOL_REGISTRY
 
         groups = es._tree(TOOL_REGISTRY, {"spotify_play": {"calls": 2, "failed": 1, "last_at": 5.0, "last_ok": False}})
         self.assertNotIn("Other", [g["name"] for g in groups])
@@ -171,7 +171,7 @@ Traceback (most recent call last):
                "state": "filed", "taiga_ref": 4, "category": "code"}
 
         def shown(**changes):
-            with mock.patch("server.services.self_health.problems", lambda: [{**row, **changes}]):
+            with mock.patch("server.services.diagnostics.self_health.problems", lambda: [{**row, **changes}]):
                 return [p["detail"] for p in es.problems([], [], {"jobs": []}, now)]
         self.assertEqual(shown(), ["a.py:f · ticket #4, with the self-fixer"])
         self.assertEqual(shown(category="unknown"), ["a.py:f · ticket #4, waits on you"])

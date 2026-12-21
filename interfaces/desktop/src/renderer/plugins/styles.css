@@ -1,0 +1,5 @@
+.plugin-catalog { display: grid; gap: 12px; margin: 12px 0; }
+.plugin-card { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--hairline); border-radius: 12px; }
+.plugin-card h4, .plugin-card p { margin: 0; }
+.plugin-card label, .plugin-connection { font-size: 13px; }
+.plugin-card button { justify-self: start; margin: 0; }

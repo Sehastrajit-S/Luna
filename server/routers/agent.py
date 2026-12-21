@@ -3,27 +3,27 @@ from fastapi.responses import JSONResponse, StreamingResponse
 
 import json
 
-from server.services.agent_tasks import create_agent_task, list_agent_tasks, update_agent_task
+from server.services.agents.agent_tasks import create_agent_task, list_agent_tasks, update_agent_task
 from server.services.agents import (
     AgentRole,
     ROLE_DEFINITIONS,
     is_crew_request,
     run_crew,
 )
-from server.services.audit_log import list_audit, record_audit
-from server.services.browser_automation import browser_open, browser_read, playwright_status
-from server.services.permission_manager import permission_manager
-from server.services.skill_manager import list_skills
-from server.services.task_planner import generate_plan
-from server.services.enterprise_workflow import run_enterprise_bugfix_workflow
-from server.services.workspace import (
+from server.services.access.audit_log import list_audit, record_audit
+from server.services.browser.browser_automation import browser_open, browser_read, playwright_status
+from server.services.access.permission_manager import permission_manager
+from server.services.skill_runtime.skill_manager import list_skills
+from server.services.agents.task_planner import generate_plan
+from server.services.work_integrations.enterprise_workflow import run_enterprise_bugfix_workflow
+from server.services.workspaces.workspace import (
     list_workspace,
     read_workspace_file,
     read_workspace_file_base64,
     write_workspace_file,
     write_workspace_file_base64,
 )
-from server.processes.registry import list_processes
+from server.runtime.processes.registry import list_processes
 
 router = APIRouter(prefix="/api/agent", tags=["agent"])
 
@@ -95,7 +95,7 @@ async def browser_status():
 
 @router.get("/luna-browser/state")
 async def luna_browser_state():
-    from server.services import luna_browser
+    from server.services.browser import luna_browser
     return luna_browser.view_state()
 
 
@@ -103,7 +103,7 @@ async def luna_browser_state():
 async def luna_browser_screenshot():
     from fastapi import HTTPException
     from fastapi.responses import FileResponse
-    from server.services import luna_browser
+    from server.services.browser import luna_browser
     try:
         path = await luna_browser.screenshot()
     except luna_browser.BrowserError as e:

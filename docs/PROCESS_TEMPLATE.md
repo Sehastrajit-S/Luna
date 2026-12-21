@@ -3,7 +3,7 @@
 Use this structure for new runtime/background processes.
 
 ```text
-server/processes/my_process/
+server/runtime/processes/my_process/
   __init__.py
   process.py
   jobs.py
@@ -15,8 +15,8 @@ server/processes/my_process/
 ```python
 from apscheduler.triggers.interval import IntervalTrigger
 
-from server.processes.registry import ProcessDef
-from server.processes.my_process import jobs
+from server.runtime.processes.registry import ProcessDef
+from server.runtime.processes.my_process import jobs
 
 
 def register_scheduler(scheduler):
@@ -43,7 +43,7 @@ def run():
 For lifecycle-only processes:
 
 ```python
-from server.processes.registry import ProcessDef
+from server.runtime.processes.registry import ProcessDef
 
 
 def start():

@@ -1,4 +1,4 @@
-"""Spatial awareness from body keypoints (server/services/body_state.py).
+"""Spatial awareness from body keypoints (server/services/activity/body_state.py).
 
 Synthetic MediaPipe skeletons in known poses: posture, stillness, hands on
 objects, seats, away/return, sleep (including under a blanket), time totals.
@@ -57,7 +57,7 @@ def tilted(angle_deg: float) -> list[list[float]]:
 
 
 def points(raw):
-    from server.services.body_state import parse
+    from server.services.activity.body_state import parse
 
     return parse(raw)
 
@@ -76,7 +76,7 @@ class FakeSleepStore:
 
 class PostureTests(unittest.TestCase):
     def test_basic_postures(self) -> None:
-        from server.services.body_state import posture
+        from server.services.activity.body_state import posture
 
         self.assertEqual(posture(points(skeleton("standing"))), "standing")
         self.assertEqual(posture(points(skeleton("sitting"))), "sitting")
@@ -87,14 +87,14 @@ class PostureTests(unittest.TestCase):
         self.assertEqual(posture(points(skeleton("cut_off"))), "unknown")          # not "lying"
 
     def test_lying_threshold_is_torso_angle(self) -> None:
-        from server.services.body_state import LYING_ANGLE, posture
+        from server.services.activity.body_state import LYING_ANGLE, posture
 
         self.assertNotEqual(posture(points(tilted(LYING_ANGLE - 15))), "lying")   # leaning back in a chair
         self.assertEqual(posture(points(tilted(LYING_ANGLE + 10))), "lying")
         self.assertEqual(posture(points(tilted(-(LYING_ANGLE + 10)))), "lying")  # either side
 
     def test_hips_in_a_seat_box_count_as_sitting(self) -> None:
-        from server.services.body_state import posture, seat_under
+        from server.services.activity.body_state import posture, seat_under
 
         chair = [{"label": "red chair", "box": [0.35, 0.45, 0.65, 0.9]}]
         body = points(skeleton("standing"))      # legs look straight (e.g. stretched out), but the hips are in the chair
@@ -103,7 +103,7 @@ class PostureTests(unittest.TestCase):
         self.assertEqual(seat_under(body, [{"label": "desk", "box": [0.35, 0.45, 0.65, 0.9]}]), "")
 
     def test_position_in_frame_does_not_change_posture(self) -> None:
-        from server.services.body_state import posture
+        from server.services.activity.body_state import posture
 
         for dx, dy in ((-0.3, 0), (0.3, 0), (0, -0.1), (0.2, 0.1)):
             self.assertEqual(posture(points(skeleton("standing", dx, dy))), "standing")
@@ -112,7 +112,7 @@ class PostureTests(unittest.TestCase):
 
 class SpatialTests(unittest.TestCase):
     def test_motion_is_relative_to_body_size(self) -> None:
-        from server.services.body_state import motion
+        from server.services.activity.body_state import motion
 
         a = points(skeleton("standing"))
         self.assertEqual(motion(a, a), 0.0)
@@ -121,7 +121,7 @@ class SpatialTests(unittest.TestCase):
         self.assertAlmostEqual(moved, 0.05 / 0.25, delta=0.02)   # torso is 0.25 long
 
     def test_hand_picks_the_smallest_object_it_is_in(self) -> None:
-        from server.services.body_state import touching
+        from server.services.activity.body_state import touching
 
         objects = [
             {"label": "desk", "box": [0.2, 0.5, 0.9, 0.9]},
@@ -135,7 +135,7 @@ class SpatialTests(unittest.TestCase):
         self.assertEqual(touching(points(skeleton("sitting", hand=(0.05, 0.05))), objects[1:]), "")   # people, seats ignored
 
     def test_malformed_input(self) -> None:
-        from server.services.body_state import parse
+        from server.services.activity.body_state import parse
 
         self.assertIsNone(parse([[0.1, 0.2]] * 5))
         self.assertIsNone(parse("nope"))
@@ -144,7 +144,7 @@ class SpatialTests(unittest.TestCase):
 
 class TrackerTests(unittest.TestCase):
     def setUp(self) -> None:
-        from server.services.body_state import BodyTracker
+        from server.services.activity.body_state import BodyTracker
 
         self.dir = tempfile.TemporaryDirectory()
         self.store = FakeSleepStore()
@@ -170,7 +170,7 @@ class TrackerTests(unittest.TestCase):
         self.assertEqual(self.feed("head_only", 8, 10)["state"], "sitting")     # leaning in keeps the last posture
 
     def test_flat_torso_needs_confidence_and_a_head_in_line(self) -> None:
-        from server.services.body_state import posture
+        from server.services.activity.body_state import posture
 
         guessed = skeleton("lying")
         for i in (11, 12, 23, 24):
@@ -204,7 +204,7 @@ class TrackerTests(unittest.TestCase):
         self.assertEqual(self.feed("standing", 40, 45)["state"], "standing")
 
     def test_falls_asleep_when_lying_still_and_sleep_starts_when_still(self) -> None:
-        from server.services.body_state import SLEEP_AFTER
+        from server.services.activity.body_state import SLEEP_AFTER
 
         self.feed("lying", 0, 5)
         still_from = T0 + timedelta(seconds=5)
@@ -214,7 +214,7 @@ class TrackerTests(unittest.TestCase):
         self.assertLessEqual(abs((self.store.started[0] - still_from).total_seconds()), 5)
 
     def test_sleep_survives_blanket_and_ends_on_sitting_up(self) -> None:
-        from server.services.body_state import SLEEP_AFTER
+        from server.services.activity.body_state import SLEEP_AFTER
 
         self.feed("lying", 0, int(SLEEP_AFTER.total_seconds()) + 30, step_s=5)
         self.assertEqual(self.feed(None, 600, 4000, step_s=60)["state"], "sleeping")   # covered / lights off
@@ -230,7 +230,7 @@ class TrackerTests(unittest.TestCase):
         self.assertEqual(len(self.store.ended), 1)
 
     def test_tossing_and_turning_ends_sleep(self) -> None:
-        from server.services.body_state import SLEEP_AFTER, WAKE_STIRS
+        from server.services.activity.body_state import SLEEP_AFTER, WAKE_STIRS
 
         self.feed("lying", 0, int(SLEEP_AFTER.total_seconds()) + 30, step_s=5)
         base = int(SLEEP_AFTER.total_seconds()) + 30
@@ -240,7 +240,7 @@ class TrackerTests(unittest.TestCase):
         self.assertEqual(r["state"], "lying")
 
     def test_moving_while_lying_is_not_sleep(self) -> None:
-        from server.services.body_state import SLEEP_AFTER
+        from server.services.activity.body_state import SLEEP_AFTER
 
         r = None
         for i, s in enumerate(range(0, int(SLEEP_AFTER.total_seconds()) + 60, 5)):
@@ -249,7 +249,7 @@ class TrackerTests(unittest.TestCase):
         self.assertEqual(self.store.started, [])
 
     def test_sitting_too_long_nudges_once(self) -> None:
-        from server.services.body_state import SIT_NUDGE_AFTER
+        from server.services.activity.body_state import SIT_NUDGE_AFTER
 
         self.feed("sitting", 0, 3)
         mins = int(SIT_NUDGE_AFTER.total_seconds())
@@ -281,7 +281,7 @@ class TrackerTests(unittest.TestCase):
         self.assertEqual(self.t.update(skeleton("sitting"), T0 + timedelta(seconds=6))["seat"], "sofa")
 
     def test_thermal_map_heats_where_the_body_is_and_moves(self) -> None:
-        from server.services.body_state import HEAT_H, HEAT_W
+        from server.services.activity.body_state import HEAT_H, HEAT_W
 
         self.feed("sitting", 0, 20)                                # still, centered around x 0.5, y ~0.47
         heat = self.t.heatmap()
@@ -294,7 +294,7 @@ class TrackerTests(unittest.TestCase):
         self.assertGreater(sum(map(sum, self.t.heatmap()["motion"])), 0)
 
     def test_thermal_map_persists(self) -> None:
-        from server.services.body_state import BodyTracker
+        from server.services.activity.body_state import BodyTracker
 
         self.feed("standing", 0, 5)
         self.t.update(skeleton("standing"), T0 + timedelta(minutes=2))     # triggers the periodic save
@@ -310,7 +310,7 @@ class TrackerTests(unittest.TestCase):
         self.assertEqual(summary["state"], "standing")
 
     def test_sleep_shows_in_summary(self) -> None:
-        from server.services.body_state import SLEEP_AFTER
+        from server.services.activity.body_state import SLEEP_AFTER
 
         self.feed("lying", 0, int(SLEEP_AFTER.total_seconds()) + 30, step_s=5)
         self.feed(None, 600, 7200, step_s=300)
@@ -330,7 +330,7 @@ class InBedTests(unittest.TestCase):
     BED = [{"label": "bed", "box": [0.3, 0.45, 0.9, 0.9]}]
 
     def setUp(self) -> None:
-        from server.services.body_state import BodyTracker
+        from server.services.activity.body_state import BodyTracker
 
         self.dir = tempfile.TemporaryDirectory()
         self.addCleanup(self.dir.cleanup)

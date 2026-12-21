@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My New App</title>
+<style>
+  body { margin: 0 auto; max-width: 640px; padding: 24px; font: 16px system-ui, sans-serif; }
+  button { font: inherit; padding: 8px 14px; }
+</style>
+<main>
+  <h1>My New App</h1>
+  <button type="button">Try the starter</button>
+  <p role="status"></p>
+</main>
+<script>
+  document.querySelector('button').addEventListener('click', () => {
+    document.querySelector('[role="status"]').textContent = 'Your app is running inside Luna.';
+  });
+</script>
+</html>

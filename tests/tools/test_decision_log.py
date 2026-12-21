@@ -14,7 +14,7 @@ def _ctx(message, reply="Sure.", route="agent_loop", tools=(), errors=0):
 class DecisionLogTests(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()
-        from server.services import decision_log
+        from server.services.training import decision_log
         self.log = decision_log
         self.patch = mock.patch.object(decision_log, "DATA_DIR", Path(self.tmp.name))
         self.patch.start()

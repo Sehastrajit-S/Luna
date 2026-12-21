@@ -15,8 +15,8 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from server.models.database import Base, get_db
-from server.routers import budget as budget_router
-from server.services import budget
+from server.apps.budget import router as budget_router
+from server.apps.budget import service as budget
 
 
 class BudgetTestCase(unittest.TestCase):

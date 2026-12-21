@@ -29,7 +29,7 @@ class WeatherAnswerTests(unittest.TestCase):
                 mock.patch.object(weather.settings, "weather_city", "Denver, AZ"):
             answer = asyncio.run(weather.fast_answer("what's the weather"))
         self.assertTrue(answer.startswith("60°F in Denver, feels like 55°F, overcast, wind 3 mph.\n<!--luna-weather:"))
-        from server.services.response_formatter import strip_cards
+        from server.services.conversation.response_formatter import strip_cards
         self.assertEqual(strip_cards(answer), "60°F in Denver, feels like 55°F, overcast, wind 3 mph.")
 
     def test_not_for_the_fast_path(self):

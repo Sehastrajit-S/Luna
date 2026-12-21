@@ -12,7 +12,7 @@ import json
 
 from mcp.server.fastmcp import FastMCP
 
-from server.services import taiga
+from server.services.work_integrations import taiga
 
 mcp = FastMCP("luna-taiga")
 

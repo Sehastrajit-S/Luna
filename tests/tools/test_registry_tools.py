@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import inspect
 import unittest
 
 from tests.tools import _bootstrap  # noqa: F401
@@ -8,22 +7,14 @@ from tests.tools import _bootstrap  # noqa: F401
 
 class RegistryToolTests(unittest.TestCase):
     def test_every_registered_tool_has_a_dispatch_handler(self) -> None:
-        from server.services.tool_runner.executor import _execute_tool_call
-        from server.services.tool_registry import TOOL_REGISTRY
+        from server.services.tool_runner.executor import resolve_handler
+        from server.services.tool_runner.tool_registry import TOOL_REGISTRY
 
-        source = inspect.getsource(_execute_tool_call)
-        missing = [
-            name for name in TOOL_REGISTRY
-            if f'"{name}"' not in source and not (
-                name.startswith("github_") and 'tool_name.startswith("github_")' in source
-            ) and not (
-                name.startswith("luna_browser_") and 'tool_name.startswith("luna_browser_")' in source
-            )
-        ]
+        missing = [name for name in TOOL_REGISTRY if not callable(resolve_handler(name))]
         self.assertEqual(missing, [])
 
     def test_every_registered_tool_has_a_dedicated_tester_or_skip_reason(self) -> None:
-        from server.services.tool_registry import TOOL_REGISTRY
+        from server.services.tool_runner.tool_registry import TOOL_REGISTRY
 
         covered = {
             "launch_app", "close_app", "list_apps",

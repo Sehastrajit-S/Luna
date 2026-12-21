@@ -10,8 +10,8 @@ from unittest import mock
 
 from tests.tools import _bootstrap  # noqa: F401
 
-from server.services import projects as P
-from server.services import verification as V
+from server.services.workspaces import projects as P
+from server.services.tool_runner import verification as V
 
 
 class ProjectBase(unittest.TestCase):
@@ -77,7 +77,7 @@ class ReadTests(ProjectBase):
 class ToolTests(ProjectBase):
     def run_tool(self, name, args):
         from server.services.tool_runner.executor import execute_tool_call
-        with mock.patch("server.services.audit_log.record_audit") as audit:
+        with mock.patch("server.services.access.audit_log.record_audit") as audit:
             result = asyncio.run(execute_tool_call({"tool": name, "args": args}, None, 1))
         return result, audit
 
@@ -93,7 +93,7 @@ class ToolTests(ProjectBase):
         self.assertTrue(result.startswith("failed: Couldn't find nothere.py"))
 
     def test_claude_code_is_risky_and_opens_a_terminal_in_the_project(self):
-        from server.services.permission_manager import permission_manager
+        from server.services.access.permission_manager import permission_manager
         decision, message, _ = permission_manager.check("claude_code", {"task": "show the model template"})
         self.assertEqual(decision, "confirm")
         self.assertIn("show the model template", message)

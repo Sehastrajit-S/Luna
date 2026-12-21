@@ -41,7 +41,7 @@ class MultiQueryTests(unittest.TestCase):
     ]
 
     def test_links_for_these_becomes_one_query_per_item(self) -> None:
-        from server.services import search_query
+        from server.services.research import search_query
 
         async def fake_complete(prompt, system="", temperature=0.3):
             self.assertIn("Machine Learning Engineer at AWS", prompt)
@@ -52,7 +52,7 @@ class MultiQueryTests(unittest.TestCase):
         self.assertEqual(queries, ["Machine Learning Engineer AWS job posting", "AI Systems Engineer Google Cloud careers"])
 
     def test_single_item_requests_stay_single(self) -> None:
-        from server.services import search_query
+        from server.services.research import search_query
 
         with mock.patch("server.services.llm.ollama.complete") as complete:
             queries = asyncio.run(search_query.resolve_search_queries("latest qwen3 release notes for tool calling", self.HISTORY))
@@ -60,7 +60,7 @@ class MultiQueryTests(unittest.TestCase):
         complete.assert_not_called()
 
     def test_merged_results_are_numbered_continuously(self) -> None:
-        from server.services import web_tools
+        from server.services.research import web_tools
 
         async def fake_search(query, max_results=6):
             return (f"[1] {query} A\nSnippet: first\nURL: https://a.example/{len(query)}\n\n"
@@ -75,7 +75,7 @@ class MultiQueryTests(unittest.TestCase):
 
 class CitationLinkTests(unittest.TestCase):
     def test_bracket_citations_become_links(self) -> None:
-        from server.services.response_formatter import link_citations
+        from server.services.conversation.response_formatter import link_citations
 
         result = "References:\n[1] Job A - https://boards.greenhouse.io/a/jobs/1\n[2] Job B - https://jobs.lever.co/b/2"
         out = link_citations("- **[1]** Job A. See [2] and [9].\n\nReferences:\n[1] Job A - x", result)
@@ -94,7 +94,7 @@ class ResultLinkTests(unittest.TestCase):
     )
 
     def test_labels_without_urls_get_the_matching_result_link(self) -> None:
-        from server.services.response_formatter import attach_result_links
+        from server.services.conversation.response_formatter import attach_result_links
 
         answer = ("- **[Machine Learning Engineer — DoorDash]** — 8/10\n"
                   "- **[Machine Learning Engineer II (Underwriting ML) at Affirm]** — 9/10\n"
@@ -105,7 +105,7 @@ class ResultLinkTests(unittest.TestCase):
         self.assertIn("**Quantum Chef at Nowhere Inc**", out)   # no match → plain text, no fake link
 
     def test_bold_titles_and_placeholders_get_their_result_link(self) -> None:
-        from server.services.response_formatter import attach_result_links
+        from server.services.conversation.response_formatter import attach_result_links
 
         result = ("[1] RankRAG: Unifying Context Ranking with Retrieval-Augmented Generation\nSnippet: s\n"
                   "URL: https://arxiv.org/abs/2407.02485\n\n"
@@ -121,7 +121,7 @@ class ResultLinkTests(unittest.TestCase):
         self.assertIn("## RAG Frameworks\n", out)                        # headings untouched
 
     def test_existing_links_are_left_alone(self) -> None:
-        from server.services.response_formatter import attach_result_links
+        from server.services.conversation.response_formatter import attach_result_links
 
         answer = "[Machine Learning Engineer — DoorDash](https://example.com/x)"
         self.assertEqual(attach_result_links(answer, self.RESULT), answer)
@@ -129,7 +129,7 @@ class ResultLinkTests(unittest.TestCase):
 
 class DedupeTests(unittest.TestCase):
     def test_same_posting_listed_twice_is_collapsed(self) -> None:
-        from server.services.response_formatter import dedupe_linked_items
+        from server.services.conversation.response_formatter import dedupe_linked_items
 
         answer = (
             "### AI roles\n"
@@ -148,7 +148,7 @@ class DedupeTests(unittest.TestCase):
 
 class DedupeByTitleTests(unittest.TestCase):
     def test_same_bold_title_listed_twice_is_collapsed(self) -> None:
-        from server.services.response_formatter import dedupe_linked_items
+        from server.services.conversation.response_formatter import dedupe_linked_items
 
         answer = ("- **Anker Soundcore Space Q45 Wireless** — budget pick\n"
                   "- **Sony WH-1000XM6** — premium\n"

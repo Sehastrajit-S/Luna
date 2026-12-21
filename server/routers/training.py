@@ -1,4 +1,4 @@
-"""Curating training data for the future unified Luna model (server/services/training_data.py).
+"""Curating training data for the future unified Luna model (server/services/training/training_data.py).
 
 GET  /api/training/stats                     counts per kind and status, approved vs the target
 GET  /api/training/candidates?status=&kind=&q=&offset=&limit=
@@ -18,8 +18,8 @@ from fastapi import APIRouter
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 
-from server.services import training_data
-from server.services.audit_log import record_audit
+from server.services.training import training_data
+from server.services.access.audit_log import record_audit
 
 router = APIRouter(prefix="/api/training", tags=["training"])
 

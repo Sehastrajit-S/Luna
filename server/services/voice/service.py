@@ -13,7 +13,7 @@ from typing import Callable
 
 import numpy as np
 
-from server.services.stt import stt
+from server.services.voice.stt import stt
 from server.services.voice.models import VoiceState
 
 
@@ -106,7 +106,7 @@ class VoiceService:
             self._download_vosk()
         from vosk import Model
         self._vosk_model = Model(str(self.VOSK_DIR))
-        # Speech-to-text is the shared local engine (server/services/stt.py),
+        # Speech-to-text is the shared local engine (server/services/voice/stt.py),
         # the same one the desktop mic button and mobile endpoint use.
         stt.ensure_loaded()
         self._init_pygame()
@@ -196,7 +196,7 @@ class VoiceService:
                             triggered = True
 
                     if triggered:
-                        from server.services.away_state import is_away, set_away
+                        from server.services.away.state import is_away, set_away
                         if is_away():
                             set_away(False)
                             self._fire_ui_event({"type": "away", "action": "off"})
@@ -227,7 +227,7 @@ class VoiceService:
     # ── follow-up conversation window ─────────────────────────────────────────
 
     def _conversation_mode(self, audio_q: queue.Queue[bytes]):
-        from server.services.away_state import is_away
+        from server.services.away.state import is_away
         TIMEOUT = 240
         idle    = 0
         self._set_state(VoiceState.FOLLOWUP)
@@ -482,7 +482,7 @@ class VoiceService:
                             elif cmd.get("type") == "away":
                                 action = cmd.get("action", "on")
                                 if action == "on":
-                                    from server.services.away_state import set_away
+                                    from server.services.away.state import set_away
                                     set_away(True)
                                 self._fire_ui_event({"type": "away", "action": action})
                             elif cmd.get("type") == "widget":
@@ -549,7 +549,7 @@ class VoiceService:
                                     elif cmd.get("type") == "away":
                                         action = cmd.get("action", "on")
                                         if action == "on":
-                                            from server.services.away_state import set_away
+                                            from server.services.away.state import set_away
                                             set_away(True)
                                         self._fire_ui_event({"type": "away", "action": action})
                                     elif cmd.get("type") == "widget":

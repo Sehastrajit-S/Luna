@@ -28,9 +28,9 @@ from server.services.agent_loop.grounding import required_calls
 from server.services.agent_loop.tool_selection import TOOL_SEARCH, search_tools, select_tools, tool_search_spec
 from server.services.llm.context_window import estimate_tokens, fit_context
 from server.services.llm.tool_calling import AssistantTurn, ToolCall, chat_step, tool_result_message
-from server.services.permission_manager import permission_manager
-from server.services.response_formatter import format_luna_response, strip_cards
-from server.services.tool_registry import get_tool, model_tool_spec, validate_tool_args
+from server.services.access.permission_manager import permission_manager
+from server.services.conversation.response_formatter import format_luna_response, strip_cards
+from server.services.tool_runner.tool_registry import get_tool, model_tool_spec, validate_tool_args
 
 logger = logging.getLogger(__name__)
 
@@ -582,7 +582,7 @@ class AgentLoop:
 
     def _missing_reads(self) -> list[ToolCall]:
         """Calls this request needs (reads, or an explicit "forget …") that haven't run yet."""
-        from server.services.tool_registry import TOOL_REGISTRY
+        from server.services.tool_runner.tool_registry import TOOL_REGISTRY
 
         attached = bool(getattr(self.ctx, "attachment_ids", None))
         calls = []

@@ -1,4 +1,4 @@
-"""Laya on any machine: the manager (server/services/laya.py) and the portable service (server/laya_service/serve.py).
+"""Laya on any machine: the manager (server/runtime/laya/supervisor.py) and the portable service (server/runtime/laya/serve.py).
 
 Nothing here installs torch or downloads a model: the setup steps are checked by the commands they would run, and
 the service's HTTP layer runs with a fake reader.
@@ -17,10 +17,8 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from server.services import laya  # noqa: E402
-
-sys.path.insert(0, str(ROOT / "server" / "laya_service"))
-import serve  # noqa: E402
+from server.runtime.laya import serve  # noqa: E402
+from server.runtime.laya import supervisor as laya  # noqa: E402
 
 
 class _Proc:
@@ -149,12 +147,12 @@ class Setup(unittest.TestCase):
         self.assertIn("vegaml==0.20.5", pins)
         self.assertFalse([p for p in pins if p.startswith("torch")])   # torch comes first, from the right index
         builder = (ROOT / "interfaces" / "desktop" / "build" / "electron-builder.yml").read_text(encoding="utf-8")
-        self.assertIn("from: ../../server", builder)                # server/laya_service rides along
+        self.assertIn("from: ../../server", builder)                # server/runtime/laya rides along
 
 
 class CallersUseTheManager(unittest.IsolatedAsyncioTestCase):
     async def test_word_rules_while_laya_sets_up(self):
-        from server.services import router_shadow
+        from server.runtime.laya import router_shadow
         from server.services.personality import feeling
 
         with patch.object(laya, "endpoint", return_value=None):

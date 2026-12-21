@@ -1,4 +1,4 @@
-"""How a message says its writer feels, read by Laya's feeling head (POST <laya>/feeling; server/services/laya.py
+"""How a message says its writer feels, read by Laya's feeling head (POST <laya>/feeling; server/runtime/laya/supervisor.py
 runs it on this machine, or LAYA_ROUTER_URL points at another one). It reads the whole message, so "I'm not happy"
 comes out right.
 
@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 
 import httpx
 
-from server.services import laya
+from server.runtime.laya import supervisor as laya
 from server.services.personality.sentiment import assess_user_sentiment, feeling_words
 
 logger = logging.getLogger(__name__)

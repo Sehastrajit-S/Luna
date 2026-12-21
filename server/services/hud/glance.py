@@ -41,7 +41,7 @@ async def _weather() -> dict[str, Any] | None:
 
 
 async def _music() -> dict[str, Any] | None:
-    from server.services.spotify import spotify_service
+    from server.plugins.spotify.client import spotify_service
     if not spotify_service.is_connected:
         return None
     try:
@@ -56,7 +56,7 @@ async def _music() -> dict[str, Any] | None:
 def _deliveries(db) -> list[dict[str, Any]]:
     if db is None:
         return []
-    from server.services.delivery_watch import deliveries
+    from server.services.activity.delivery_watch import deliveries
     try:
         return [{"title": a.title or "Order", "detail": (a.description or "")[:140]} for a in deliveries(db)][:4]
     except Exception:  # noqa: BLE001
@@ -69,7 +69,7 @@ async def glance(db, *, fresh: bool = False) -> dict[str, Any]:
     async with _lock:
         if not fresh and _cache and time.time() - _cache[0] < CACHE_SECONDS:
             return _cache[1]
-        from server.services import work_briefing as wb
+        from server.services.work_integrations import work_briefing as wb
 
         (sections, now), weather, music = await asyncio.gather(
             wb.collect(db, list(SOURCES), 24), _weather(), _music())

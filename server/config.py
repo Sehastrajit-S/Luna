@@ -309,19 +309,19 @@ class Settings(BaseSettings):
     # Enterprise workflow defaults
     enterprise_workflow_workspace_root: str = str(BASE_DIR)
     # Your code project folders (";"-separated). Luna may read files in them (never write),
-    # and start Claude Code there after you confirm. See server/services/projects.py.
+    # and start Claude Code there after you confirm. See server/services/workspaces/projects.py.
     project_roots: str = ""
     # Browser profile Luna opens websites in (name, account or email domain, e.g. "Work" or "acme").
-    # Empty: the profile the browser used last. See server/services/browser_open.py.
+    # Empty: the profile the browser used last. See server/services/browser/browser_open.py.
     browser_profile: str = ""
     # Luna's own browser (Playwright MCP, its own saved profile in data/luna-browser/profile).
-    # See server/services/luna_browser.py.
+    # See server/services/browser/luna_browser.py.
     luna_browser_channel: str = "chrome"        # chrome, msedge, or chromium (Playwright's own build)
     luna_browser_headless: bool = True          # runs out of sight; "log in to <site>" opens a window
     luna_browser_idle_s: int = 600              # close it after this long unused
     luna_browser_node: str = ""                 # node.exe; empty finds it on PATH or in common folders
 
-    # ── Laya: fast intent router and feeling reader (server/services/laya.py) ──
+    # ── Laya: fast intent router and feeling reader (server/runtime/laya/supervisor.py) ──
     # Luna sets Laya up in its own Python environment (data/laya) and runs it on this machine. The first start
     # downloads about 2.5 GB (torch, the 0.8B reader, the trained heads). LAYA_ROUTER_URL instead uses a Laya
     # service on another computer.

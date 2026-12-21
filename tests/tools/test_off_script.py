@@ -21,7 +21,7 @@ def _db():
     from sqlalchemy.pool import StaticPool
 
     from server.models.database import Base
-    from server.services import activity_tracker  # noqa: F401 — registers the activities table
+    from server.services.activity import activity_tracker  # noqa: F401 — registers the activities table
 
     engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
     Base.metadata.create_all(engine)
@@ -31,19 +31,19 @@ def _db():
 class DayStatusTests(unittest.TestCase):
     def setUp(self) -> None:
         self.path = Path(tempfile.mkdtemp()) / "day_status.json"
-        self.tz = mock.patch("server.services.geo.user_tz", return_value=PHOENIX)
+        self.tz = mock.patch("server.services.location.geo.user_tz", return_value=PHOENIX)
         self.tz.start()
 
     def tearDown(self) -> None:
         self.tz.stop()
 
     def note(self, text, now=WED_9AM):
-        from server.services import day_status
+        from server.services.activity import day_status
 
         return day_status.note(text, now, self.path)
 
     def test_sick_is_the_users_own_and_lasts_until_better(self) -> None:
-        from server.services import day_status
+        from server.services.activity import day_status
 
         self.assertIsNone(self.note("my brother is sick"))
         self.assertIsNone(self.note("should I call in sick?"))
@@ -54,13 +54,13 @@ class DayStatusTests(unittest.TestCase):
         self.assertFalse(day_status.sick(WED_9AM + timedelta(hours=12), self.path))
 
     def test_sick_wears_off_without_a_word(self) -> None:
-        from server.services import day_status
+        from server.services.activity import day_status
 
         self.note("I have a cold")
         self.assertFalse(day_status.sick(WED_9AM + timedelta(hours=40), self.path))
 
     def test_a_day_off_is_that_day_only(self) -> None:
-        from server.services import day_status
+        from server.services.activity import day_status
 
         self.assertIsNone(self.note("should I take Friday off?"))
         self.assertEqual(self.note("feeling better. taking tomorrow off, it's Christmas Eve"), "off")
@@ -73,16 +73,16 @@ class DayStatusTests(unittest.TestCase):
 
 class _Away(unittest.TestCase):
     def setUp(self) -> None:
-        from server.services import away_mode
+        from server.services.away import mode as away_mode
 
         self.dir = Path(tempfile.mkdtemp())
         self.fix: dict = {}
         self.patches = [
             mock.patch.object(away_mode, "STATE_PATH", self.dir / "away.json"),
-            mock.patch("server.services.pc_control.send"),
-            mock.patch("server.services.geo._load", side_effect=lambda: {"latest": self.fix} if self.fix else {}),
-            mock.patch("server.services.geo.home", return_value=HOME),
-            mock.patch("server.services.geo.user_tz", return_value=PHOENIX),
+            mock.patch("server.services.system_controls.pc_control.send"),
+            mock.patch("server.services.location.geo._load", side_effect=lambda: {"latest": self.fix} if self.fix else {}),
+            mock.patch("server.services.location.geo.home", return_value=HOME),
+            mock.patch("server.services.location.geo.user_tz", return_value=PHOENIX),
             mock.patch.object(away_mode, "_push_brief"),
             mock.patch.object(away_mode, "_audit"),
         ]
@@ -99,7 +99,7 @@ class _Away(unittest.TestCase):
 
 class SomeoneElseAtThePcTests(_Away):
     def test_the_brother_gaming_isnt_the_user_coming_back(self) -> None:
-        from server.services import away_mode
+        from server.services.away import mode as away_mode
 
         t = WED_9AM
         self.phone(FRIEND, t)
@@ -110,7 +110,7 @@ class SomeoneElseAtThePcTests(_Away):
         away_mode.clicked(t + timedelta(minutes=30))
         self.assertEqual(away_mode.mode(), "out")
         self.assertFalse(away_mode.status().get("clock"))
-        with mock.patch("server.services.dataset_recorder.pc_state", return_value={"idle_seconds": 0}):
+        with mock.patch("server.services.training.dataset_recorder.pc_state", return_value={"idle_seconds": 0}):
             self.assertIsNone(away_mode.tick(t + timedelta(minutes=40)))
         self.assertEqual(away_mode.mode(), "out")
         away_mode.after_presence(True, t + timedelta(minutes=45))         # walking past the camera
@@ -119,7 +119,7 @@ class SomeoneElseAtThePcTests(_Away):
         self.assertEqual(away_mode.tick(t + timedelta(hours=3, minutes=1)), "back")
 
     def test_clicking_the_clock_without_the_phone_away_is_the_user(self) -> None:
-        from server.services import away_mode
+        from server.services.away import mode as away_mode
 
         away_mode.enter("out", "said", WED_9AM)
         away_mode.clicked(WED_9AM + timedelta(minutes=8))
@@ -129,7 +129,7 @@ class SomeoneElseAtThePcTests(_Away):
 
 class TalkingInBedTests(_Away):
     def test_talking_in_the_morning_ends_sleep_mode(self) -> None:
-        from server.services import away_mode
+        from server.services.away import mode as away_mode
 
         night = datetime(2026, 12, 23, 6, 40, tzinfo=timezone.utc)        # 23:40 in Phoenix
         away_mode.enter("sleep", "said", night)
@@ -143,8 +143,8 @@ class PlansCalledOffTests(unittest.TestCase):
     def setUp(self) -> None:
         self.db = _db()
         self.t0 = datetime(2026, 12, 23, 0, 40)                             # 17:40 in Phoenix, naive UTC
-        self.patches = [mock.patch("server.services.geo.user_tz", return_value=PHOENIX),
-                        mock.patch("server.services.dataset_recorder.pc_state", return_value=None)]
+        self.patches = [mock.patch("server.services.location.geo.user_tz", return_value=PHOENIX),
+                        mock.patch("server.services.training.dataset_recorder.pc_state", return_value=None)]
         for p in self.patches:
             p.start()
 
@@ -154,7 +154,7 @@ class PlansCalledOffTests(unittest.TestCase):
         self.db.close()
 
     def _gym(self):
-        from server.services.activity_tracker import Activity
+        from server.services.activity.activity_tracker import Activity
 
         act = Activity(title="Going to the gym", status="in_progress", category="health",
                        started_at=self.t0 + timedelta(seconds=20), last_updated=self.t0)
@@ -163,10 +163,10 @@ class PlansCalledOffTests(unittest.TestCase):
         return act
 
     def _current(self, now, room):
-        from server.services.activity_tracker import ActivityTracker
+        from server.services.activity.activity_tracker import ActivityTracker
 
-        with mock.patch("server.services.activity_tracker._room_state", return_value=room), \
-                mock.patch("server.services.activity_tracker.datetime") as dt:
+        with mock.patch("server.services.activity.activity_tracker._room_state", return_value=room), \
+                mock.patch("server.services.activity.activity_tracker.datetime") as dt:
             dt.utcnow.return_value = now
             return [a.id for a in ActivityTracker(self.db).get_current_activities()]
 
@@ -223,14 +223,14 @@ class StateTests(unittest.TestCase):
     def test_the_day_note_rides_along_with_any_state(self) -> None:
         from server.services.state_engine.states import UserState
 
-        with mock.patch("server.services.day_status.prompt_note", return_value="The user said they're sick."):
+        with mock.patch("server.services.activity.day_status.prompt_note", return_value="The user said they're sick."):
             self.assertIn("sick", self.engine.build_state_context(UserState.NORMAL))
             self.assertIn("sick", self.engine.build_state_context(UserState.FOCUS_MODE))
 
 
 class PcHistoryTests(unittest.TestCase):
     def test_someone_elses_pc_time_is_its_own_segment(self) -> None:
-        from server.services import day_log
+        from server.services.activity import day_log
 
         path = Path(tempfile.mkdtemp()) / "pc.json"
         with mock.patch.object(day_log, "_pc_open", None), mock.patch.object(day_log, "_pc_saved", None):

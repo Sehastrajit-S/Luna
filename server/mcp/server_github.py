@@ -9,7 +9,7 @@ Run:
 """
 import json
 from mcp.server.fastmcp import FastMCP
-from server.services import github as gh
+from server.plugins.github import client as gh
 
 mcp = FastMCP("luna-github")
 

@@ -19,7 +19,7 @@ def _sse(*events: dict) -> bytes:
 
 class StrangerTests(unittest.TestCase):
     def setUp(self) -> None:
-        from server.services import channel_bridge
+        from server.services.channels import bridge as channel_bridge
         channel_bridge._sessions.clear()
         for name, value in (("channel_owner_ids", "telegram:1"), ("channel_stranger_mode", "chat")):
             p = mock.patch.object(channel_bridge.settings, name, value)
@@ -27,11 +27,11 @@ class StrangerTests(unittest.TestCase):
             self.addCleanup(p.stop)
 
     def test_strangers_get_a_pairing_code_without_a_model_call_by_default(self) -> None:
-        from server.services import channel_bridge
+        from server.services.channels import bridge as channel_bridge
 
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        with mock.patch("server.services.channel_pairing.PAIRING_FILE", Path(tmp.name) / "pairing.json"), \
+        with mock.patch("server.services.channels.pairing.PAIRING_FILE", Path(tmp.name) / "pairing.json"), \
                 mock.patch.object(channel_bridge.settings, "channel_stranger_mode", "auto"), \
                 mock.patch.object(channel_bridge.settings, "luna_variant", "personal"), \
                 mock.patch.object(channel_bridge.llm, "stream_chat") as stream:
@@ -46,7 +46,7 @@ class StrangerTests(unittest.TestCase):
             self.assertEqual(channel_bridge.stranger_mode(), "chat")      # a team bot answers its team
 
     def test_reply_streams_from_the_model(self) -> None:
-        from server.services import channel_bridge
+        from server.services.channels import bridge as channel_bridge
 
         async def tokens(*_a, **_k):
             for t in ("Hi ", "there!"):
@@ -59,7 +59,7 @@ class StrangerTests(unittest.TestCase):
         self.assertEqual(len(channel_bridge._get_session("telegram", "999").history), 2)
 
     def test_provider_errors_are_not_shown_to_the_sender(self) -> None:
-        from server.services import channel_bridge
+        from server.services.channels import bridge as channel_bridge
 
         async def broken(*_a, **_k):
             raise httpx.ConnectError("connect to http://10.0.0.5:11434 refused")
@@ -72,7 +72,7 @@ class StrangerTests(unittest.TestCase):
         self.assertEqual(channel_bridge._get_session("telegram", "999").history, [])
 
     def test_owner_ids_match_channel_and_user(self) -> None:
-        from server.services import channel_bridge
+        from server.services.channels import bridge as channel_bridge
 
         with mock.patch.object(channel_bridge.settings, "channel_owner_ids", " Telegram:1 , discord:22,junk"):
             self.assertTrue(channel_bridge.is_owner("telegram", 1))
@@ -83,7 +83,7 @@ class StrangerTests(unittest.TestCase):
 
 class OwnerTests(unittest.TestCase):
     def setUp(self) -> None:
-        from server.services import channel_bridge
+        from server.services.channels import bridge as channel_bridge
 
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -112,7 +112,7 @@ class OwnerTests(unittest.TestCase):
         self.addCleanup(p.stop)
 
     def test_owner_gets_the_full_pipeline_in_one_saved_conversation(self) -> None:
-        from server.services import channel_bridge
+        from server.services.channels import bridge as channel_bridge
 
         first = asyncio.run(channel_bridge.handle_channel_message("telegram", "1", "Me", "am I free at 3?"))
         asyncio.run(channel_bridge.handle_channel_message("telegram", "1", "Me", "and at 4?"))

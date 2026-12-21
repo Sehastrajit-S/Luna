@@ -253,14 +253,14 @@ while proactive_queue:
       <section>
         <h2 id="custom">Adding custom jobs</h2>
         <p>
-          Each process module in <code>server/processes/</code> can register its own
+          Each process module in <code>server/runtime/processes/</code> can register its own
           APScheduler jobs by exposing a <code>register_scheduler(scheduler)</code>
           function. The scheduler calls it at startup via the process registry.
         </p>
-        <CodeFile label="server/processes/my_process.py">
-          <pre><code>{`from apscheduler.schedulers.background import BackgroundScheduler
+        <CodeFile label="server/runtime/processes/my_process/process.py">
+          <pre><code>{`from server.runtime.processes.registry import ProcessDef
 
-def register_scheduler(scheduler: BackgroundScheduler):
+def register_scheduler(scheduler):
     scheduler.add_job(
         my_job_function,
         trigger="interval",
@@ -270,11 +270,18 @@ def register_scheduler(scheduler: BackgroundScheduler):
     )
 
 def my_job_function():
-    print("custom job running")`}</code></pre>
+    print("custom job running")
+
+PROCESS = ProcessDef(
+    id="my_process",
+    name="My process",
+    description="Runs my custom job on a schedule.",
+    area="custom",
+    register_scheduler=register_scheduler,
+)`}</code></pre>
         </CodeFile>
         <p>
-          Any module placed in <code>server/processes/</code> is auto-discovered by
-          <code>iter_processes()</code> — no manual registration needed.
+          Add your process module to <code>PROCESS_MODULES</code> in the registry.
         </p>
       </section>
 

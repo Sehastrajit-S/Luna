@@ -63,7 +63,7 @@
   const wakeOn = () => (followVoice ? localStorage.getItem(VOICE_WAKE) === '1' : localStorage.getItem(WAKE) !== '0')
   let ignored = { text: '', until: 0 }   // heard, but not said to Luna: shown for a moment
   // Stepping away inside the home ("gonna take a bath"): overheard without "Luna", the server decides if it's a
-  // trip (server/services/away_plans.py). While Luna's offer to move the music is open, a plain "yes" / "no" is
+  // trip (server/services/away/plans.py). While Luna's offer to move the music is open, a plain "yes" / "no" is
   // for Luna too.
   const AWAY_HINT = /\b(?:bath|bathe|bathing|shower|showering|bathroom|toilet|restroom|washroom|loo|teeth)\b/i
   const OFFER_ANSWER = /^\W*(?:yes|yeah|yep|yup|sure|ok(?:ay)?|please|do it|go ahead|no|nope|nah|leave it)\b/i
@@ -1070,7 +1070,7 @@
     if (ms) activityTimer = setTimeout(() => { activityEl.hidden = true }, ms)
   }
 
-  // Posture, time, sleep and hands on things are worked out on the server (server/services/body_state.py)
+  // Posture, time, sleep and hands on things are worked out on the server (server/services/activity/body_state.py)
   // from the first body's keypoints, posted a couple of times a second.
   async function watchBody(now) {
     if (bodyBusy || now - lastBodyPost < BODY_EVERY_MS) return
@@ -1180,7 +1180,7 @@
   }
 
   // ── Unprompted awareness ──
-  // The server's rules (server/services/vision_awareness.py) decide what's worth saying; this asks every few seconds.
+  // The server's rules (server/services/perception/vision_awareness.py) decide what's worth saying; this asks every few seconds.
   const AWARE_EVERY_MS = 4000
   let awareTimer = null
   async function awarenessOnce() {

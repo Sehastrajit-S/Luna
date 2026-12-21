@@ -1,0 +1,7 @@
+.ct-pill.lab-fixing, .ct-pill.lab-deploying, .ct-pill.lab-ready-for-fix, .ct-pill.lab-approved { background: #dfe8ff; color: #2347a8; }
+.ct-pill.lab-fix-ready, .ct-pill.lab-needs-you { background: #15171d; color: #fff; }
+.ct-pill.lab-watching, .ct-pill.lab-done { background: #def5e6; color: #1d6b3c; }
+.ct-pill.lab-fix-failed { background: #fbe3e7; color: #a32a3e; }
+
+.ct-notes { list-style: none; margin: 10px 0 0; padding: 0; font-size: 12px; line-height: 1.45; color: #8a8f9c; overflow-wrap: anywhere; }
+.ct-notes i { font-style: normal; font-weight: 800; margin-right: 4px; }

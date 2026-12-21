@@ -1,5 +1,5 @@
 /**
- * Settings view — rendered from the backend's schema (/api/settings), so the
+ * Settings view rendered from the backend's schema (/api/settings), so the
  * desktop app and the web UI share one source of truth. Secrets come back
  * masked and are only sent when you type a new value. Saving needs the local
  * access token, which the main process reads from Luna's data folder.
@@ -17,6 +17,25 @@
 
   let fields = []
   let original = {}
+
+  const providerLabels = {
+    ollama: 'Ollama', 'openai-compatible': 'OpenAI or compatible API',
+    'nvidia-nim': 'NVIDIA NIM', anthropic: 'Anthropic', google: 'Google Gemini',
+    groq: 'Groq', cohere: 'Cohere', mistral: 'Mistral',
+  }
+  const providerPrefixes = {
+    ollama: 'ollama_', 'openai-compatible': 'openai_', 'nvidia-nim': 'nvidia_nim_',
+    anthropic: 'anthropic_', google: 'google_', groq: 'groq_', cohere: 'cohere_', mistral: 'mistral_',
+  }
+  const advancedModelFields = {
+    laya_enabled: null, llm_context_window: 'ollama',
+    vision_model: null, ollama_embed_model: null,
+  }
+
+  function fieldProvider(key) {
+    if (Object.hasOwn(advancedModelFields, key)) return advancedModelFields[key]
+    return Object.entries(providerPrefixes).find(([, prefix]) => key.startsWith(prefix))?.[0]
+  }
 
   function setStatus(text, tone = '') {
     status.textContent = text
@@ -44,11 +63,19 @@
     let el
     if (field.type === 'select') {
       el = document.createElement('select')
-      for (const option of field.options || []) {
-        const opt = document.createElement('option')
-        opt.value = option
-        opt.textContent = option
-        el.append(opt)
+      const choices = field.options || []
+      if (field.key === 'llm_provider') {
+        const local = document.createElement('optgroup')
+        local.label = 'Local'
+        const hosted = document.createElement('optgroup')
+        hosted.label = 'Cloud and hosted endpoints'
+        for (const value of choices) {
+          const group = value === 'ollama' ? local : hosted
+          group.append(new Option(Object.hasOwn(providerLabels, value) ? providerLabels[value] : value, value))
+        }
+        el.append(local, hosted)
+      } else {
+        for (const value of choices) el.append(new Option(value, value))
       }
       el.value = String(field.value ?? '')
     } else {
@@ -87,10 +114,26 @@
       const heading = document.createElement('h2')
       heading.textContent = name
       section.append(heading)
+      if (name === 'Integrations') {
+        const manager = document.createElement('div')
+        section.append(manager)
+        window.lunaMountPluginSettings?.(manager)
+      }
+      const modelSection = name === 'AI model'
+      const advanced = document.createElement('details')
+      advanced.className = 'settings-model-advanced'
+      if (modelSection) {
+        const summary = document.createElement('summary')
+        summary.textContent = 'Advanced model settings'
+        advanced.append(summary)
+      }
       for (const field of items) {
+        if (field.key === 'github_token') continue
         const row = document.createElement('div')
         row.className = 'settings-row'
         row.dataset.key = field.key
+        const provider = modelSection && fieldProvider(field.key)
+        if (provider) row.dataset.provider = provider
         const text = document.createElement('div')
         text.className = 'settings-text'
         const label = document.createElement('label')
@@ -110,7 +153,17 @@
           label.append(badge)
         }
         row.append(text, control(field))
-        section.append(row)
+        const group = modelSection && Object.hasOwn(advancedModelFields, field.key) ? advanced : section
+        group.append(row)
+      }
+      if (modelSection) {
+        const setup = document.createElement('button')
+        setup.type = 'button'
+        setup.className = 'settings-model-setup'
+        setup.dataset.provider = 'ollama'
+        setup.textContent = 'Set up a local model'
+        setup.addEventListener('click', () => window.lunaOpenSetup?.())
+        section.append(setup, advanced)
       }
       nodes.push(section)
     }
@@ -121,7 +174,7 @@
 
   function currentValues() {
     const values = {}
-    container.querySelectorAll('.settings-input').forEach(el => {
+    container.querySelectorAll('.settings-input[data-key]').forEach(el => {
       values[el.dataset.key] = el.type === 'checkbox' ? String(el.checked) : el.value
     })
     return values
@@ -131,6 +184,9 @@
     const now = currentValues()
     const out = {}
     for (const field of fields) {
+      if (!Object.hasOwn(now, field.key)) continue
+      const provider = field.section === 'AI model' && fieldProvider(field.key)
+      if (provider && now.llm_provider && provider !== now.llm_provider) continue
       const value = now[field.key]
       if (field.type === 'secret') {
         if (value.trim()) out[field.key] = value.trim()
@@ -142,6 +198,10 @@
   }
 
   function refreshDirty() {
+    const provider = container.querySelector('#setting-llm_provider')?.value
+    container.querySelectorAll('[data-provider]').forEach(row => {
+      row.hidden = Boolean(provider && row.dataset.provider !== provider)
+    })
     const dirty = changes()
     container.querySelectorAll('.settings-row').forEach(row => row.classList.toggle('is-dirty', row.dataset.key in dirty))
     const count = Object.keys(dirty).length
@@ -164,7 +224,7 @@
       }))
     } catch (error) {
       container.replaceChildren(Object.assign(document.createElement('p'), {
-        className: 'settings-loading', textContent: 'Couldn’t load settings — is Luna’s backend running?',
+        className: 'settings-loading', textContent: 'Couldn’t load settings. Check that Luna’s server is running.',
       }))
       console.error('Could not load settings', error)
     }

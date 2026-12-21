@@ -1,11 +1,11 @@
-"""Faces keep learning new views (server/services/faces.py _learn / prune_outliers)."""
+"""Faces keep learning new views (server/services/perception/faces.py _learn / prune_outliers)."""
 import unittest
 
 import numpy as np
 
 from tests.tools import _bootstrap  # noqa: F401
 
-from server.services import faces  # noqa: E402
+from server.services.perception import faces  # noqa: E402
 
 
 def unit(v):

@@ -1,9 +1,9 @@
-"""'Open Slack on my PC', 'pull up live news on the computer' (server/services/pc_control.py parse_open)."""
+"""'Open Slack on my PC', 'pull up live news on the computer' (server/services/system_controls/pc_control.py parse_open)."""
 import unittest
 
 from tests.tools import _bootstrap  # noqa: F401
 
-from server.services import pc_control  # noqa: E402
+from server.services.system_controls import pc_control  # noqa: E402
 
 
 class PcOpenTests(unittest.TestCase):

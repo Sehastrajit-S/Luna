@@ -10,7 +10,6 @@ from server.services.workspace_integrations.base import (
     WorkspaceIntegrationError,
     WorkspaceResponse,
     _clean_path,
-    _gmail_raw_message,
     _request,
 )
 
@@ -28,6 +27,11 @@ async def google_workspace(
         raise WorkspaceIntegrationError(f"unsupported Google Workspace service: {service}")
     base = GOOGLE_BASES[service]
 
+    if service == "gmail":
+        from server.plugins.gmail.client import gmail_request
+
+        return await gmail_request(action, args, token)
+
     if action == "raw_request":
         path = _clean_path(str(args.get("path", "")))
         data = await _request(
@@ -40,48 +44,7 @@ async def google_workspace(
         )
         return WorkspaceResponse("google", service, action, data)
 
-    if service == "gmail":
-        user = args.get("user_id", "me")
-        if action == "search_messages":
-            q = args.get("q") or args.get("query", "")
-            max_results = int(args.get("maxResults") or args.get("limit") or 10)
-            list_data = await _request("GET", f"{base}/users/{user}/messages", "google", token, {
-                "q": q,
-                "maxResults": max_results,
-            })
-            messages = list_data.get("messages", [])
-            if messages:
-                async def _fetch_meta(msg_id: str) -> dict:
-                    try:
-                        md = await _request(
-                            "GET", f"{base}/users/{user}/messages/{msg_id}", "google", token,
-                            {"format": "metadata", "metadataHeaders": ["Subject", "From", "Date"]},
-                        )
-                        hdrs = {h["name"]: h["value"] for h in md.get("payload", {}).get("headers", [])}
-                        return {
-                            "id": msg_id,
-                            "snippet": md.get("snippet", ""),
-                            "subject": hdrs.get("Subject", "(no subject)"),
-                            "from": hdrs.get("From", ""),
-                            "date": hdrs.get("Date", ""),
-                            "labels": md.get("labelIds", []),
-                        }
-                    except Exception:
-                        return {"id": msg_id}
-                enriched = await asyncio.gather(*[_fetch_meta(m["id"]) for m in messages[:5]])
-                data = {**list_data, "messages": list(enriched)}
-            else:
-                data = list_data
-        elif action == "get_message":
-            data = await _request("GET", f"{base}/users/{user}/messages/{args['message_id']}", "google", token, {
-                "format": args.get("format", "metadata"),
-            })
-        elif action == "send_message":
-            raw = _gmail_raw_message(args["to"], args.get("subject", ""), args.get("body", ""), args.get("from", ""))
-            data = await _request("POST", f"{base}/users/{user}/messages/send", "google", token, json_body={"raw": raw})
-        else:
-            raise WorkspaceIntegrationError(f"unsupported Gmail action: {action}")
-    elif service == "calendar":
+    if service == "calendar":
         calendar_id = args.get("calendar_id", "primary")
         if action == "list_events":
             data = await _request("GET", f"{base}/calendars/{calendar_id}/events", "google", token, {
@@ -94,7 +57,7 @@ async def google_workspace(
         elif action == "create_event":
             # Google Calendar is Luna's read-only source of truth: never write to it.
             # The event goes to Luna's own calendar instead.
-            from server.services.widgets import save_local_event
+            from server.services.hud.widgets import save_local_event
             try:
                 data = await asyncio.to_thread(save_local_event, args)
             except (ValueError, KeyError) as exc:

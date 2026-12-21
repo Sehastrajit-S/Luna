@@ -33,6 +33,11 @@ npm run luna -- web       # FastAPI + browser UI only
 
 ## Ways to contribute
 
+- **Built-in app:** copy the [renderer app template](interfaces/desktop/src/renderer/apps/_template/) and follow the [apps guide](interfaces/desktop/src/renderer/apps/README.md).
+- **Integration:** copy the [plugin template](server/plugins/_template/) and follow the [plugins guide](server/plugins/README.md).
+- **Skill:** copy the [skill template](server/skills/_template/) and follow the [skills guide](server/skills/README.md).
+- **Backend service:** use the [service package index](server/services/README.md) to find the feature owner.
+
 ### Add a skill (no code required)
 
 Skills are plain-text files. Anyone can write one.
@@ -65,23 +70,22 @@ The `_template.py` file is fully annotated with inline `# TODO` comments for eve
 
 ### Add a platform add-on (Google Workspace, Office, VS Code)
 
-Platform-specific extensions live in `integrations/`:
+Platform-specific extensions live in `external_apps/`.
 
 | Folder | Type | Entry point |
 |---|---|---|
-| `interfaces/google-workspace/` | Google Apps Script | `Code.gs` |
-| `interfaces/office/` | Office Add-in | `manifest.xml` + `taskpane/` |
-| `interfaces/vscode/` | VS Code Extension | `src/extension.ts` |
+| [Google Workspace](external_apps/google-workspace/README.md) | Google Apps Script | `Code.gs` |
+| [Office](external_apps/office/README.md) | Office Add-in | `manifest.xml` and `taskpane.html` |
+| [VS Code](external_apps/vscode/INSTALL.md) | VS Code Extension | `src/extension.ts` |
 
-See the README inside each folder for setup and development instructions.
 
 ---
 
 ## Pull request guidelines
 
 - Read `docs/architecture.svg` or `docs/architecture_ai.svg` before broad structural changes.
-- Keep routers thin — logic lives in `server/services/`.
-- Background jobs belong in `server/processes/`.
+- Keep app-specific routes and logic together in `server/apps/<app>/`. Shared runtime services live in `server/services/`.
+- Background jobs belong in `server/runtime/processes/`.
 - Split large UI features by folder under `interfaces/web/src/components/`.
 - One clear behaviour per PR. Include a description of what changed and how to test it.
 

@@ -166,7 +166,7 @@ async def write_out(message: str, history: list[dict]) -> str | None:
     simple = known(message, history)
     if simple:
         return simple
-    from server.services.response_formatter import strip_cards
+    from server.services.conversation.response_formatter import strip_cards
     talk = "\n".join(f"{'User' if m['role'] == 'user' else 'Luna'}: {' '.join(strip_cards(m['content']).split())[:1400 if m is turns[-1] else 400]}" for m in turns)
     try:
         from server.services.llm import ollama

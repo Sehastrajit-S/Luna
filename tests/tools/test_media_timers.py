@@ -1,4 +1,4 @@
-"""Sleep timers for music: "turn it off in an hour if I'm sleeping" (server/services/media_timers.py)."""
+"""Sleep timers for music: "turn it off in an hour if I'm sleeping" (server/services/media/media_timers.py)."""
 import unittest
 from datetime import datetime, timedelta, timezone
 
@@ -13,7 +13,7 @@ def at(minutes: float):
 
 class ParseTests(unittest.TestCase):
     def test_phrasings(self) -> None:
-        from server.services.media_timers import parse_command as p
+        from server.services.media.media_timers import parse_command as p
 
         cases = {
             "make sure you turn it off in an hour if I'm sleeping": ("at", 60, True),
@@ -32,14 +32,14 @@ class ParseTests(unittest.TestCase):
             self.assertEqual((cmd["mode"], cmd["delay"].total_seconds() / 60, cmd["require_sleep"]), (mode, minutes, sleep), text)
 
     def test_cancel_and_non_timers(self) -> None:
-        from server.services.media_timers import parse_command as p
+        from server.services.media.media_timers import parse_command as p
 
         self.assertEqual(p("cancel the sleep timer"), {"action": "cancel"})
         for text in ("turn it off", "pause", "turn off the lights in an hour", "what time is it", "stop it"):
             self.assertIsNone(p(text), text)
 
     def test_durations(self) -> None:
-        from server.services.media_timers import parse_duration as d
+        from server.services.media.media_timers import parse_duration as d
 
         self.assertEqual(d("an hour"), timedelta(hours=1))
         self.assertEqual(d("1.5 hours"), timedelta(minutes=90))
@@ -49,7 +49,7 @@ class ParseTests(unittest.TestCase):
 
 class TickTests(unittest.TestCase):
     def setUp(self) -> None:
-        from server.services.media_timers import Timers
+        from server.services.media.media_timers import Timers
 
         self.t = Timers()
 
@@ -104,7 +104,7 @@ class BodySleepStatusTests(unittest.TestCase):
         import tempfile
         from pathlib import Path
 
-        from server.services.body_state import BodyTracker
+        from server.services.activity.body_state import BodyTracker
 
         with tempfile.TemporaryDirectory() as d:
             tracker = BodyTracker(path=Path(d) / "t.json", sleep_store=type("S", (), {"start": lambda *a: 1, "end": lambda *a: None})())

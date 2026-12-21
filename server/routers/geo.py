@@ -1,4 +1,4 @@
-"""Location and travel (server/services/geo.py).
+"""Location and travel (server/services/location/geo.py).
 
 POST /api/location        your iPhone's location, from the "Send location to Luna" shortcut:
                           {"lat": 33.42, "lon": -111.94, "accuracy": 12}  ("latitude"/"longitude" work too)
@@ -17,8 +17,8 @@ from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 from pydantic import AliasChoices, BaseModel, Field
 
-from server.services import geo
-from server.services.audit_log import record_audit
+from server.services.location import geo
+from server.services.access.audit_log import record_audit
 
 router = APIRouter(tags=["geo"])
 

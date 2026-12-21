@@ -14,11 +14,11 @@ from fastapi.testclient import TestClient
 
 from server.config import settings
 from server.routers import library
-from server.routers.meetings import router as meetings_router
-from server.services import workspace
-from server.services.meetings import MeetingError, MeetingNotFound, service, store
-from server.services.meetings.minutes import split_for_model, write_minutes
-from server.services.stt import Segment
+from server.apps.meetings.router import router as meetings_router
+from server.services.workspaces import workspace
+from server.apps.meetings import MeetingError, MeetingNotFound, service, store
+from server.apps.meetings.minutes import split_for_model, write_minutes
+from server.services.voice.stt import Segment
 
 SEGMENTS = [
     Segment(0.0, 4.0, "Okay, let's review the launch plan."),

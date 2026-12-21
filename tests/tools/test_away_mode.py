@@ -1,4 +1,4 @@
-"""Away mode (server/services/away_mode.py): leaving the house and going to sleep."""
+"""Away mode (server/services/away/mode.py): leaving the house and going to sleep."""
 import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
@@ -7,7 +7,7 @@ from unittest import mock
 
 from tests.tools import _bootstrap  # noqa: F401
 
-from server.services import away_mode  # noqa: E402
+from server.services.away import mode as away_mode  # noqa: E402
 
 NOW = datetime(2026, 11, 30, 15, 0, tzinfo=timezone.utc)
 HOME = {"lat": 33.4163, "lon": -111.9215}
@@ -20,7 +20,7 @@ class Base(unittest.TestCase):
         self.sent = []
         patches = [
             mock.patch.object(away_mode, "STATE_PATH", Path(self.dir.name) / "away.json"),
-            mock.patch("server.services.pc_control.send", side_effect=lambda a, **k: self.sent.append(a) or {"id": 1}),
+            mock.patch("server.services.system_controls.pc_control.send", side_effect=lambda a, **k: self.sent.append(a) or {"id": 1}),
             mock.patch.object(away_mode, "_flag"),
             mock.patch.object(away_mode, "_audit"),
         ]
@@ -30,7 +30,7 @@ class Base(unittest.TestCase):
         self.spotify = mock.MagicMock(is_connected=True)
         self.spotify.get_current.return_value = {"is_playing": True, "title": "Veezha Veera"}
         self.spotify.pause.return_value = True
-        p = mock.patch("server.services.spotify.spotify_service", self.spotify)
+        p = mock.patch("server.plugins.spotify.client.spotify_service", self.spotify)
         p.start()
         self.addCleanup(p.stop)
 
@@ -54,7 +54,7 @@ class OutTests(Base):
         self.assertEqual(reply, "Got it. Away clock on, music paused. See you later. Click the clock when you're back.")
         self.assertEqual(self.sent, ["clock_show"])
         self.assertEqual(away_mode.mode(), "out")
-        with mock.patch("server.services.room_answers.what_changed", return_value="The chair moved (20 minutes ago)."):
+        with mock.patch("server.services.perception.room_answers.what_changed", return_value="The chair moved (20 minutes ago)."):
             reply = away_mode.chat("I'm back", now=NOW + timedelta(hours=2, minutes=5))
         self.assertEqual(reply, "Welcome back. You were out for 2 hours 5 minutes. In the room: the chair moved (20 minutes ago).")
         self.assertEqual(self.sent, ["clock_show", "clock_close"])
@@ -66,23 +66,23 @@ class OutTests(Base):
     def test_phone_leaves_and_returns(self):
         self.assertIn("since=", away_mode.clock_url("out", NOW))
         far = {"lat": 33.45, "lon": -111.95, "at": NOW.isoformat()}
-        with mock.patch("server.services.geo._load", return_value={"latest": far}), \
-                mock.patch("server.services.geo.home", return_value=HOME), \
-                mock.patch("server.services.dataset_recorder.pc_state", return_value=None):
+        with mock.patch("server.services.location.geo._load", return_value={"latest": far}), \
+                mock.patch("server.services.location.geo.home", return_value=HOME), \
+                mock.patch("server.services.training.dataset_recorder.pc_state", return_value=None):
             self.assertEqual(away_mode.tick(NOW), "out")
         near = {"lat": 33.4164, "lon": -111.9216, "at": (NOW + timedelta(hours=1)).isoformat()}
-        with mock.patch("server.services.geo._load", return_value={"latest": near}), \
-                mock.patch("server.services.geo.home", return_value=HOME), \
-                mock.patch("server.services.dataset_recorder.pc_state", return_value=None), \
+        with mock.patch("server.services.location.geo._load", return_value={"latest": near}), \
+                mock.patch("server.services.location.geo.home", return_value=HOME), \
+                mock.patch("server.services.training.dataset_recorder.pc_state", return_value=None), \
                 mock.patch.object(away_mode, "_push_brief") as pushed:
             self.assertEqual(away_mode.tick(NOW + timedelta(hours=1)), "back")
         self.assertEqual(pushed.call_args.args[0]["mode"], "out")
 
     def test_click_on_the_clock_ends_it_and_a_nudged_mouse_does_not(self):
         away_mode.enter("out", "said", NOW)
-        with mock.patch("server.services.geo._load", return_value={}),                 mock.patch("server.services.dataset_recorder.pc_state", return_value={"idle_seconds": 3}):
+        with mock.patch("server.services.location.geo._load", return_value={}),                 mock.patch("server.services.training.dataset_recorder.pc_state", return_value={"idle_seconds": 3}):
             self.assertIsNone(away_mode.tick(NOW + timedelta(minutes=30)))       # clock up: the mouse moved, still away
-        with mock.patch("server.services.room_answers.what_changed", return_value="Nothing has changed."):
+        with mock.patch("server.services.perception.room_answers.what_changed", return_value="Nothing has changed."):
             out = away_mode.clicked(NOW + timedelta(minutes=45))
         self.assertEqual(out["say"], "Welcome back. You were out for 45 minutes.")
         self.assertIsNone(away_mode.mode())
@@ -90,7 +90,7 @@ class OutTests(Base):
 
     def test_your_face_after_ten_minutes_means_back(self):
         away_mode.enter("out", "said", NOW)
-        with mock.patch("server.services.faces.facebook") as faces:
+        with mock.patch("server.services.perception.faces.facebook") as faces:
             faces.owner_name.return_value = "Alex"
             self.assertIsNone(away_mode.after_faces(["Alex"], NOW + timedelta(minutes=3)))      # still getting ready
             self.assertIsNone(away_mode.after_faces(["Priya"], NOW + timedelta(minutes=30)))     # someone else
@@ -104,8 +104,8 @@ class OutTests(Base):
     def test_pc_used_again_means_back_without_the_clock(self):
         away_mode.enter("out", "said", NOW)
         data = away_mode.status(); data["clock"] = False; away_mode._save(data)
-        with mock.patch("server.services.geo._load", return_value={}), \
-                mock.patch("server.services.dataset_recorder.pc_state", return_value={"idle_seconds": 3}), \
+        with mock.patch("server.services.location.geo._load", return_value={}), \
+                mock.patch("server.services.training.dataset_recorder.pc_state", return_value={"idle_seconds": 3}), \
                 mock.patch.object(away_mode, "_push_brief"):
             self.assertIsNone(away_mode.tick(NOW + timedelta(seconds=40)))      # still finishing up at the desk
             self.assertEqual(away_mode.tick(NOW + timedelta(minutes=30)), "back")
@@ -113,14 +113,14 @@ class OutTests(Base):
 
 class SleepTests(Base):
     def test_good_night_and_good_morning(self):
-        with mock.patch("server.services.media_timers.timers") as timers, \
-                mock.patch("server.services.media_timers.ensure_running"):
+        with mock.patch("server.services.media.media_timers.timers") as timers, \
+                mock.patch("server.services.media.media_timers.ensure_running"):
             reply = away_mode.chat("good night", now=NOW)
         self.assertEqual(reply, "Good night. Away clock on, music stops in 30 minutes or when you fall asleep.")
         timers.add.assert_called_once()
         self.assertTrue(away_mode.quiet())
         with mock.patch.object(away_mode, "morning_extras", return_value=" 53°F in Denver, clear. Nothing on your list today."), \
-                mock.patch("server.services.body_state.tracker") as tracker:
+                mock.patch("server.services.activity.body_state.tracker") as tracker:
             tracker.summary.return_value = {"last_sleep": {"minutes": 430}}
             reply = away_mode.chat("good morning", now=NOW + timedelta(hours=8))
         self.assertIn("You slept 7 hours 10 minutes. 53°F in Denver, clear. Nothing on your list today.", reply)
@@ -137,7 +137,7 @@ class SleepTests(Base):
 
 class AwarenessTests(unittest.TestCase):
     def test_quiet_night_and_briefs(self):
-        from server.services.vision_awareness import Awareness, Snapshot
+        from server.services.perception.vision_awareness import Awareness, Snapshot
 
         now = datetime(2026, 11, 30, 23, 0).astimezone()
         quiet = Snapshot(now=now, present=True, body_state="sitting", quiet=True,

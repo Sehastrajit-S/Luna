@@ -42,32 +42,32 @@ LONG = "Solid-state batteries use a solid electrolyte. " * 20
 
 class ParseQueriesTests(unittest.TestCase):
     def test_json_array(self):
-        from server.services.deep_research import parse_queries
+        from server.services.research.deep_research import parse_queries
         self.assertEqual(parse_queries('["a b c", "d e f"]', 4), ["a b c", "d e f"])
 
     def test_json_inside_prose_and_think_block(self):
-        from server.services.deep_research import parse_queries
+        from server.services.research.deep_research import parse_queries
         reply = '<think>["ignored"]</think>Sure! Here you go: ["solid state battery cost", "ssb lifespan"]'
         self.assertEqual(parse_queries(reply, 4), ["solid state battery cost", "ssb lifespan"])
 
     def test_bulleted_fallback_dedupes_and_limits(self):
-        from server.services.deep_research import parse_queries
+        from server.services.research.deep_research import parse_queries
         reply = "1. alpha query\n- beta query\n* Alpha Query\n2) gamma query"
         self.assertEqual(parse_queries(reply, 2), ["alpha query", "beta query"])
 
     def test_empty_list_means_no_queries(self):
-        from server.services.deep_research import parse_queries
+        from server.services.research.deep_research import parse_queries
         self.assertEqual(parse_queries("[]", 2), [])
 
 
 class ModelShapeTests(unittest.TestCase):
     def test_queries_given_as_objects_are_unwrapped(self):
-        from server.services.deep_research import parse_queries
+        from server.services.research.deep_research import parse_queries
         self.assertEqual(parse_queries('[{"query": "gpu power draw"}, {"q": "gpu temps"}]', 4),
                          ["gpu power draw", "gpu temps"])
 
     def test_numbered_sections_are_unnumbered_and_spacing_kept(self):
-        from server.services.deep_research import deep_research
+        from server.services.research.deep_research import deep_research
 
         async def llm(prompt, system, temperature):
             if "Sources:" in prompt:
@@ -88,7 +88,7 @@ class ModelShapeTests(unittest.TestCase):
 
 class DeepResearchTests(unittest.TestCase):
     def test_plans_reads_fills_gaps_and_cites_real_sources(self):
-        from server.services.deep_research import deep_research
+        from server.services.research.deep_research import deep_research
         q = "are solid state batteries ready for cars"
         web = FakeWeb(
             results={
@@ -119,7 +119,7 @@ class DeepResearchTests(unittest.TestCase):
         self.assertIn("ssb lifespan", llm.prompts[1] + str(web.searched))
 
     def test_stops_after_one_round_when_gap_check_says_done(self):
-        from server.services.deep_research import deep_research
+        from server.services.research.deep_research import deep_research
         web = FakeWeb({"q one": [_hit("https://a.com", "A")]}, {"https://a.com": LONG})
         llm = ScriptedLLM("[]", "[]", "Answer [1].")
         out = _run(deep_research("q one", llm=llm, search=web.search, fetch=web.fetch))
@@ -127,7 +127,7 @@ class DeepResearchTests(unittest.TestCase):
         self.assertTrue(out.startswith("Answer [1]."))
 
     def test_blocked_page_and_pdf_fall_back_to_snippet(self):
-        from server.services.deep_research import deep_research
+        from server.services.research.deep_research import deep_research
         web = FakeWeb(
             {"q two": [_hit("https://blocked.com", "Blocked", "useful snippet one"),
                        _hit("https://x.com/report.pdf", "Report", "pdf snippet")]},
@@ -141,7 +141,7 @@ class DeepResearchTests(unittest.TestCase):
         self.assertIn("read 0 of 2 sources in full", out)
 
     def test_no_sources_says_so_without_calling_writer(self):
-        from server.services.deep_research import deep_research
+        from server.services.research.deep_research import deep_research
         web = FakeWeb({}, {})
         llm = ScriptedLLM('["other query"]')
         out = _run(deep_research("nothing here", llm=llm, search=web.search, fetch=web.fetch))
@@ -149,7 +149,7 @@ class DeepResearchTests(unittest.TestCase):
         self.assertEqual(len(llm.prompts), 1)
 
     def test_planning_failure_still_researches_the_question(self):
-        from server.services.deep_research import deep_research
+        from server.services.research.deep_research import deep_research
 
         class Boom(ScriptedLLM):
             async def __call__(self, prompt, system, temperature):
@@ -164,7 +164,7 @@ class DeepResearchTests(unittest.TestCase):
         self.assertIn("Fine [1].", out)
 
     def test_caps_sources(self):
-        from server.services.deep_research import deep_research
+        from server.services.research.deep_research import deep_research
         hits = [_hit(f"https://s{i}.com", f"S{i}") for i in range(5)]
         web = FakeWeb({"main query": hits, "second query": [_hit(f"https://t{i}.com") for i in range(5)]},
                       {h["url"]: LONG for h in hits} | {f"https://t{i}.com": LONG for i in range(5)})
@@ -174,7 +174,7 @@ class DeepResearchTests(unittest.TestCase):
         self.assertNotIn("[4]", out)
 
     def test_empty_question(self):
-        from server.services.deep_research import deep_research
+        from server.services.research.deep_research import deep_research
         self.assertTrue(_run(deep_research("  ")).startswith("error"))
 
 

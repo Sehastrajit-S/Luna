@@ -12,6 +12,7 @@
 
 ;(function () {
   const voice = document.getElementById('voice-only')
+  const vision = document.getElementById('vision-intel')
 
   const KEY = 'luna_side_rail_hidden'
   const narrow = window.matchMedia('(max-width: 760px)')
@@ -26,7 +27,8 @@
     { id: 'chat', name: 'Chat', icon: '<path d="M6.5 4.5h11a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3H11L6.5 20v-3.5a3 3 0 0 1-3-3v-6a3 3 0 0 1 3-3z"/>', open: () => window.lunaShowChat?.(), views: ['chat'] },
     { id: 'explore', name: 'Explore', icon: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/>', open: () => window.lunaOpenExplore?.() },
     { id: 'knowledge', name: 'KBase', title: 'Knowledge base', icon: '<circle cx="12" cy="12" r="2.6"/><circle cx="5.5" cy="6" r="2"/><circle cx="18.5" cy="7" r="2"/><circle cx="6.5" cy="18.5" r="2"/><circle cx="17.5" cy="18" r="2"/><path d="M7 7.4l3 2.7M16.8 8.1l-2.6 2.2M7.8 17l2.5-3M16 16.6l-2.2-2.7"/>', open: () => window.lunaOpenKnowledge?.(), views: ['knowledge'] },
-    { id: 'apps', name: 'Apps', icon: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/>', open: () => window.lunaOpenApps?.(), views: ['apps', 'budget', 'tasks', 'notes', 'remote', 'news', 'library', 'meeting'] },
+    { id: 'apps', name: 'Apps', icon: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/>', open: () => window.lunaOpenApps?.(), views: ['apps', 'clock', 'budget', 'tasks', 'notes', 'remote', 'news', 'meeting'] },
+    { id: 'vision', name: 'Vision', title: 'Visual Intelligence', icon: '<path d="M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/>', open: () => window.lunaOpenVision?.() },
     { id: 'settings', name: 'Settings', icon: '<circle cx="12" cy="12" r="3"/><path d="M12 3v2.4M12 18.6V21M4.9 4.9l1.7 1.7M17.4 17.4l1.7 1.7M3 12h2.4M18.6 12H21M4.9 19.1l1.7-1.7M17.4 6.6l1.7-1.7"/>', open: () => window.lunaOpenSettings?.(), views: ['settings'] },
   ]
 
@@ -110,8 +112,11 @@
     toggleBtn.title = open ? 'Hide bar' : 'Show bar'
     toggleBtn.setAttribute('aria-label', toggleBtn.title)
     toggleBtn.setAttribute('aria-expanded', String(open))
-    const view = document.querySelector('.view:not(.is-hidden)')?.id.replace('view-', '')
-    const current = inVoice ? 'voice' : view === 'mood' ? 'mood' : ITEMS.find(i => i.views?.includes(view))?.id
+    const activeView = document.querySelector('.view:not(.is-hidden)')
+    const view = activeView?.hasAttribute('data-luna-app-view') ? 'apps' : activeView?.id.replace('view-', '')
+    const current = vision && !vision.hidden ? 'vision'
+      : inVoice ? (voice.dataset.page === 'right' ? 'apps' : 'voice')
+      : view === 'mood' ? 'mood' : ITEMS.find(i => i.views?.includes(view))?.id
     const showChats = current === 'chat' && chatsOpen && open
     chats.hidden = !showChats
     rail.classList.toggle('is-chats', showChats)
@@ -123,7 +128,8 @@
     })
   }
   const watch = new MutationObserver(sync)
-  if (voice) watch.observe(voice, { attributes: true, attributeFilter: ['hidden'] })
+  if (voice) watch.observe(voice, { attributes: true, attributeFilter: ['hidden', 'data-page'] })
+  if (vision) watch.observe(vision, { attributes: true, attributeFilter: ['hidden'] })
   document.querySelectorAll('.view').forEach(v => watch.observe(v, { attributes: true, attributeFilter: ['class'] }))
 
   // ── Hide / show ───────────────────────────────────────────────────────────

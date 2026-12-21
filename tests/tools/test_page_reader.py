@@ -1,4 +1,4 @@
-"""Web pages opened beside the conversation (server/services/page_reader.py)."""
+"""Web pages opened beside the conversation (server/services/browser/page_reader.py)."""
 import asyncio
 import unittest
 from unittest import mock
@@ -7,7 +7,7 @@ import httpx
 
 from tests.tools import _bootstrap  # noqa: F401
 
-from server.services import page_reader as pr
+from server.services.browser import page_reader as pr
 
 ARTICLE = """<html><head><title>T</title><meta property="og:title" content="Moon base opens &amp; more">
 <meta property="og:site_name" content="Daily"><meta property="og:image" content="/a.jpg">
@@ -41,7 +41,7 @@ class RequestTests(unittest.TestCase):
         self.assertIsNone(pr._official("Hip Hop Tamizha", ["https://tamil-unity.com/"]))
 
     def test_the_live_browser_cannot_reach_this_network(self) -> None:
-        from server.services.site_view import _public_address
+        from server.services.browser.site_view import _public_address
         for host in ("127.0.0.1", "localhost", "192.168.1.1", "100.64.0.1", "169.254.169.254", "::1"):
             self.assertIsNone(_public_address(host, 80), host)
 
@@ -54,7 +54,7 @@ class ReadingTests(unittest.TestCase):
         return asyncio.run(go())
 
     def test_reads_the_article_and_nothing_else(self) -> None:
-        with mock.patch("server.services.sandbox._public_host", return_value=True):
+        with mock.patch("server.services.access.sandbox._public_host", return_value=True):
             page = self._open(lambda r: httpx.Response(200, headers={"content-type": "text/html"}, text=ARTICLE))
         self.assertEqual((page.title, page.site, page.image), ("Moon base opens & more", "Daily", "https://news.example/a.jpg"))
         self.assertNotIn("Menu text", page.text)
@@ -67,16 +67,16 @@ class ReadingTests(unittest.TestCase):
 
         def redirect(request):
             return httpx.Response(302, headers={"location": "http://192.168.1.1/"})
-        with mock.patch("server.services.sandbox._public_host", side_effect=lambda h: h == "news.example"), self.assertRaises(pr.PageError):
+        with mock.patch("server.services.access.sandbox._public_host", side_effect=lambda h: h == "news.example"), self.assertRaises(pr.PageError):
             self._open(redirect)
 
     def test_a_refusal_is_said_plainly(self) -> None:
-        with mock.patch("server.services.sandbox._public_host", return_value=True), self.assertRaises(pr.PageError) as e:
+        with mock.patch("server.services.access.sandbox._public_host", return_value=True), self.assertRaises(pr.PageError) as e:
             self._open(lambda r: httpx.Response(403))
         self.assertIn("doesn't let me read", str(e.exception))
 
     def test_page_text_reaches_the_model_once(self) -> None:
-        from server.services.response_formatter import strip_page
+        from server.services.conversation.response_formatter import strip_page
         page = pr.Page(url="https://a.example/", title="A", site="a", blocks=[{"kind": "p", "text": "long --> text " * 10}])
         kept = strip_page(pr.answer(page))
         self.assertNotIn("luna-widget", kept)

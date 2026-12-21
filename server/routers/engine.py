@@ -1,11 +1,11 @@
-"""The AI-engine dashboard on the server's own screen (server/services/engine_status.py)."""
+"""The AI-engine dashboard on the server's own screen (server/services/diagnostics/engine_status.py)."""
 import logging
 from typing import Literal
 
 from fastapi import APIRouter, Query
 from pydantic import BaseModel, Field
 
-from server.services import engine_status
+from server.services.diagnostics import engine_status
 
 router = APIRouter(prefix="/api/engine", tags=["engine"])
 client_log = logging.getLogger("luna.client")

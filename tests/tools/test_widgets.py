@@ -1,10 +1,10 @@
-"""Reply widgets: calendar/reminder/meeting phrasing and the agenda sentence (server/services/widgets.py)."""
+"""Reply widgets: calendar/reminder/meeting phrasing and the agenda sentence (server/services/hud/widgets.py)."""
 import json
 import unittest
 
 from tests.tools import _bootstrap  # noqa: F401
 
-from server.services import widgets  # noqa: E402
+from server.services.hud import widgets  # noqa: E402
 
 
 class AgendaPhrasingTests(unittest.TestCase):

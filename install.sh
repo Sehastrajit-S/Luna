@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # L.U.N.A. one-liner installer
-# Usage: curl -fsSL https://raw.githubusercontent.com/luna-ai-project/Luna/main/install.sh | bash
+# Usage: curl -fsSL https://raw.githubusercontent.com/Sehastrajit-S/Luna/main/install.sh | bash
 set -euo pipefail
 
-REPO="${LUNA_REPO:-https://github.com/luna-ai-project/Luna.git}"
+REPO="${LUNA_REPO:-https://github.com/Sehastrajit-S/Luna.git}"
 DIR="Luna"
 BOLD='\033[1m'
 CYAN='\033[0;36m'
@@ -65,7 +65,7 @@ header "Configuration..."
 if [ ! -f .env ]; then
   cp .env.example .env
   ok "Created .env from .env.example"
-  warn "Edit .env to set your model, location, and optional API keys."
+  ok "Configure optional keys in Settings after startup; no file edits needed."
 else
   ok ".env already exists — skipping."
 fi
@@ -76,7 +76,10 @@ echo "  1) Local  — Ollama runs in Docker  (no cloud, fully private) [default]
 echo "  2) GPU    — Local + NVIDIA GPU passthrough"
 echo "  3) Cloud  — OpenAI / Groq / OpenRouter (no Ollama needed)"
 echo ""
-read -rp "  Enter 1, 2, or 3 [1]: " MODE
+MODE=1
+if [ -r /dev/tty ]; then
+  read -rp "  Enter 1, 2, or 3 [1]: " MODE </dev/tty || MODE=1
+fi
 MODE="${MODE:-1}"
 
 case "$MODE" in
@@ -88,7 +91,7 @@ case "$MODE" in
   3)
     COMPOSE_FILES="-f deploy/compose.cloud.yml"
     ok "Mode: Cloud LLM"
-    warn "Set llm_provider, openai_base_url, openai_api_key, and openai_model in .env."
+    ok "After startup, open Settings → AI model and enter your provider and API key."
     ;;
   *)
     COMPOSE_FILES="-f deploy/compose.yml"
@@ -129,5 +132,5 @@ echo -e "  Logs:    ${CYAN}$COMPOSE_CMD $COMPOSE_FILES logs -f luna${RESET}"
 echo -e "  Stop:    ${CYAN}$COMPOSE_CMD $COMPOSE_FILES down${RESET}"
 echo ""
 echo -e "  Voice, Electron shell, and OS automation require the desktop install."
-echo -e "  See https://github.com/luna-ai-project/Luna for full docs."
+echo -e "  See https://github.com/Sehastrajit-S/Luna for full docs."
 echo ""

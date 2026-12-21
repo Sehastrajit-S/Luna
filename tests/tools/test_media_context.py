@@ -16,7 +16,7 @@ class FakeTracker:
 
 class MediaContextTests(unittest.TestCase):
     def test_live_track_and_earlier_history(self) -> None:
-        from server.services.prompt_builder import media_context
+        from server.services.conversation.prompt_builder import media_context
 
         now = datetime(2026, 11, 29, 22, 41)
         utc_start = datetime.utcnow() - timedelta(minutes=70)
@@ -31,14 +31,14 @@ class MediaContextTests(unittest.TestCase):
         self.assertIn("past events", text)
 
     def test_nothing_playing_still_warns_about_old_media(self) -> None:
-        from server.services.prompt_builder import media_context
+        from server.services.conversation.prompt_builder import media_context
 
         text = media_context(None, FakeTracker([]), datetime(2026, 11, 29, 9, 5))
         self.assertTrue(text.startswith("nothing is playing (checked live at 9:05 AM)"))
         self.assertIn("Never say something is still playing from memory", text)
 
     def test_current_track_is_not_listed_as_earlier(self) -> None:
-        from server.services.prompt_builder import media_context
+        from server.services.conversation.prompt_builder import media_context
 
         same = SimpleNamespace(title="Listening to Song by Band", started_at=datetime.utcnow(), completed_at=datetime.utcnow())
         text = media_context({"title": "Song", "artist": "Band", "is_playing": False}, FakeTracker([same]), datetime.now())
@@ -46,7 +46,7 @@ class MediaContextTests(unittest.TestCase):
         self.assertIn("(paused)", text)
 
     def test_tracker_failure_is_harmless(self) -> None:
-        from server.services.prompt_builder import media_context
+        from server.services.conversation.prompt_builder import media_context
 
         class Broken:
             def recent_media(self):

@@ -11,7 +11,7 @@ from tests.tools import _bootstrap  # noqa: F401
 import httpx
 from PIL import Image, ImageDraw
 
-from server.services import messages_brief as MB
+from server.services.channels import messages_brief as MB
 from server.services.files.ocr import OcrBox
 
 W, H = 974, 1039

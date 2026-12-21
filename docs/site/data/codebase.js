@@ -96,8 +96,8 @@ export const codebaseCategories = [
       },
       {
         slug: 'processes-registry',
-        title: 'server/processes/registry.py',
-        path: 'server/processes/registry.py',
+        title: 'server/runtime/processes/registry.py',
+        path: 'server/runtime/processes/registry.py',
         summary: 'Dynamic process registration and lifecycle management for background runtime work.',
         details: [
           'Defines a shared ProcessDef dataclass to describe process metadata and lifecycle hooks.',

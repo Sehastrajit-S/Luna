@@ -67,41 +67,57 @@ const RAW_TREE = {
         },
         {
           name: 'services/', type: 'folder',
-          desc: 'Business logic. All non-trivial code lives here; routers delegate to services.',
+          desc: 'Shared backend logic grouped by feature.',
           children: [
-            { name: 'llm.py', type: 'file', desc: 'Multi-provider LLM client. Implements streaming generators for all 8 providers (Ollama, NVIDIA NIM, Anthropic, Google, Groq, Cohere, Mistral, OpenAI-compatible) via raw httpx — no external SDKs. LLMClient.stream_chat() and complete() dispatch on settings.llm_provider. A singleton `ollama = LLMClient()` is exported for backward compatibility.' },
-            { name: 'channel_bridge.py', type: 'file', desc: 'Messaging channel session management. Each {channel}:{user_id} key gets a ChannelSession with independent conversation history (capped at 40 turns). handle_channel_message() calls the LLM and strips UI commands ([LAUNCH:…], [WIDGET:…], [SPOTIFY:…], [MAP:…]) from replies before returning plain text.' },
-            { name: 'memory_manager.py', type: 'file', desc: 'Persistent memory layer. CRUD for facts in SQLite, vector embedding into ChromaDB, and cosine-similarity semantic search. Manages fact confidence scoring and last-accessed timestamps.' },
-            { name: 'personality.py', type: 'file', desc: 'Personality state machine. Tracks mood, energy, formality, humor, and emotional_support as floats in [0,1]. Updates based on conversation sentiment and user feedback signals.' },
-            { name: 'fact_extractor.py', type: 'file', desc: 'Extracts new facts from conversation turns using an LLM pass after each assistant response. Deduplicates against existing facts before writing to SQLite.' },
-            { name: 'tool_registry.py', type: 'file', desc: 'Tool registration and dispatch. Each tool is registered with a name, callable, and default permission mode (allow/confirm/block). dispatch() checks the permission before executing and writes to audit.log.' },
-            { name: 'app_launcher.py', type: 'file', desc: 'Cross-platform app launcher. Platform-specific profiles for browsers, editors, terminals, file managers, notes, office, and more. Windows uses Start Menu, registry, and AppID discovery. Falls back to PATH.' },
-            { name: 'web_tools.py', type: 'file', desc: 'Web search and page fetch. web_search() hits DuckDuckGo HTML search (no API key). web_fetch() retrieves a URL via httpx, optionally via Playwright for JS-rendered pages.' },
-            { name: 'scheduler.py', type: 'file', desc: 'Background job orchestrator. Runs registered background processes on their configured schedules using asyncio. Exposes start/stop and status reporting to the system router.' },
-            { name: 'vision.py', type: 'file', desc: 'Vision pipeline. screen_capture() takes a screenshot and sends it to the vision model. camera_capture() captures a frame from the default camera. Both produce natural-language descriptions without storing raw frames.' },
-            { name: 'spotify.py', type: 'file', desc: 'Spotify API client. Manages access token refresh, wraps the Spotify Web API for playback control, queue management, and now-playing state.' },
-            { name: 'workspace.py', type: 'file', desc: 'Agent workspace sandbox. All agent-created files live under data/workspace/. Provides safe read/write/list with path traversal protection.' },
-            {
-              name: 'dashboard/', type: 'folder',
-              desc: 'Live data providers for the dashboard.',
-              children: [
-                { name: 'weather.py', type: 'file', desc: 'Fetches current conditions and forecast from Open-Meteo (free, no key). Reads weather_lat, weather_lon, weather_city, weather_timezone from config.' },
-                { name: 'markets.py', type: 'file', desc: 'Fetches stock quotes from Yahoo Finance (no key) and Alpha Vantage (optional key). Fetches crypto prices from CoinGecko (no key).' },
-                { name: 'news.py', type: 'file', desc: 'Fetches top headlines from TheNewsAPI (requires the_news_api key). Falls back to curated RSS feeds when no key is set.' },
-                { name: 'articles.py', type: 'file', desc: 'SQLite storage for news articles shown in the dashboard. Deduplicates by URL and expires articles after 48 hours.' },
-              ]
-            },
-          ]
+            { name: 'access/', type: 'folder', desc: 'Permissions, audit records, and guest access.', children: [] },
+            { name: 'activity/', type: 'folder', desc: 'Activity tracking and daily summaries.', children: [] },
+            { name: 'app_launcher/', type: 'folder', desc: 'Cross-platform application discovery and launching.', children: [] },
+            { name: 'away/', type: 'folder', desc: 'Away mode, trip planning, and shared away state.', children: [] },
+            { name: 'browser/', type: 'folder', desc: 'Browser automation and reading web pages.', children: [] },
+            { name: 'channels/', type: 'folder', desc: 'Messaging sessions, guest agents, and access pairing.', children: [] },
+            { name: 'chat_pipeline/', type: 'folder', desc: 'The stages of a chat turn.', children: [] },
+            { name: 'conversation/', type: 'folder', desc: 'Chat history, per-session context, and prompts.', children: [] },
+            { name: 'dashboard/', type: 'folder', desc: 'Dashboard data providers.', children: [] },
+            { name: 'diagnostics/', type: 'folder', desc: 'Diagnostics, telemetry, and self-health.', children: [] },
+            { name: 'llm/', type: 'folder', desc: 'Model providers and streaming clients.', children: [] },
+            { name: 'memory_manager/', type: 'folder', desc: 'Memory extraction, storage, and recall.', children: [] },
+            { name: 'perception/', type: 'folder', desc: 'Camera, screen, and room perception.', children: [] },
+            { name: 'persistence/', type: 'folder', desc: 'Database administration and persisted settings.', children: [] },
+            { name: 'research/', type: 'folder', desc: 'Web research and data analysis.', children: [] },
+            { name: 'scheduler/', type: 'folder', desc: 'Shared scheduler and reminder infrastructure.', children: [] },
+            { name: 'state_engine/', type: 'folder', desc: 'User state and response policies.', children: [] },
+            { name: 'tool_runner/', type: 'folder', desc: 'Tool definitions, handlers, dispatch, and verification.', children: [] },
+            { name: 'training/', type: 'folder', desc: 'Training examples and evaluation controls.', children: [] },
+            { name: 'voice/', type: 'folder', desc: 'Local speech, wake word, and voice loop.', children: [] },
+            { name: 'workspaces/', type: 'folder', desc: 'Workspace files and project access.', children: [] },
+          ],
         },
         {
-          name: 'processes/', type: 'folder',
-          desc: 'Long-running background workers registered with the scheduler.',
+          name: 'runtime/', type: 'folder',
+          desc: 'Scheduled jobs, lifecycle hooks, and managed workers.',
           children: [
-            { name: 'registry.py', type: 'file', desc: 'Registers all background processes with the scheduler at startup. Add new background workers here.' },
-            { name: 'memory_maintenance/', type: 'folder', desc: 'Periodic fact extraction from recent conversations, conversation compaction (summarising older turns into embeddings), and fact pruning (removing low-confidence facts).', children: [] },
-            { name: 'proactive_followups/', type: 'folder', desc: 'Generates unsolicited Luna messages based on pending tasks, upcoming events, and user patterns. Pushes messages to the proactive queue polled by the frontend.', children: [] },
-            { name: 'calendar_reminders/', type: 'folder', desc: 'Polls for tasks and events due within the reminder window and pushes reminder messages to the proactive queue.', children: [] },
-            { name: 'voice_runtime/', type: 'folder', desc: 'Wake-word detection loop using Vosk or a keyword spotter. When the wake word fires, hands control to the voice router for a full STT → LLM → TTS round-trip.', children: [] },
+            {
+              name: 'processes/', type: 'folder',
+              desc: 'Background job packages and lifecycle hooks.',
+              children: [
+                { name: 'registry.py', type: 'file', desc: 'Lists the process packages that register jobs and lifecycle hooks.' },
+                { name: 'calendar_reminders/', type: 'folder', desc: 'Checks for due tasks and upcoming events.', children: [] },
+                { name: 'memory_maintenance/', type: 'folder', desc: 'Runs scheduled memory maintenance.', children: [] },
+                { name: 'proactive_followups/', type: 'folder', desc: 'Runs proactive follow-ups and check-ins.', children: [] },
+                { name: 'voice_runtime/', type: 'folder', desc: 'Manages the lifecycle of the local voice listener.', children: [] },
+                { name: 'spotify_activity/', type: 'folder', desc: 'Syncs active Spotify playback with Luna.', children: [] },
+                { name: 'delivery_watch/', type: 'folder', desc: 'Checks Gmail for delivery updates.', children: [] },
+              ],
+            },
+            {
+              name: 'laya/', type: 'folder',
+              desc: 'The intent and feeling reader runs in its own Python environment.',
+              children: [
+                { name: 'supervisor.py', type: 'file', desc: 'Sets up, starts, and monitors the local Laya worker.' },
+                { name: 'serve.py', type: 'file', desc: 'Runs the Laya worker and serves its local HTTP API.' },
+                { name: 'requirements.txt', type: 'file', desc: 'Dependencies for the Laya worker environment.' },
+              ],
+            },
           ]
         },
         {
@@ -441,9 +457,9 @@ export default function ProjectStructure() {
           <tbody>
             <tr><td><code>server/main.py</code></td><td>Mount new FastAPI routers.</td></tr>
             <tr><td><code>server/config.py</code></td><td>Add new .env settings as typed fields.</td></tr>
-            <tr><td><code>server/services/tool_registry.py</code></td><td>Register new tools with a default permission mode.</td></tr>
+            <tr><td><code>server/services/tool_runner/tool_registry.py</code></td><td>Register new tools with a default permission mode.</td></tr>
             <tr><td><code>server/services/llm/</code></td><td>Add a new LLM provider streaming generator.</td></tr>
-            <tr><td><code>server/processes/registry.py</code></td><td>Register new background workers.</td></tr>
+            <tr><td><code>server/runtime/processes/registry.py</code></td><td>Register new background workers.</td></tr>
             <tr><td><code>interfaces/web/src/App.tsx</code></td><td>Add new top-level view modes.</td></tr>
             <tr><td><code>interfaces/web/src/store/index.ts</code></td><td>Add new global state slices and actions.</td></tr>
             <tr><td><code>electron/main.js</code></td><td>Add native menus, IPC handlers, or OS integrations.</td></tr>

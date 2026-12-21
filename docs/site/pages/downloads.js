@@ -69,7 +69,7 @@ const platforms = [
     status: 'Extension',
     device: 'VS Code on desktop',
     download: 'VSIX extension',
-    href: `${repoUrl}/tree/main/interfaces/vscode`,
+    href: `${repoUrl}/tree/main/external_apps/vscode`,
     notes: 'Connects to the Luna server on the same computer and shares its conversation context.',
   },
 ];
@@ -191,7 +191,7 @@ luna setup`}</code></pre>
         </CodeFile>
 
         <CodeFile label="VS Code extension">
-          <pre><code>{`cd interfaces/vscode
+          <pre><code>{`cd external_apps/vscode
 npm install
 npm run compile
 npx vsce package`}</code></pre>

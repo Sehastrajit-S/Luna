@@ -70,7 +70,7 @@ class PersonalityEngine:
 
     def _known(self, state) -> affect.Known:
         """What can be sensed right now. Each sense on its own: one that fails is simply unknown."""
-        from server.services.widgets import _local_now
+        from server.services.hud.widgets import _local_now
 
         local, now = _local_now(), datetime.utcnow()
         known = affect.Known(hour=local.hour, time_mood=compute_time_mood(local.hour)[0])
@@ -111,8 +111,8 @@ class PersonalityEngine:
                     + self.db.query(CalendarEvent).filter(CalendarEvent.start_datetime >= a, CalendarEvent.start_datetime < b).count())
 
         def music():
-            from server.services.spotify import spotify_service        # what it last saw; never asks Spotify from here
-            at, track = getattr(spotify_service, "_current_cache", None) or (0, None)
+            from server.plugins.spotify.client import spotify_service
+            at, track = spotify_service.cached_playback() or (0, None)
             if time.time() - at > 600:
                 return None
             return f"{track['title']} by {track['artist']}" if track and track.get("is_playing") else ""

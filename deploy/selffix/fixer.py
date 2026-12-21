@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Luna's self-fix worker. Runs on my-server as the systemd user service `luna-selffix`.
 
-It watches the Taiga project Luna files her own problems in (see server/services/self_health.py):
+It watches the Taiga project Luna files her own problems in (see server/services/diagnostics/self_health.py):
 
   Ready for fix  ->  Fixing    : a git worktree of luna-live; Claude Code finds the cause, fixes it and
                                  adds a regression test; the suite runs offline in the luna-local image.

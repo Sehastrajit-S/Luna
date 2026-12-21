@@ -88,7 +88,7 @@ class StateEngineTests(unittest.TestCase):
         self.pc.stop()
         self.app.stop()
         try:
-            with mock.patch("server.services.dataset_recorder.pc_state",
+            with mock.patch("server.services.training.dataset_recorder.pc_state",
                             return_value={"app": "Code.exe", "idle_seconds": 12}):
                 self.assertEqual((pc.get_pc_idle_seconds(), pc.get_active_app()), (12, "code.exe"))
         finally:
@@ -98,7 +98,7 @@ class StateEngineTests(unittest.TestCase):
 
 class NearMeTests(unittest.TestCase):
     def _what(self, text: str):
-        from server.services import geo
+        from server.services.location import geo
 
         with mock.patch.object(geo, "origin", return_value=({"lat": 33.4, "lon": -111.9}, "here")), \
                 mock.patch.object(geo, "nearby", return_value=[]) as nearby:

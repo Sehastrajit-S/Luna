@@ -123,7 +123,7 @@ def get_memory_graph(db: Session = Depends(get_db)):
 
 @router.get("/activities")
 def get_activities(db: Session = Depends(get_db)):
-    from server.services.activity_tracker import ActivityTracker, Activity
+    from server.services.activity.activity_tracker import ActivityTracker, Activity
     tracker = ActivityTracker(db)
     # get_current_activities applies the expiry rules (and closes what has run its course), so "current" is
     # exactly what Luna's prompt sees as going on now.

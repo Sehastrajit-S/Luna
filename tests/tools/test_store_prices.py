@@ -15,7 +15,7 @@ from server.services.shopping import compare as compare_mod
 from server.services.shopping import ShoppingError, compare_store_prices, format_for_chat
 from server.services.shopping.stores import resolve_stores
 from server.services.agent_loop.tool_selection import is_store_price_request, select_tools
-from server.services.tool_registry import get_tool, validate_tool_args
+from server.services.tool_runner.tool_registry import get_tool, validate_tool_args
 
 KEY = "sk-test-secret-key-123"
 

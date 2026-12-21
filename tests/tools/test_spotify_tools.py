@@ -22,7 +22,7 @@ class SpotifyToolTests(unittest.TestCase):
                 self.assertEqual(parse_user_spotify_request(message, None), expected)
 
     def test_service_auth_state_is_readable(self) -> None:
-        from server.services.spotify import spotify_service
+        from server.plugins.spotify.client import spotify_service
 
         self.assertIsInstance(spotify_service._ready, bool)
         self.assertIsInstance(spotify_service.is_connected, bool)

@@ -271,7 +271,7 @@ class MemoryManager:
             return 0
         content = anchor_relative_dates(content)
         try:
-            from server.services.music_taste import put_right
+            from server.services.media.music_taste import put_right
             content = put_right(content)
         except Exception as e:                      # noqa: BLE001 — the memory is still worth keeping as it was heard
             logger.warning("Could not compare a favourite with the songs played: %s", e)
@@ -386,9 +386,9 @@ class MemoryManager:
     def _fill_slot(self, fact: Fact, conversation_id: Optional[int] = None) -> list[str]:
         """A new value for a one-value profile slot (name, home, work, school) retires the old one, so "lives in
         Boston" and "lives in Denver" can't both be true. Returns the retired facts' text."""
-        from server.services.contradiction_store import add as _store_note
+        from server.services.memory_manager.contradiction_store import add as _store_note
         from server.services.memory_manager import profile as _profile
-        from server.services.music_taste import favourite_in
+        from server.services.media.music_taste import favourite_in
         key = _profile.slot_for(fact.content, fact.category, fact.memory_type or "long")
         # One favourite song (artist, album) at a time, though the music slot itself holds many facts.
         best = favourite_in(fact.content) if (fact.memory_type or "long") != "moment" else None
@@ -569,7 +569,7 @@ class MemoryManager:
         in other words, fold it into the existing fact; if it replaces one, retire
         the old one and leave a note so Luna can mention the change."""
         from server.models.database import FactRelationship, SessionLocal
-        from server.services.contradiction_store import add as _store_note
+        from server.services.memory_manager.contradiction_store import add as _store_note
 
         db = SessionLocal()
         try:
@@ -741,7 +741,7 @@ class MemoryManager:
 
     async def retrieve_relevant(self, query: str, n: int = None, cite: bool = False,
                                 strengthen: bool = True) -> dict[str, list[str]]:
-        from server.services.telemetry import tracer
+        from server.services.diagnostics.telemetry import tracer
 
         span = tracer.start("memory_retrieve")
         found: dict[str, list[str]] = {}
@@ -1241,7 +1241,7 @@ class MemoryManager:
                 .order_by(Fact.created_at).all())
 
     async def promote_repeated_moments(self, now: datetime) -> list[str]:
-        from server.services.activity_tracker import _user_day
+        from server.services.activity.activity_tracker import _user_day
 
         moments = self._moments_since(now - timedelta(days=HABIT_LOOKBACK_DAYS))
         by_day: dict[str, list[str]] = {}
@@ -1281,8 +1281,8 @@ class MemoryManager:
 
     async def store_day_episode(self, now: datetime) -> str | None:
         """The day that just ended (the user's day) as one recallable episode."""
-        from server.services.activity_tracker import SPOTIFY_ACTIVITY_MARKER, Activity, _user_day
-        from server.services.geo import user_tz
+        from server.services.activity.activity_tracker import SPOTIFY_ACTIVITY_MARKER, Activity, _user_day
+        from server.services.location.geo import user_tz
 
         tz = user_tz()
         today = _user_day(now)

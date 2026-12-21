@@ -11,9 +11,9 @@ from fastapi import BackgroundTasks
 from server.config import DATA_DIR, settings
 from server.models.database import Message
 from server.services.command_parser import parse_commands, execute_commands
-from server.services.chat_background import post_conversation_processing, track_activity_bg
+from server.services.conversation.chat_background import post_conversation_processing, track_activity_bg
 from server.services.chat_pipeline.context import ChatContext
-from server.services.response_formatter import strip_cards
+from server.services.conversation.response_formatter import strip_cards
 
 logger = logging.getLogger(__name__)
 
@@ -59,15 +59,15 @@ async def finalize(ctx: ChatContext, background_tasks: BackgroundTasks) -> None:
     # Code Luna wrote becomes part of the conversation's working state.
     if "```" in full_response:
         try:
-            from server.services.session_state import record_artifacts
+            from server.services.conversation.session_state import record_artifacts
             record_artifacts(ctx.db, ctx.conv.id, luna_msg.id, ctx.user_message, full_response)
         except Exception as e:
             logger.warning("Could not record code artifacts: %s", e)
 
-    # ── Full turn for the future unified model's training data (server/services/training_data.py) ──
+    # ── Full turn for the future unified model's training data (server/services/training/training_data.py) ──
     if not ctx.temporary:
         try:
-            from server.services.training_data import record_trace
+            from server.services.training.training_data import record_trace
             record_trace(ctx, luna_msg.id)
         except Exception as e:
             logger.warning("Training trace failed: %s", e)
@@ -75,7 +75,7 @@ async def finalize(ctx: ChatContext, background_tasks: BackgroundTasks) -> None:
     # ── Routing-decision log (training data for a learned router; not for temporary chats) ──
     if not ctx.temporary:
         try:
-            from server.services.decision_log import record_turn
+            from server.services.training.decision_log import record_turn
             user_turns = [m.content for m in ctx.db.query(Message.content)
                           .filter(Message.conversation_id == ctx.conv.id, Message.role == "user")
                           .order_by(Message.id)]

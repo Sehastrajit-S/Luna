@@ -189,7 +189,7 @@ async function pullModels(mode, env) {
     if (!existsSync(ex)) fail('.env.example not found.');
     copyFileSync(ex, envPath);
     ok('Created .env from .env.example');
-    warn('Review .env — set your model name, location, and any API keys before the next run.');
+    log('Optional keys and model settings can be configured in the app.');
   } else {
     ok('.env found');
   }
@@ -200,9 +200,8 @@ async function pullModels(mode, env) {
 
   head(`Mode: ${mode === 'cloud' ? 'Cloud LLM (no Ollama)' : mode === 'gpu' ? 'Local + NVIDIA GPU' : 'Local Ollama (CPU)'}`);
   if (mode === 'cloud') {
-    log(`Provider:  ${env.openai_base_url || '(set openai_base_url in .env)'}`);
-    log(`Model:     ${env.openai_model    || '(set openai_model in .env)'}`);
-    if (!env.openai_api_key) warn('openai_api_key is not set in .env');
+    log(`Provider:  ${env.llm_provider || 'choose in Settings → AI model'}`);
+    log('Configure your model and API key in Settings → AI model.');
   } else {
     log(`Chat model:  ${env.ollama_model       || 'qwen2.5:7b'}`);
     log(`Embed model: ${env.ollama_embed_model || 'nomic-embed-text'}`);
@@ -230,7 +229,7 @@ async function pullModels(mode, env) {
   console.log(`  ${c.bold}Stop${c.reset}        →  ${c.yellow}npm run docker:down${c.reset}`);
   console.log(`  ${c.bold}Upgrade${c.reset}     →  ${c.yellow}git pull && npm run docker${c.reset}`);
   if (mode === 'cpu')   console.log(`\n  ${c.yellow}GPU detected? Force it:${c.reset} npm run docker -- --gpu`);
-  if (mode !== 'cloud') console.log(`  ${c.yellow}Cloud model? Set llm_provider=openai-compatible in .env and rerun.${c.reset}`);
+  if (mode !== 'cloud') console.log(`  ${c.yellow}Cloud model? Choose a provider in Settings → AI model.${c.reset}`);
   console.log(`\n  Voice + Electron shell require the desktop install.\n`);
 
 })().catch(err => { fail(err.message); });

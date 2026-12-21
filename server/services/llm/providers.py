@@ -182,6 +182,7 @@ async def stream_google(
     system_prompt: str,
     *,
     temperature: float = 0.7,
+    num_predict: int | None = None,
     **_ignored,
 ) -> AsyncGenerator[str, None]:
     """Google Gemini REST API with streaming."""
@@ -190,7 +191,7 @@ async def stream_google(
     payload = {
         "contents": contents,
         "systemInstruction": {"parts": [{"text": system_prompt}]},
-        "generationConfig": {"temperature": temperature, "maxOutputTokens": 1024},
+        "generationConfig": {"temperature": temperature, "maxOutputTokens": max(1024, num_predict or 0)},
     }
     url = f"{target.base_url}/v1beta/models/{target.model}:streamGenerateContent?alt=sse"
     async with httpx.AsyncClient(timeout=_TIMEOUT) as client:

@@ -164,7 +164,7 @@ export default function Architecture() {
       <section>
         <h2 id="processes">Background processes</h2>
         <p>
-          The backend registers long-running coroutines via <code>server/processes/registry.py</code>.
+          The backend registers long-running coroutines via <code>server/runtime/processes/registry.py</code>.
           Each process runs on its own schedule:
         </p>
 
@@ -190,11 +190,11 @@ export default function Architecture() {
           <thead><tr><th>What you're changing</th><th>Where it lives</th></tr></thead>
           <tbody>
             <tr><td>API endpoint logic</td><td><code>server/services/</code> — not in routers</td></tr>
-            <tr><td>New background job</td><td><code>server/processes/</code> — registered in <code>registry.py</code></td></tr>
+            <tr><td>New background job</td><td><code>server/runtime/processes/</code> — registered in <code>registry.py</code></td></tr>
             <tr><td>UI component or view</td><td><code>interfaces/web/src/components/&lt;Feature&gt;/</code></td></tr>
             <tr><td>Global client state</td><td><code>interfaces/web/src/store/index.ts</code></td></tr>
             <tr><td>Desktop/native behaviour</td><td><code>electron/main.js</code> or <code>electron/preload.js</code></td></tr>
-            <tr><td>New tool or skill</td><td><code>server/services/tool_registry.py</code> + <code>server/skills/</code></td></tr>
+            <tr><td>New tool or skill</td><td><code>server/services/tool_runner/tool_registry.py</code> + <code>server/skills/</code></td></tr>
           </tbody>
         </table>
       </section>

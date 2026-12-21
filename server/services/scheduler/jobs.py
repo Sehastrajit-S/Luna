@@ -4,7 +4,7 @@ import asyncio
 from datetime import datetime, timedelta
 from sqlalchemy.orm import Session
 from server.models.database import SessionLocal, CalendarEvent, Task, ProactiveLog, Message
-from server.services.conversations import saved_conversation_ids
+from server.services.conversation.conversations import saved_conversation_ids
 from server.services.llm import gpu_priority
 from server.services.scheduler.notifications import send_windows_notification, proactive_queue
 
@@ -190,7 +190,7 @@ def vision_aware_checkin():
             return
 
         # Push to real-time SSE bus (appears immediately on dashboard)
-        from server.services.proactive_bus import push as _bus_push
+        from server.services.scheduler.proactive_bus import push as _bus_push
         _bus_push(reply)
 
         # Also enqueue for next chat pickup
@@ -277,34 +277,6 @@ def check_overdue_tasks():
         db.close()
 
 
-def sync_spotify_activity():
-    """Reconcile the tracked 'listening' activity with real Spotify playback state."""
-    db: Session = SessionLocal()
-    try:
-        from server.services.activity_tracker import ActivityTracker
-        ActivityTracker(db).sync_spotify_activity()
-    except Exception as e:
-        print(f"[activity] Spotify sync failed: {e}")
-    finally:
-        db.close()
-
-
-def check_deliveries():
-    """While a delivery is being waited on, read Gmail for 'delivered' or a new ETA."""
-    db: Session = SessionLocal()
-    try:
-        from server.services import delivery_watch
-        loop = asyncio.new_event_loop()
-        try:
-            loop.run_until_complete(delivery_watch.check(db))
-        finally:
-            loop.close()
-    except Exception as e:
-        print(f"[activity] Delivery check failed: {e}")
-    finally:
-        db.close()
-
-
 def learn_quiet_conversations():
     """Every few minutes: conversations that went quiet are learned from once (facts + summary), whatever their
     length. Only conversations from the last day, so it never wakes the PC's model for anything old."""
@@ -312,7 +284,7 @@ def learn_quiet_conversations():
         return
     db: Session = SessionLocal()
     try:
-        from server.services.chat_background import learn_from_quiet_conversations
+        from server.services.conversation.chat_background import learn_from_quiet_conversations
         loop = asyncio.new_event_loop()
         try:
             loop.run_until_complete(learn_from_quiet_conversations(db))
@@ -340,7 +312,7 @@ def write_journal():
     """Nightly: the day that ended goes into the Library's Journal shelf (and last week's roll-up on Mondays)."""
     db: Session = SessionLocal()
     try:
-        from server.services.journal import write_journal as _write
+        from server.services.memory_manager.journal import write_journal as _write
         _write(db)
     except Exception as e:                       # noqa: BLE001 — a background job must never crash the scheduler
         print(f"[memory] Writing the journal failed: {e}")
@@ -425,7 +397,7 @@ def state_aware_proactive():
     when the state warrants it. Runs every 10 minutes alongside the existing
     companion_check_in, but state-specific messaging takes priority.
     """
-    from server.services import day_status
+    from server.services.activity import day_status
 
     if day_status.hold_nudges():           # sick: no "should I set a sleep reminder?" check-ins
         return
@@ -500,7 +472,7 @@ def companion_check_in():
     """
     if gpu_priority.pc_in_game():
         return
-    from server.services import day_status
+    from server.services.activity import day_status
 
     if day_status.hold_nudges():           # sick: let them rest
         return

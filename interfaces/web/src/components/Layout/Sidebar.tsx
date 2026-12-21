@@ -1,11 +1,11 @@
 import { motion } from 'framer-motion'
-import { MessageCircle, Brain, Calendar, Activity, Plus, Trash2, Clock, Dna, Moon, FlaskConical, ShieldCheck, Target } from 'lucide-react'
+import { MessageCircle, Brain, Calendar, Activity, Plus, Trash2, Clock, Dna, Moon, FlaskConical, ShieldCheck, Target, LayoutGrid } from 'lucide-react'
 import { useStore } from '../../store'
 import { useChat } from '../../hooks/useChat'
 import { View } from '../../types'
 import { format } from 'date-fns'
 import { useEffect, useState } from 'react'
-import { api } from '../../api/client'
+import { api, getApiBase } from '../../api/client'
 import { MomentumCard } from '../Momentum/MomentumCard'
 
 const MOOD_EMOJI: Record<string, string> = {
@@ -107,6 +107,15 @@ export function Sidebar() {
             {label}
           </button>
         ))}
+        <a
+          href={`${getApiBase()}/?view=apps`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm text-luna-muted hover:bg-luna-card hover:text-luna-text"
+        >
+          <LayoutGrid size={15} />
+          Apps
+        </a>
       </nav>
 
       {/* Momentum focus card */}

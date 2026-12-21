@@ -1,8 +1,11 @@
 from fastapi import APIRouter
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, RedirectResponse
 from pydantic import BaseModel
+from spotipy.exceptions import SpotifyException
+from spotipy.oauth2 import SpotifyOauthError
 
-from server.services.spotify import spotify_service
+from server.plugins.definition import PluginError
+from server.plugins.spotify.client import spotify_service
 
 router = APIRouter(prefix="/api/spotify", tags=["spotify"])
 
@@ -24,9 +27,24 @@ def get_auth_url():
     return {"url": spotify_service.get_auth_url()}
 
 
+@router.get("/oauth/start")
+def oauth_start():
+    url = spotify_service.get_auth_url()
+    if not url:
+        return HTMLResponse("<p>Spotify sign-in is unavailable. Check Luna's integration settings.</p>", status_code=400)
+    return RedirectResponse(url)
+
+
 @router.get("/callback")
-def oauth_callback(code: str):
-    spotify_service.handle_callback(code)
+def oauth_callback(code: str = "", state: str = "", error: str = ""):
+    if error or not code:
+        return HTMLResponse("<p>Spotify sign-in was not completed. Try again from Luna.</p>", status_code=400)
+    try:
+        spotify_service.handle_callback(code, state)
+    except PluginError:
+        return HTMLResponse("<p>This sign-in expired or changed. Start again from Luna.</p>", status_code=400)
+    except (SpotifyOauthError, SpotifyException):
+        return HTMLResponse("<p>Spotify could not complete sign-in. Try again from Luna.</p>", status_code=502)
     return HTMLResponse("""
 <!doctype html>
 <html>

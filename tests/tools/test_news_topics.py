@@ -15,8 +15,9 @@ from tests.tools import _bootstrap  # noqa: F401
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from server.services import known_devices, news_feed
-from server.services.news_feed import live_request, news_category_request, topic_request
+from server.apps.news import feed as news_feed
+from server.services.perception import known_devices
+from server.apps.news.feed import live_request, news_category_request, topic_request
 
 NOW = datetime.now(timezone.utc)
 
@@ -84,7 +85,8 @@ class TopicFeedTests(unittest.TestCase):
         self.assertEqual(len(self.get(lambda r: httpx.Response(503), refresh=True)), 2)
 
     def test_widget_refreshes_the_same_topic(self) -> None:
-        from server.routers import deskspace, news
+        from server.apps.deskspace import router as deskspace
+        from server.apps.news import router as news
         app = FastAPI()
         app.include_router(news.router)
         app.include_router(deskspace.router)
@@ -108,7 +110,7 @@ class ReplyTests(unittest.TestCase):
                          ["tablet", "phone", "server", "tv", "pc"])
 
     def test_paragraphs_are_not_chopped_up(self) -> None:
-        from server.services.response_formatter import format_luna_response
+        from server.services.conversation.response_formatter import format_luna_response
         two = "The meeting moved to Thursday at three because the room was taken. I updated your calendar and told the others about the change."
         self.assertEqual(format_luna_response(two), two)
         numbered = "Do this:\n1. Open the app. Then wait a moment for it to load fully.\n2. Tap the settings button. It is in the corner of the screen."

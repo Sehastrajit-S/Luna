@@ -110,7 +110,7 @@ def _step(m: dict[str, Any], **step: Any) -> None:
 
 def _notify(text: str) -> None:
     try:
-        from server.services import proactive_bus
+        from server.services.scheduler import proactive_bus
         proactive_bus.push(text)
     except Exception:  # noqa: BLE001
         log.debug("mission notification failed", exc_info=True)
@@ -140,7 +140,7 @@ async def _run(m: dict[str, Any]) -> None:
 
 async def _stream(m: dict[str, Any]) -> None:
     import httpx
-    from server.services.settings_store import local_api_token
+    from server.services.persistence.settings_store import local_api_token
 
     url = f"http://127.0.0.1:{settings.port}/api/chat/stream?cli=true"
     payload = {"message": PROMPT.format(goal=m["goal"]), "standalone": True}

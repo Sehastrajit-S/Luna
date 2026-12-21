@@ -745,12 +745,16 @@
 
   // Voice is the landing page: on screen from the first moment, listening once Luna has loaded. A refresh in
   // Visual intelligence goes back there instead (vision.js), and closing it comes here.
-  if (!sessionStorage.getItem('luna.vision.open')) {
-    root.hidden = false
-    document.body.classList.add('voice-only-open')
+if (!sessionStorage.getItem('luna.vision.open') && new URLSearchParams(location.search).get('view') !== 'apps') {
+    root.hidden = true
     const before = opening
-    const land = () => setTimeout(() => { if (opening === before && !root.hidden) openVoiceOnly({ landing: true }) }, 400)
-    if (document.readyState === 'complete') land()
-    else window.addEventListener('load', land, { once: true })
+    // A new installation needs a model before it can answer. Let setup decide
+    // whether to show the voice landing page, rather than covering its settings.
+    window.addEventListener('luna:setup-checked', event => {
+      if (!event.detail?.ready || opening !== before) return
+      root.hidden = false
+      document.body.classList.add('voice-only-open')
+      setTimeout(() => { if (opening === before && !root.hidden) openVoiceOnly({ landing: true }) }, 400)
+    }, { once: true })
   }
 })()

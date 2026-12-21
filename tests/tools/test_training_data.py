@@ -1,4 +1,4 @@
-"""Training data for the future unified model (server/services/training_data.py)."""
+"""Training data for the future unified model (server/services/training/training_data.py)."""
 import json
 import tempfile
 import unittest
@@ -8,7 +8,7 @@ from unittest import mock
 
 from tests.tools import _bootstrap  # noqa: F401
 
-from server.services import training_data as td  # noqa: E402
+from server.services.training import training_data as td  # noqa: E402
 
 
 class CleanAndScoreTests(unittest.TestCase):

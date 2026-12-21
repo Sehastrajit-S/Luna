@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Study Timer</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #edf2ff; color: #18233d; font: 16px system-ui, sans-serif; padding: 20px; }
+  main { width: min(100%, 410px); padding: 28px; border-radius: 24px; background: #fff; text-align: center; }
+  h1 { margin: 0 0 18px; font-size: 25px; }
+  output { display: block; font-size: clamp(46px, 14vw, 78px); font-weight: 650; font-variant-numeric: tabular-nums; }
+  input, button { font: inherit; padding: 8px 12px; border: 1px solid #a1aec8; border-radius: 8px; }
+  input { width: 80px; }
+  button { cursor: pointer; background: #fff; color: inherit; }
+  #toggle { background: #3056bd; color: white; border-color: #3056bd; }
+  #status { min-height: 1.5em; margin-bottom: 0; }
+</style>
+<main>
+  <h1>Study Timer</h1>
+  <label>Minutes <input id="minutes" type="number" min="1" max="180" value="25"></label>
+  <output id="clock" aria-label="Time remaining" aria-live="off">25:00</output>
+  <button id="toggle" type="button">Start</button>
+  <button id="reset" type="button">Reset</button>
+  <p id="status" role="status"></p>
+</main>
+<script>
+  const minutes = document.querySelector('#minutes')
+  const clock = document.querySelector('#clock')
+  const toggle = document.querySelector('#toggle')
+  const status = document.querySelector('#status')
+  let remaining = 25 * 60 * 1000
+  let deadline = 0
+  let interval = null
+
+  function display() {
+    const seconds = Math.ceil(remaining / 1000)
+    clock.value = [Math.floor(seconds / 60), seconds % 60]
+      .map(value => String(value).padStart(2, '0')).join(':')
+  }
+
+  function stop() {
+    clearInterval(interval)
+    interval = null
+    minutes.disabled = false
+  }
+
+  function reset() {
+    stop()
+    minutes.value = Math.min(180, Math.max(1, Math.round(Number(minutes.value) || 25)))
+    remaining = Number(minutes.value) * 60 * 1000
+    toggle.textContent = 'Start'
+    status.textContent = ''
+    display()
+  }
+
+  function tick() {
+    remaining = Math.max(0, deadline - Date.now())
+    display()
+    if (remaining === 0) {
+      stop()
+      toggle.textContent = 'Start'
+      status.textContent = 'Time is up. Take a break!'
+    }
+  }
+
+  toggle.addEventListener('click', () => {
+    if (interval !== null) {
+      tick()
+      if (remaining === 0) return
+      stop()
+      toggle.textContent = 'Resume'
+      status.textContent = 'Paused'
+      return
+    }
+    if (remaining === 0) reset()
+    minutes.disabled = true
+    toggle.textContent = 'Pause'
+    status.textContent = 'Focus session running'
+    deadline = Date.now() + remaining
+    interval = setInterval(tick, 200)
+  })
+  minutes.addEventListener('change', reset)
+  document.querySelector('#reset').addEventListener('click', reset)
+</script>
+</html>

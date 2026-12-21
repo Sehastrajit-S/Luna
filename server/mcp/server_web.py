@@ -13,13 +13,13 @@ Claude Desktop config:
     }
 """
 from mcp.server.fastmcp import FastMCP
-from server.services.web_tools import (
+from server.services.research.web_tools import (
     web_search as _web_search,
     web_fetch as _web_fetch,
     web_research as _web_research,
     dataset_search as _dataset_search,
 )
-from server.services.deep_research import deep_research as _deep_research
+from server.services.research.deep_research import deep_research as _deep_research
 
 mcp = FastMCP("luna-web")
 

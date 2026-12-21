@@ -17,7 +17,7 @@ class GlanceTests(unittest.TestCase):
         glance._cache = None
 
     def test_cards_come_from_the_briefing_sections(self):
-        from server.services import work_briefing as wb
+        from server.services.work_integrations import work_briefing as wb
         from server.services.hud import glance
         now = datetime(2026, 12, 15, 9, 30)
         sections = [
@@ -46,7 +46,7 @@ class GlanceTests(unittest.TestCase):
         json.dumps(data)                                          # the page gets it as JSON
 
     def test_cached_for_a_minute_unless_fresh(self):
-        from server.services import work_briefing as wb
+        from server.services.work_integrations import work_briefing as wb
         from server.services.hud import glance
         collect = mock.AsyncMock(return_value=([], datetime(2026, 12, 15, 23, 0)))
         with mock.patch.object(wb, "collect", collect), \
@@ -156,14 +156,14 @@ class MissionTests(unittest.TestCase):
 
 class LabTests(unittest.TestCase):
     def test_tickets_are_sorted_by_what_waits_on_you_with_their_buttons(self):
-        from server.services import taiga
+        from server.services.work_integrations import taiga
         from server.services.hud import lab
         own = [{"ref": 1, "subject": "a", "status": "Watching"}, {"ref": 2, "subject": "b", "status": "Fix ready"},
                {"ref": 3, "subject": "[request] make it blue", "status": "Fixing"}, {"ref": 4, "subject": "d", "status": "Needs you"}]
         with mock.patch.object(taiga, "is_configured", return_value=True), \
                 mock.patch.object(taiga, "default_project", return_value="luna-self-health"), \
                 mock.patch.object(taiga, "open_items", mock.AsyncMock(return_value=own)), \
-                mock.patch("server.services.jira.is_configured", return_value=False), \
+                mock.patch("server.services.work_integrations.jira.is_configured", return_value=False), \
                 mock.patch.object(lab.settings, "github_token", ""):
             data = _run(lab.lab())
         self.assertEqual([t["ref"] for t in data["self_fix"]], [2, 4, 3, 1])
@@ -176,7 +176,7 @@ class LabTests(unittest.TestCase):
         self.assertFalse(data["self_fix"][0]["request"])
 
     def test_only_offered_moves_are_allowed(self):
-        from server.services import taiga
+        from server.services.work_integrations import taiga
         from server.services.hud import lab
         with mock.patch.object(taiga, "get_item", mock.AsyncMock(return_value={"status": "Fixing"})):
             with self.assertRaises(ValueError):
@@ -191,7 +191,7 @@ class LabTests(unittest.TestCase):
         self.assertIn("Approved from Luna's Lab", comment.await_args.args[1])
 
     def test_asking_claude_code_files_a_ready_for_fix_request(self):
-        from server.services import taiga
+        from server.services.work_integrations import taiga
         from server.services.hud import lab
         create = mock.AsyncMock(return_value={"ok": True, "ref": 5, "url": "u"})
         with mock.patch.object(taiga, "create_issue", create):

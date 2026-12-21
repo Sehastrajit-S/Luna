@@ -10,11 +10,11 @@ class GitHubToolTests(unittest.IsolatedAsyncioTestCase):
     async def test_execute_github_safe_read_tools(self) -> None:
         from server.services.tool_runner import execute_tool_call
 
-        with patch("server.services.github.list_repos", new=AsyncMock(return_value=[])):
+        with patch("server.plugins.github.client.list_repos", new=AsyncMock(return_value=[])):
             result = await execute_tool_call({"tool": "github_list_repos", "args": {}}, None, 0)
             self.assertEqual(result, "[]")
 
-        with patch("server.services.github.list_issues", new=AsyncMock(return_value=[])):
+        with patch("server.plugins.github.client.list_issues", new=AsyncMock(return_value=[])):
             result = await execute_tool_call(
                 {"tool": "github_list_issues", "args": {"repo": "owner/repo"}},
                 None,
@@ -22,7 +22,7 @@ class GitHubToolTests(unittest.IsolatedAsyncioTestCase):
             )
             self.assertEqual(result, "[]")
 
-        with patch("server.services.github.list_prs", new=AsyncMock(return_value=[])):
+        with patch("server.plugins.github.client.list_prs", new=AsyncMock(return_value=[])):
             result = await execute_tool_call(
                 {"tool": "github_list_prs", "args": {"repo": "owner/repo"}},
                 None,
@@ -31,7 +31,7 @@ class GitHubToolTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(result, "[]")
 
         summary_result = {"repo": "owner/repo", "user": "alice", "found": True}
-        with patch("server.services.github.summarize_user_pr_update", new=AsyncMock(return_value=summary_result)):
+        with patch("server.plugins.github.client.summarize_user_pr_update", new=AsyncMock(return_value=summary_result)):
             result = await execute_tool_call(
                 {"tool": "github_summarize_user_pr", "args": {"repo": "owner/repo", "user": "alice"}},
                 None,
@@ -40,7 +40,7 @@ class GitHubToolTests(unittest.IsolatedAsyncioTestCase):
             self.assertIn('"user": "alice"', result)
 
         pr_result = {"number": 1, "url": "https://github.com/owner/repo/pull/1"}
-        with patch("server.services.github.create_pull_request", new=AsyncMock(return_value=pr_result)):
+        with patch("server.plugins.github.client.create_pull_request", new=AsyncMock(return_value=pr_result)):
             result = await execute_tool_call(
                 {
                     "tool": "github_create_pr",
@@ -62,7 +62,7 @@ class GitHubToolTests(unittest.IsolatedAsyncioTestCase):
         from server.services.tool_runner import execute_tool_call
         from server.services.tool_runner.verifier import verify_tool_result
 
-        with patch("server.services.github.list_prs", new=AsyncMock(side_effect=RuntimeError("GitHub token was rejected (401). Replace github_token."))):
+        with patch("server.plugins.github.client.list_prs", new=AsyncMock(side_effect=RuntimeError("GitHub token was rejected (401). Replace github_token."))):
             result = await execute_tool_call(
                 {"tool": "github_list_prs", "args": {"repo": "owner/repo"}},
                 None,

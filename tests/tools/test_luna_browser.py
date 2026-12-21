@@ -8,7 +8,7 @@ from unittest import mock
 
 from tests.tools import _bootstrap  # noqa: F401
 
-from server.services import luna_browser as LB
+from server.services.browser import luna_browser as LB
 
 SNAPSHOT = """### Page
 - Page URL: https://example.test/orders
@@ -198,7 +198,7 @@ class ExecutorTests(unittest.TestCase):
         from server.services.tool_runner.executor import execute_tool_call
         fake = FakeSession(error=("browser_navigate", "net::ERR_NAME_NOT_RESOLVED"))
         with mock.patch.object(LB, "_SESSION", fake), \
-             mock.patch("server.services.audit_log.record_audit") as audit:
+             mock.patch("server.services.access.audit_log.record_audit") as audit:
             result = run(execute_tool_call({"tool": "luna_browser_open", "args": {"url": "nope.test"}}, None, 1))
         self.assertEqual(result, "failed: net::ERR_NAME_NOT_RESOLVED")
         self.assertEqual(audit.call_args.kwargs["status"], "error:failed")
@@ -207,7 +207,7 @@ class ExecutorTests(unittest.TestCase):
         from server.services.tool_runner.executor import execute_tool_call
         fake = FakeSession()
         with mock.patch.object(LB, "_SESSION", fake), \
-             mock.patch("server.services.audit_log.record_audit") as audit:
+             mock.patch("server.services.access.audit_log.record_audit") as audit:
             run(execute_tool_call({"tool": "luna_browser_type",
                                    "args": {"ref": "e4", "element": "password", "text": "hunter2"}}, None, 1))
         logged = audit.call_args.kwargs
@@ -229,7 +229,7 @@ class GroundingTests(unittest.TestCase):
 
 class RegistryTests(unittest.TestCase):
     def test_click_and_type_need_approval(self):
-        from server.services.tool_registry import RiskLevel, TOOL_REGISTRY
+        from server.services.tool_runner.tool_registry import RiskLevel, TOOL_REGISTRY
         self.assertEqual(TOOL_REGISTRY["luna_browser_click"].risk, RiskLevel.RISKY)
         self.assertEqual(TOOL_REGISTRY["luna_browser_type"].risk, RiskLevel.RISKY)
         self.assertEqual(TOOL_REGISTRY["luna_browser_open"].risk, RiskLevel.SAFE)

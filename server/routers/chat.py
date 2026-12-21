@@ -13,10 +13,10 @@ from sqlalchemy.orm import Session
 from server.config import settings
 from server.models.database import get_db, Conversation
 from server.models.schemas import ChatRequest, ConversationOut, ConversationUpdate, ConversationDetail, StatusResponse
-from server.services.permission_manager import permission_manager
-from server.services.shared_context import get_active_conversation_id, set_active_conversation_id
+from server.services.access.permission_manager import permission_manager
+from server.services.conversation.shared_context import get_active_conversation_id, set_active_conversation_id
 from server.services.chat_pipeline import ChatContext, run_pipeline
-from server.services.conversations import delete_conversation as delete_conversation_data
+from server.services.conversation.conversations import delete_conversation as delete_conversation_data
 
 logger = logging.getLogger(__name__)
 
@@ -69,7 +69,8 @@ async def chat_stream(
         (request.client is None or request.client.host in ("127.0.0.1", "::1", "localhost", "testclient"))
 
     async def generate():
-        from server.services import camera_answers, read_only_turn
+        from server.services.perception import camera_answers
+        from server.services.conversation import read_only_turn
         from server.services.llm.gpu_priority import chat_turn
 
         read_only_turn.active.set(read_only)
@@ -96,7 +97,7 @@ async def chat_stream(
 def chat_activity(year: int | None = None, month: int | None = None, db: Session = Depends(get_db)):
     """Messages per local day for the dashboard heatmap, with each day's chat topics."""
     from datetime import datetime as _dt
-    from server.services.activity_calendar import month_activity
+    from server.services.activity.activity_calendar import month_activity
 
     now = _dt.now()
     year, month = year or now.year, month or now.month

@@ -342,7 +342,7 @@
     return Boolean(card.getClientRects().length) && (!over || over.contains(card))
   }
 
-  // ── A web page to read and talk about (server/services/page_reader.py) ──
+  // ── A web page to read and talk about (server/services/browser/page_reader.py) ──
   const SAFE_URL = /^https?:\/\/[^\s"'<>]+$/i
   function renderPage(d) {
     if (!SAFE_URL.test(String(d.url || ''))) return ''
@@ -351,7 +351,7 @@
     if (d.embed) return `<div class="lw-card lw-page is-site">${head}<iframe src="${esc(d.url)}" title="${esc(d.title)}" loading="lazy" sandbox="allow-scripts allow-same-origin allow-popups allow-forms" referrerpolicy="no-referrer"></iframe></div>`
     const blocks = (Array.isArray(d.blocks) ? d.blocks : []).map(b => b.kind === 'h' ? `<h4>${esc(b.text)}</h4>` : `<p${b.kind === 'li' ? ' class="is-li"' : ''}>${esc(b.text)}</p>`).join('')
     if (/^[\w-]{10,60}$/.test(String(d.view || ''))) {
-      // Live in Luna's own browser (server/services/site_view.py). The text below shows once that page has closed.
+      // Live in Luna's own browser (server/services/browser/site_view.py). The text below shows once that page has closed.
       const bar = `<button type="button" class="lw-site-btn" data-lw="site-back" aria-label="Back"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>` +
         `<button type="button" class="lw-site-btn" data-lw="site-keys" aria-label="Keyboard"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6.5 10h.01M10 10h.01M14 10h.01M17.5 10h.01M8 14h8"/></svg></button>`
       return `<div class="lw-card lw-page is-site is-live" data-view="${esc(d.view)}"><div class="lw-head">${bar}<span class="lw-sub lw-page-site">${esc(d.site)}</span>${open}</div>` +

@@ -75,7 +75,7 @@ def _server(p: dict[str, Any]) -> dict[str, Any]:
 
 
 def _luna() -> dict[str, Any]:
-    from server.services import self_health
+    from server.services.diagnostics import self_health
     from server.services.hud import missions
 
     now = time.time()

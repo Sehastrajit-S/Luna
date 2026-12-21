@@ -19,11 +19,11 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from server.models.database import SessionLocal, get_db
-from server.services.telemetry import get_metrics, get_traces, tracer
+from server.services.diagnostics.telemetry import get_metrics, get_traces, tracer
 from server.services.memory_graph import MemoryGraph
-from server.services.benchmark import BenchmarkRunner
+from server.services.diagnostics.benchmark import BenchmarkRunner
 from server.services.llm import LLMClient
-from server.services.tool_registry import TOOL_REGISTRY
+from server.services.tool_runner.tool_registry import TOOL_REGISTRY
 
 router = APIRouter(prefix="/api/observe", tags=["observe"])
 
@@ -43,7 +43,8 @@ async def _tool_executor(tool_name: str, args: dict) -> str:
     if tool_name not in SAFE_TOOLS:
         return f"[skipped — tool {tool_name!r} not in safe set]"
 
-    from server.services import workspace, web_tools
+    from server.services.workspaces import workspace
+    from server.services.research import web_tools
     if tool_name == "workspace_list":
         items = workspace.list_workspace(args.get("path", ""))
         return str(items)

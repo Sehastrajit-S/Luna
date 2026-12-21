@@ -91,9 +91,9 @@ Workflow:
         <h3>Adding a new tool to the registry</h3>
         <p>
           If your skill needs a tool that doesn't exist yet, register it in
-          <code>server/services/tool_registry.py</code>:
+          <code>server/services/tool_runner/tool_registry.py</code>:
         </p>
-        <CodeFile label="server/services/tool_registry.py">
+        <CodeFile label="server/services/tool_runner/tool_registry.py">
           <pre><code>{`{
     "name": "my_tool",
     "description": "Does something useful. Args: query (str).",
@@ -107,8 +107,8 @@ Workflow:
 }`}</code></pre>
         </CodeFile>
         <p>
-          Then handle it in <code>server/services/tool_runner/executor.py</code> under
-          the <code>execute_tool_call()</code> dispatcher.
+          Add the implementation to the appropriate module in <code>server/services/tool_runner/handlers/</code>
+          and register the tool name in that module’s <code>TOOLS</code> map.
         </p>
       </section>
 
@@ -174,7 +174,7 @@ Workflow:
       <section>
         <h2 id="loading">How skills are loaded</h2>
         <p>
-          At startup, <code>server/services/skill_manager.py</code> walks
+          At startup, <code>server/services/skill_runtime/skill_manager.py</code> walks
           <code>server/skills/*/SKILL.md</code> and builds an in-memory registry. The registry
           is exposed to the LLM as a <code>list_skills</code> tool call result on the
           first turn of each conversation.
@@ -184,7 +184,7 @@ Workflow:
           During development, restart the backend after editing a <code>SKILL.md</code>.
         </p>
         <CodeFile label="Python — access the registry directly">
-          <pre><code>{`from server.services.skill_manager import list_skills, get_skill
+          <pre><code>{`from server.services.skill_runtime.skill_manager import list_skills, get_skill
 
 skills = list_skills()         # all skills as dicts
 skill  = get_skill("research") # a single skill by folder name

@@ -13,7 +13,7 @@ def no_probation(case: unittest.TestCase) -> None:
     from unittest import mock
 
     for name, value in (("PROBATION_ROUNDS", 1), ("PROBATION_SPAN", timedelta(0))):
-        patcher = mock.patch(f"server.services.scene_memory.{name}", value)
+        patcher = mock.patch(f"server.services.perception.scene_memory.{name}", value)
         patcher.start()
         case.addCleanup(patcher.stop)
 
@@ -26,7 +26,7 @@ def at(minutes: float):
 
 class VerifyMemoryTests(unittest.TestCase):
     def setUp(self) -> None:
-        from server.services import scene_memory
+        from server.services.perception import scene_memory
 
         no_probation(self)
         self.m = scene_memory
@@ -121,7 +121,7 @@ class VerifyMemoryTests(unittest.TestCase):
 
 class CameraMovedTests(unittest.TestCase):
     def setUp(self) -> None:
-        from server.services import scene_memory
+        from server.services.perception import scene_memory
 
         no_probation(self)
         self.m = scene_memory
@@ -170,8 +170,8 @@ class CameraMovedTests(unittest.TestCase):
         self.assertEqual([e["kind"] for e in moved], ["moved"])
 
     def test_heat_and_tracks_follow_the_camera(self) -> None:
-        from server.services.body_state import BodyTracker
-        from server.services.object_tracks import ObjectTracker
+        from server.services.activity.body_state import BodyTracker
+        from server.services.perception.object_tracks import ObjectTracker
 
         tracker = BodyTracker(path=Path(self.dir.name) / "b.json",
                               sleep_store=type("S", (), {"start": lambda *a: 1, "end": lambda *a: None})())
@@ -190,7 +190,7 @@ class CameraMovedTests(unittest.TestCase):
 
 class VerifyModelTests(unittest.TestCase):
     def test_parse_verdict(self) -> None:
-        from server.services.vision_detect import parse_verdict as p
+        from server.services.perception.vision_detect import parse_verdict as p
 
         self.assertEqual(p('{"present": "yes", "is_actually": ""}'), ("yes", ""))
         self.assertEqual(p('{"present": "hidden", "is_actually": "hand"}'), ("hidden", ""))
@@ -203,7 +203,7 @@ class VerifyModelTests(unittest.TestCase):
     def test_crop_covers_the_spot_with_context(self) -> None:
         from PIL import Image
 
-        from server.services.vision_detect import crop_for_verify
+        from server.services.perception.vision_detect import crop_for_verify
 
         buf = io.BytesIO()
         Image.new("RGB", (1600, 900), "white").save(buf, "JPEG")

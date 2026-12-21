@@ -20,14 +20,14 @@ ONE = Target("ollama", "qwen3:8b", "http://10.0.0.1:11434")
 
 class TracerTestBase(unittest.TestCase):
     def setUp(self) -> None:
-        from server.services.telemetry import Tracer
+        from server.services.diagnostics.telemetry import Tracer
 
         engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
         Base.metadata.create_all(engine)
         self.Session = sessionmaker(bind=engine)
         self.tracer = Tracer()
         self.tracer.init(self.Session)
-        patcher = mock.patch("server.services.telemetry.tracer", self.tracer)
+        patcher = mock.patch("server.services.diagnostics.telemetry.tracer", self.tracer)
         patcher.start()
         self.addCleanup(patcher.stop)
         for module in ("server.services.llm.client", "server.services.llm.tool_calling"):
@@ -36,7 +36,7 @@ class TracerTestBase(unittest.TestCase):
             self.addCleanup(p.stop)
 
     def spans(self) -> list[dict]:
-        from server.services.telemetry import get_traces
+        from server.services.diagnostics.telemetry import get_traces
         asyncio.run(self.tracer.flush())
         with self.Session() as db:
             return get_traces(db)
@@ -44,7 +44,7 @@ class TracerTestBase(unittest.TestCase):
 
 class TracerTests(TracerTestBase):
     def test_spans_are_stored_in_wall_clock_time_and_counted_in_the_window(self) -> None:
-        from server.services.telemetry import get_metrics
+        from server.services.diagnostics.telemetry import get_metrics
 
         span = self.tracer.start("llm_call", provider="ollama", model="qwen3:8b", tokens_in=10)
         span.record(tokens_out=5)
@@ -61,7 +61,7 @@ class TracerTests(TracerTestBase):
         self.assertEqual(errors, ["RuntimeError: Ollama returned 500"])
 
     def test_unflushed_spans_are_capped_when_not_initialised(self) -> None:
-        from server.services.telemetry import Tracer
+        from server.services.diagnostics.telemetry import Tracer
         bare = Tracer()
         for _ in range(Tracer._MAX_UNFLUSHED + 50):
             bare.end(bare.start("tool_call"))
@@ -120,7 +120,7 @@ class LLMTracingTests(TracerTestBase):
     def test_tool_calls_are_traced(self) -> None:
         from server.services.tool_runner import execute_tool_call
 
-        with mock.patch("server.services.telemetry.tracer", self.tracer):
+        with mock.patch("server.services.diagnostics.telemetry.tracer", self.tracer):
             asyncio.run(execute_tool_call({"tool": "calculate", "args": {"expression": "2+2"}}, None, 1))
         span = self.spans()[0]
         self.assertEqual((span["name"], span["attrs"]["tool"]), ("tool_call", "calculate"))

@@ -14,8 +14,8 @@ from server.config import DATA_DIR, settings
 from server.models.database import get_db
 from server.services.memory_manager import MemoryManager
 from server.services.personality import PersonalityEngine
-from server.services.activity_tracker import ActivityTracker
-from server.services.media_context import get_watching_context
+from server.services.activity.activity_tracker import ActivityTracker
+from server.services.media.media_context import get_watching_context
 
 router = APIRouter(prefix="/api/train", tags=["train"])
 
@@ -95,8 +95,8 @@ async def training_chat(body: dict, db: Session = Depends(get_db)):
     every feature can be trained — Spotify, maps, tasks, etc.
     """
     import asyncio
-    from server.services.prompt_builder import build_system_prompt
-    from server.services.spotify import spotify_service
+    from server.services.conversation.prompt_builder import build_system_prompt
+    from server.plugins.spotify.client import spotify_service
 
     history: list[dict] = body.get("history", [])
     message = (body.get("message") or "").strip()
@@ -259,7 +259,7 @@ def get_pairs(mode: str = None):
 @router.post("/test-extraction")
 async def test_extraction(body: dict):
     """Run the fact extractor on a conversation snippet and return what it would store."""
-    from server.services.fact_extractor import EXTRACTION_SYSTEM, _build_extraction_examples
+    from server.services.memory_manager.fact_extractor import EXTRACTION_SYSTEM, _build_extraction_examples
     conversation = (body.get("conversation") or "").strip()
     if not conversation:
         return {"result": "[]"}

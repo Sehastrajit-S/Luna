@@ -78,7 +78,7 @@ async def chat_turn(keep_vision: bool = False):
 def pc_in_game() -> bool:
     """A game or film fills the GPU PC's screen. Luna's own unasked-for work waits: a check-in loaded the 6 GB chat
     model in the middle of a match and the game stuttered. What the user asks for still runs."""
-    from server.services import dataset_recorder
+    from server.services.training import dataset_recorder
 
     return bool((dataset_recorder.pc_state() or {}).get("full_screen"))
 

@@ -142,7 +142,7 @@ class CodeAnswerTests(unittest.TestCase):
         self.assertFalse(claims_saved("You changed the loop to a comprehension, nice."))
 
     def test_ellipses_stay_in_code(self) -> None:
-        from server.services.response_formatter import format_luna_response
+        from server.services.conversation.response_formatter import format_luna_response
 
         out = format_luna_response("Well... fine.\n\n```python\ndef f(x=Depends(...)):\n    ...\n```")
         self.assertIn("Depends(...)", out)
@@ -173,7 +173,7 @@ class VerifiedSaveTests(unittest.TestCase):
 
     def test_create_event_tool_converts_to_utc_and_updates_instead_of_duplicating(self) -> None:
         from server.models.database import CalendarEvent
-        from server.services.time_utils import to_utc_naive
+        from server.core.time_utils import to_utc_naive
         from server.services.tool_runner.executor import execute_tool_call
 
         db = _session_factory()()
@@ -223,9 +223,9 @@ class FactExtractorSaveTests(unittest.TestCase):
     def test_extractor_skips_an_already_saved_meeting_and_converts_new_ones(self) -> None:
         import json as _json
         from server.models.database import CalendarEvent
-        from server.services import fact_extractor
+        from server.services.memory_manager import fact_extractor
         from server.services.command_parser.commands import save_event
-        from server.services.time_utils import to_utc_naive
+        from server.core.time_utils import to_utc_naive
 
         db = _session_factory()()
         six = (datetime.now() + timedelta(days=1)).replace(hour=18, minute=0, second=0, microsecond=0)

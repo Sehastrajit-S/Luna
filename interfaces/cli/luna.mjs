@@ -159,7 +159,7 @@ const COMMANDS = {
   pairing: {
     group: 'Diagnostics',
     summary: 'Channel access: list | approve <code> | deny <code> | remove <channel:id>',
-    run: () => python(['-m', 'server.services.channel_pairing', ...rest]),
+    run: () => python(['-m', 'server.services.channels.pairing', ...rest]),
   },
   check: {
     group: 'Diagnostics',
@@ -170,7 +170,7 @@ const COMMANDS = {
     group: 'Diagnostics',
     summary: 'List registered background processes',
     run: () => python(['-c',
-      'from server.processes.registry import list_processes; import json; print(json.dumps(list_processes(), indent=2))',
+      'from server.runtime.processes.registry import list_processes; import json; print(json.dumps(list_processes(), indent=2))',
     ]),
   },
   health: {
@@ -465,6 +465,13 @@ async function setup() {
   console.log(`${c.bold}${c.purple}  ███████╗╚██████╔╝██║ ╚████║██║  ██║${c.reset}`)
   console.log(`  ${c.dim}Large Unified Nexus Mind AI — setup${c.reset}\n`)
 
+  const systemPython = isWin ? 'python' : 'python3'
+  const pythonCheck = spawnSync(systemPython, ['-c', 'import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)'], { cwd: root })
+  if (pythonCheck.status !== 0) {
+    err('Python 3.10+ is required. Install it from https://python.org, then rerun npm run setup.')
+    process.exit(1)
+  }
+  const currentVariant = readEnvFile().luna_variant === 'business' ? '2' : '1'
   const rl = createInterface({ input, output })
 
   // ── Variant selection ────────────────────────────────────────────────────────
@@ -479,8 +486,8 @@ async function setup() {
   console.log(`     ${c.dim}Rate limiting, Slack/Telegram/Discord channels.${c.reset}`)
   console.log()
 
-  const variantAnswer = await rl.question('  Enter 1 or 2 (default: 1): ')
-  const variant = variantAnswer.trim() === '2' ? 'business' : 'personal'
+  const variantAnswer = await rl.question(`  Enter 1 or 2 (default: ${currentVariant}): `)
+  const variant = (variantAnswer.trim() || currentVariant) === '2' ? 'business' : 'personal'
   ok(`Variant: ${variant}`)
 
   // ── .env ────────────────────────────────────────────────────────────────────
@@ -494,19 +501,35 @@ async function setup() {
     if (!existsSync(src)) { err('.env example not found.'); rl.close(); process.exit(1) }
     copyFileSync(src, envPath)
     ok(`Created .env from ${src.replace(root, '.')}`)
-    if (variant === 'business') {
-      warn('Edit .env — set jwt_secret, business_name, and your LLM provider key.')
-    } else {
-      warn('Edit .env — set your model name and location before running Luna.')
-    }
+    info('Settings can be changed in the app; no file edits needed.')
   } else {
     ok('.env exists')
   }
 
+  const existing = readEnvFile()
+  writeEnvValue('.env', 'luna_variant', variant)
+  if (variant === 'business') {
+    const name = (await rl.question(`  Business name [${existing.business_name || 'My team'}]: `)).trim()
+    writeEnvValue('.env', 'business_name', JSON.stringify(name || existing.business_name || 'My team'))
+    if (!existing.jwt_secret || existing.jwt_secret.startsWith('CHANGE_THIS')) {
+      writeEnvValue('.env', 'jwt_secret', randomBytes(48).toString('hex'))
+      ok('Generated a private business admin secret')
+    }
+  }
+  const modelMode = (await rl.question('  Model: 1) Local Ollama  2) Configure later in Settings [1]: ')).trim()
+  if (modelMode !== '2') {
+    writeEnvValue('.env', 'llm_provider', 'ollama')
+    const defaultModel = existing.ollama_model || 'qwen2.5:7b'
+    const model = (await rl.question(`  Ollama model [${defaultModel}]: `)).trim()
+    writeEnvValue('.env', 'ollama_model', model || defaultModel)
+  }
+  const desktop = (await rl.question('  Install desktop app dependencies too? [y/N]: ')).trim().toLowerCase() === 'y'
+  rl.close()
+
   // ── Node deps ────────────────────────────────────────────────────────────────
   head('Installing Node dependencies...')
   runSync(isWin ? 'npm.cmd' : 'npm', ['install'])
-  runSync(isWin ? 'npm.cmd' : 'npm', ['install'])
+  if (desktop) runSync(isWin ? 'npm.cmd' : 'npm', ['install', '--prefix', 'interfaces/desktop'])
   ok('Node dependencies installed')
 
   // ── Python venv ───────────────────────────────────────────────────────────────
@@ -528,7 +551,7 @@ async function setup() {
   const envVars = readEnvFile()
   const llmProvider = envVars.llm_provider || 'ollama'
 
-  if (llmProvider === 'ollama') {
+  if (modelMode !== '2' && llmProvider === 'ollama') {
     head('Pulling Ollama models...')
     const chatModel  = envVars.ollama_model       || 'qwen2.5:7b'
     const embedModel = envVars.ollama_embed_model || 'nomic-embed-text'
@@ -539,32 +562,20 @@ async function setup() {
         ok(model)
       }
     } else {
-      warn('Ollama not found — install it from https://ollama.com/ and pull models manually:')
-      warn(`  ollama pull ${chatModel}`)
-      warn(`  ollama pull ${embedModel}`)
+      warn('Local chat needs Ollama. Install it from https://ollama.com/ and rerun npm run setup.')
+      info('Or start Luna now and select a cloud provider in Settings → AI model.')
     }
   } else {
-    info(`LLM provider: ${llmProvider} — skipping Ollama model pull.`)
+    info('Choose your provider and enter its API key in Settings → AI model after starting Luna.')
   }
-
-  rl.close()
 
   console.log(`\n${c.bold}${c.green}  Setup complete! (${variant} variant)${c.reset}\n`)
 
+  console.log(`  Start Luna: ${c.cyan}npm run web${c.reset}`)
+  if (desktop) console.log(`  Desktop:    ${c.cyan}npm --prefix interfaces/desktop start${c.reset}`)
+  console.log('  Model and optional API keys: Settings → AI model / Integrations.')
   if (variant === 'business') {
-    console.log(`  ${c.bold}Next steps:${c.reset}`)
-    console.log(`    1. Edit ${c.cyan}.env${c.reset} — set ${c.bold}jwt_secret${c.reset}, ${c.bold}business_name${c.reset}`)
-    console.log(`    2. Add your LLM API key (anthropic_api_key, groq_api_key, etc.)`)
-    console.log(`    3. Configure Slack / Telegram tokens for team messaging`)
-    console.log()
-    console.log(`  Start:  ${c.cyan}luna docker:business${c.reset}  (Docker, recommended)`)
-    console.log(`          ${c.cyan}luna backend${c.reset}           (local API only)`)
-    console.log()
-    console.log(`  Admin:  ${c.cyan}POST /api/admin/users${c.reset} to create per-user JWT tokens`)
-  } else {
-    console.log(`  Start Luna:  ${c.cyan}luna dev${c.reset}       (backend + web UI)`)
-    console.log(`               ${c.cyan}luna docker${c.reset}    (any device via Docker)`)
-    console.log(`               ${c.cyan}luna backend${c.reset}   (API only)`)
+    console.log('  Business admin: use jwt_secret in .env with POST /api/admin/users.')
   }
   console.log()
 }
@@ -572,7 +583,6 @@ async function setup() {
 // ── Install (deps only) ───────────────────────────────────────────────────────
 function install() {
   head('Installing Node dependencies...')
-  runSync(isWin ? 'npm.cmd' : 'npm', ['install'])
   runSync(isWin ? 'npm.cmd' : 'npm', ['install'])
   ok('Node done')
 
@@ -1286,7 +1296,7 @@ function doctor() {
   }
   next()
   head('Setup checks...')
-  python(['-m', 'server.services.doctor'])
+  python(['-m', 'server.services.diagnostics.doctor'])
 }
 
 // ── Skills marketplace ────────────────────────────────────────────────────────
@@ -1838,7 +1848,7 @@ function check() {
   const files = [
     'server/main.py', 'server/server.py',
     'server/routers/luna.py', 'server/routers/agent.py',
-    'server/services/llm/__init__.py', 'server/processes/registry.py',
+    'server/services/llm/__init__.py', 'server/runtime/processes/registry.py',
   ]
   const child = spawn(isWin ? 'python' : 'python3',
     ['-m', 'py_compile', ...files],

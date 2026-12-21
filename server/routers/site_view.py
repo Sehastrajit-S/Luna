@@ -10,7 +10,7 @@ import logging
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
-from server.services import site_view
+from server.services.browser import site_view
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/site-view", tags=["site-view"])

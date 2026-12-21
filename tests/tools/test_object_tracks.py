@@ -1,4 +1,4 @@
-"""Stable object tracks: identity across frames, label voting, false positives, occlusion (server/services/object_tracks.py)."""
+"""Stable object tracks: identity across frames, label voting, false positives, occlusion (server/services/perception/object_tracks.py)."""
 import unittest
 from datetime import datetime, timedelta, timezone
 
@@ -13,7 +13,7 @@ def at(s: float):
 
 class TrackTests(unittest.TestCase):
     def setUp(self) -> None:
-        from server.services.object_tracks import ObjectTracker
+        from server.services.perception.object_tracks import ObjectTracker
 
         self.t = ObjectTracker()
 
@@ -38,7 +38,7 @@ class TrackTests(unittest.TestCase):
         self.assertEqual(out[0]["confidence"], 0.6)
 
     def test_occluded_item_is_remembered_then_dropped(self) -> None:
-        from server.services.object_tracks import HOLD
+        from server.services.perception.object_tracks import HOLD
 
         shelf = {"label": "shelf", "box": [0.7, 0.0, 1.0, 1.0]}
         self.t.update([shelf], at(0))
@@ -97,7 +97,7 @@ class TrackTests(unittest.TestCase):
         self.assertEqual(self.t.update([{"label": "", "box": [0, 0, 1, 1]}, {"label": "x", "box": [0, 0]}, {}], at(0)), [])
 
     def test_iou(self) -> None:
-        from server.services.object_tracks import iou
+        from server.services.perception.object_tracks import iou
 
         self.assertEqual(iou([0, 0, 1, 1], [0, 0, 1, 1]), 1.0)
         self.assertEqual(iou([0, 0, 0.5, 0.5], [0.5, 0.5, 1, 1]), 0.0)

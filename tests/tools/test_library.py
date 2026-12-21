@@ -19,7 +19,7 @@ from sqlalchemy.pool import StaticPool
 
 from server.models.database import Attachment, Base, Conversation, Message, get_db
 from server.routers import library
-from server.services import workspace
+from server.services.workspaces import workspace
 
 
 class LibraryTests(unittest.TestCase):

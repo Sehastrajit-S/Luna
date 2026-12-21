@@ -40,7 +40,7 @@ def _client(router, Session):
 
 class NotesTests(unittest.TestCase):
     def setUp(self) -> None:
-        from server.routers import notes
+        from server.apps.notes import router as notes
         self.Session = sessionmaker(bind=_engine())
         self.client = _client(notes.router, self.Session)
 
@@ -87,7 +87,7 @@ class TemporaryChatTests(unittest.TestCase):
         self.addCleanup(self.db.close)
         # Shared "active conversation" lives in a JSON file; keep it in memory here.
         self.active = {"id": None}
-        for target in ("server.services.chat_pipeline.stage_persist", "server.services.conversations", "server.routers.chat"):
+        for target in ("server.services.chat_pipeline.stage_persist", "server.services.conversation.conversations", "server.routers.chat"):
             for name, fn in (("get_active_conversation_id", lambda: self.active["id"]),
                              ("set_active_conversation_id", lambda v: self.active.update(id=v))):
                 try:
@@ -135,7 +135,7 @@ class TemporaryChatTests(unittest.TestCase):
         ctx.full_response = "4"
         tasks = BackgroundTasks()
         with mock.patch.object(stage_finalize, "_chat_print") as log, \
-                mock.patch("server.services.decision_log.record_turn") as decision:
+                mock.patch("server.services.training.decision_log.record_turn") as decision:
             asyncio.run(stage_finalize.finalize(ctx, tasks))
         self.assertEqual(tasks.tasks, [], "no fact extraction, summaries or activity tracking")
         log.assert_not_called()
@@ -146,7 +146,7 @@ class TemporaryChatTests(unittest.TestCase):
         normal = self._persist("hi there", temporary=False)
         normal.full_response = "Hello!"
         tasks = BackgroundTasks()
-        with mock.patch.object(stage_finalize, "_chat_print"), mock.patch("server.services.decision_log.record_turn"):
+        with mock.patch.object(stage_finalize, "_chat_print"), mock.patch("server.services.training.decision_log.record_turn"):
             asyncio.run(stage_finalize.finalize(normal, tasks))
         self.assertGreaterEqual(len(tasks.tasks), 1)
 
@@ -184,7 +184,7 @@ class TemporaryChatTests(unittest.TestCase):
         self.assertEqual([(f.content, f.source_conversation_id) for f in self.db.query(Fact).all()], [("Likes green", None)])
 
     def test_purge_removes_all_or_idle_temporary_chats(self) -> None:
-        from server.services.conversations import purge_temporary
+        from server.services.conversation.conversations import purge_temporary
         old = self._persist("old", temporary=True)
         fresh = self._persist("fresh", temporary=True)
         normal = self._persist("keep", temporary=False)
@@ -198,7 +198,7 @@ class TemporaryChatTests(unittest.TestCase):
         self.assertEqual([c.id for c in self.db.query(Conversation).all()], [normal.conv.id])
 
     def test_activity_calendar_leaves_temporary_chats_out(self) -> None:
-        from server.services.activity_calendar import month_activity
+        from server.services.activity.activity_calendar import month_activity
         self._persist("normal message", temporary=False)
         self._persist("temporary message", temporary=True)
         now = datetime.now()

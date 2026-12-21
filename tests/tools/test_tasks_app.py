@@ -12,7 +12,7 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from server.models.database import Base, Task, get_db
-from server.routers import tasks as tasks_router
+from server.apps.tasks import router as tasks_router
 
 
 class TasksAppTests(unittest.TestCase):

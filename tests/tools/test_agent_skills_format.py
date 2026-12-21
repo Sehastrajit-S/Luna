@@ -61,7 +61,7 @@ class AgentSkillsFormatTests(unittest.TestCase):
         meta = json.loads((self.user / "pdf-tools" / "skill.json").read_text(encoding="utf-8"))
         self.assertEqual(meta["format"], "agentskills")
 
-        from server.services import skill_manager
+        from server.services.skill_runtime import skill_manager
         with mock.patch.object(skill_manager, "SKILL_DIRS", [self.user]):
             skill = skill_manager.list_skills()[0]
         self.assertEqual(skill["id"], "pdf-tools")
@@ -69,7 +69,7 @@ class AgentSkillsFormatTests(unittest.TestCase):
         self.assertTrue(skill["body"].startswith("# PDF tools"))
 
     def test_skill_md_without_a_manifest_loads_from_frontmatter(self) -> None:
-        from server.services import skill_manager
+        from server.services.skill_runtime import skill_manager
         with mock.patch.object(skill_manager, "SKILL_DIRS", [self.src.parent]):
             skill = skill_manager.list_skills()[0]
         self.assertEqual((skill["id"], skill["name"]), ("pdf-tools", "pdf-tools"))
@@ -99,7 +99,8 @@ class DoctorTests(unittest.TestCase):
     def test_half_set_up_channel_fails_and_open_strangers_warn(self) -> None:
         import asyncio
 
-        from server.services import doctor, sandbox
+        from server.services.diagnostics import doctor
+        from server.services.access import sandbox
         from server.config import settings
 
         async def no():

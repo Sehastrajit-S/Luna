@@ -1,4 +1,4 @@
-"""Screens: what was said → a command (server/services/pc_control.py), the PC-side helpers (scripts/pc_screens.py),
+"""Screens: what was said → a command (server/services/system_controls/pc_control.py), the PC-side helpers (scripts/pc_screens.py),
 and screens off when you leave / on when you're back."""
 import sys
 import tempfile
@@ -14,7 +14,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import pc_screens  # noqa: E402
 
-from server.services import pc_control  # noqa: E402
+from server.services.system_controls import pc_control  # noqa: E402
 
 P = pc_control.parse
 
@@ -109,8 +109,8 @@ class AutoScreensTests(unittest.TestCase):
     def run_with(self, present, away_s, state, idle, call=False, sample_age=2):
         body = {"state": state, "last_sample": (self.NOW - timedelta(seconds=sample_age)).isoformat()}
         pres = {"present": present, "away_seconds": away_s}
-        with mock.patch("server.services.body_state.tracker") as tr, \
-                mock.patch("server.services.presence.status", return_value=pres), \
+        with mock.patch("server.services.activity.body_state.tracker") as tr, \
+                mock.patch("server.services.perception.presence.status", return_value=pres), \
                 mock.patch.object(pc_control, "_audit"):
             tr.snapshot.return_value = body
             return pc_control.auto_screens({"idle_seconds": idle, "call": call}, now=self.NOW)

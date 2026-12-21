@@ -69,14 +69,14 @@ class FollowUpTests(unittest.TestCase):
     def test_the_news_shown_is_a_numbered_list_for_the_model(self) -> None:
         import json
 
-        from server.services.response_formatter import as_history
+        from server.services.conversation.response_formatter import as_history
         marker = json.dumps({"stories": [{"title": "One", "source": "A", "summary": "s1"}, {"title": "Two", "source": "B"}]})
         kept = as_history(f"**AI**\n\nMore headlines:\n- x\n<!--luna-news:{marker}-->")
         self.assertIn("2. Two (B)", kept)
         self.assertNotIn("<!--", kept)
 
     def test_this_chat_is_not_whatsapp(self) -> None:
-        from server.services.messages_brief import parse_brief_request
+        from server.services.channels.messages_brief import parse_brief_request
         self.assertFalse(parse_brief_request("summarize everything we did in this chat"))
 
 

@@ -11,8 +11,8 @@ from unittest import mock
 
 from tests.tools import _bootstrap  # noqa: F401
 
-from server.services import browser_open as B
-from server.services import verification as V
+from server.services.browser import browser_open as B
+from server.services.tool_runner import verification as V
 
 LOCAL_STATE = {"profile": {"last_used": "Default", "info_cache": {
     "Default": {"name": "Alexandra", "gaia_name": "Alexandra M", "user_name": "me@gmail.com"},
@@ -172,7 +172,7 @@ class ToolTests(unittest.TestCase):
         fake = {"url": "https://mail.google.com/", "site": "gmail", "browser": "chrome", "profile": "Work",
                 "chosen_by": "asked", "evidence": None, "error": ""}
         with mock.patch.object(B, "open_website", return_value=fake) as opened, \
-             mock.patch("server.services.audit_log.record_audit"):
+             mock.patch("server.services.access.audit_log.record_audit"):
             result = asyncio.run(execute_tool_call(
                 {"tool": "open_website", "args": {"site": "gmail", "browser": "chrome", "profile": "Work"}}, None, 1))
         request = opened.call_args.args[0]
