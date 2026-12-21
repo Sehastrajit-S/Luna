@@ -53,7 +53,7 @@ Luna is an open-source, self-hosted AI assistant and agent engine, a private alt
 
 The desktop apps set themselves up on first launch (no Python install needed) and run a local server, or connect to one on another computer.
 
-**No commands or file edits:** download the installer, open Luna, and follow the welcome screen. For local chat, use **Get Ollama** to install its desktop app, then return to Luna and click **Download local model**. For a cloud model, choose **Use a cloud provider** and save your provider and API key in Settings. Luna installs its own Python, libraries, and browser automatically. Internet access is needed for the first download.
+**No commands or file edits:** download the installer, open Luna, and follow the welcome screen. For local chat, click **Set up local chat**. Luna downloads and runs its own model engine and models. For a cloud model, choose **Use a cloud provider** and save your provider and API key in Settings. Luna installs its own Python, libraries, and browser automatically. Internet access is needed for the first download.
 
 <details>
 <summary>Developer and server installation options</summary>

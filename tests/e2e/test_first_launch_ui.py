@@ -113,6 +113,13 @@ class FirstLaunchUITests(unittest.TestCase):
         button.click()
         self.page.get_by_role("dialog", name="Welcome to Luna").wait_for(state="detached")
 
+    def test_desktop_setup_uses_its_own_engine_and_opens_chat(self):
+        self.state.update(ollama_available=False, managed_local_models=True)
+        self.visit()
+        self.page.get_by_role("button", name="Set up local chat", exact=True).click()
+        self.page.get_by_placeholder("Message Luna...").wait_for()
+        self.assertEqual(self.page.get_by_role("button", name="Get Ollama", exact=True).count(), 0)
+
     def test_missing_ollama_has_download_link_and_recheck(self):
         self.state["ollama_available"] = False
         self.visit()

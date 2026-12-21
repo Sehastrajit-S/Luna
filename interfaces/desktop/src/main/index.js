@@ -62,7 +62,7 @@ function startLocalServer() {
             pythonBin,
             scriptPath: path.join(ROOT, 'server', 'server.py'),
             env: { LUNA_DATA_DIR: DATA_DIR, LUNA_ENV_FILE: ENV_PATH,
-              ...(app.isPackaged ? { PLAYWRIGHT_BROWSERS_PATH: browserPath() } : {}),
+              ...(app.isPackaged ? { PLAYWRIGHT_BROWSERS_PATH: browserPath(), LUNA_MANAGE_LOCAL_MODELS: '1' } : {}),
             },
           })
         }

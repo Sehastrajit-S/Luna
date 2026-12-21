@@ -71,6 +71,8 @@ async def lifespan(app: FastAPI):
     if jobs:
         luna_scheduler.start()
         start_lifecycle_processes()
+    from server.runtime import local_models
+    await local_models.start_if_installed()
     selector_task = None
     health_task = None
     if jobs and settings.self_health_enabled:
@@ -115,6 +117,7 @@ async def lifespan(app: FastAPI):
     from server.services.browser import luna_browser
     luna_browser.close()       # Luna's own browser, if it was started
     laya.stop()
+    await local_models.stop()
     from server.services.browser import site_view
     await site_view.shutdown()   # the one behind the page panel
     if jobs:

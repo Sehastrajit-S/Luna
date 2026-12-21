@@ -98,14 +98,17 @@
     header.append(logo, intro)
     const options = element('div', 'model-setup-options')
 
-    const chip = element('span', 'model-setup-chip', state.ollama_available ? 'Ollama connected' : 'Ollama unavailable')
-    chip.dataset.available = String(Boolean(state.ollama_available))
+    const managed = state.managed_local_models
+    const chip = element('span', 'model-setup-chip', managed ? 'Built into Luna' : state.ollama_available ? 'Ollama connected' : 'Ollama unavailable')
+    chip.dataset.available = String(Boolean(managed || state.ollama_available))
     const local = option({
       icon: 'devices',
       title: 'Local model',
-      description: state.ollama_available
-        ? 'Runs on this computer. Downloads a chat model and a memory model together.'
-        : 'Install or open Ollama, then check the connection again.',
+      description: managed
+        ? 'Luna sets up the model engine, chat and memory on this computer.'
+        : state.ollama_available
+          ? 'Runs on this computer. Downloads a chat model and a memory model together.'
+          : 'Install or open Ollama, then check the connection again.',
       local: true,
       chip,
     })
@@ -132,8 +135,9 @@
       dialog = null
     }
 
-    if (state.ollama_available) {
-      local.actions.append(button('Download local model (about 2 GB)', async () => {
+    if (managed || state.ollama_available) {
+      const label = managed ? 'Set up local chat' : 'Download local model (about 2 GB)'
+      local.actions.append(button(label, async () => {
         downloading = true
         const buttons = [...dialog.querySelectorAll('button')]
         buttons.forEach(control => { control.disabled = true })

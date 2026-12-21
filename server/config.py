@@ -3,6 +3,7 @@ from pydantic import field_validator
 import os
 from pathlib import Path
 
+MANAGED_OLLAMA_URL = "http://127.0.0.1:11437"
 BASE_DIR = Path(__file__).parent.parent
 DATA_DIR = Path(os.getenv("LUNA_DATA_DIR", str(BASE_DIR / "data")))
 DATA_DIR.mkdir(exist_ok=True)
@@ -69,7 +70,8 @@ class Settings(BaseSettings):
     llm_provider: str = "ollama"
 
     # Ollama (local, default)
-    ollama_base_url: str = "http://127.0.0.1:11434"
+    ollama_base_url: str = (MANAGED_OLLAMA_URL if os.getenv("LUNA_MANAGE_LOCAL_MODELS") == "1"
+                            else "http://127.0.0.1:11434")
     ollama_model: str = "qwen2.5:7b"
     ollama_embed_model: str = "nomic-embed-text"
     # Kiwix serving the Library's reference collections (Wikipedia, WikiMed, iFixit, …); see docs/library.md.

@@ -1,6 +1,6 @@
 # Setting up Luna
 
-**To install and run without commands:** download the desktop installer from [Releases](https://github.com/Sehastrajit-S/Luna/releases/latest), open Luna, and follow the welcome screen. Luna downloads its own Python, libraries and browser. Choose **Get Ollama** for local chat, install and open the Ollama desktop app, then return to Luna, check again and click **Download local model**. Or choose **Use a cloud provider** and save your provider and API key in Settings. No configuration files need editing. First launch requires internet access.
+**To install and run without commands:** download the desktop installer from [Releases](https://github.com/Sehastrajit-S/Luna/releases/latest), open Luna, and follow the welcome screen. Luna downloads its own Python, libraries and browser. Choose **Set up local chat**. Luna downloads and runs its own model engine and models. Or choose **Use a cloud provider** and save your provider and API key in Settings. No configuration files need editing. First launch requires internet access.
 
 Luna is a **server** (it does the thinking and keeps your chats, memory and files) and **apps** that talk to it: the desktop app, any browser, and the phone app. Set up the server once, on the computer that will run it, then use it from that computer (**Local**) or from your other devices (**Remote**, over Tailscale).
 
@@ -67,7 +67,7 @@ npm run setup     # asks a few questions, installs dependencies, writes configur
 npm run web       # Luna at http://localhost:8899
 ```
 
-No manual file edits are needed. Choose local Ollama during setup, or configure a cloud provider and API key in **Settings → AI model** after starting Luna. For local models, install Ollama first; setup pulls the selected models. Optional integrations can be configured later.
+No manual file edits are needed. Choose local Ollama during setup, or configure a cloud provider and API key in **Settings → AI model** after starting Luna. For local models in the desktop app, setup installs the private model engine and downloads the models. Optional integrations can be configured later.
 
 Desktop app from source: answer **y** to the desktop dependencies question during setup, then run `npm --prefix interfaces/desktop start`. On Windows, you can also double-click `setup.bat` to run the same setup wizard.
 

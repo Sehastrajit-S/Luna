@@ -13,6 +13,7 @@ pygame
 uvicorn[standard]==0.32.1
 playwright==1.60.0  # Luna's own browser (site_view.py); then: playwright install chromium
 httpx==0.28.1
+zstandard==0.25.0 ; sys_platform == "linux"  # desktop local-model runtime archive
 jsonschema==4.26.0
 PyYAML==6.0.3
 ddgs==9.14.4
