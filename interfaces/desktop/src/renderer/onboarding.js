@@ -157,6 +157,7 @@
           })
           close()
           window.loadSettingsView?.()
+          if (!force) window.lunaNewChat?.()
         } catch (error) {
           progress.hidden = true
           status.dataset.error = 'true'

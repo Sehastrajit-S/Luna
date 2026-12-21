@@ -97,6 +97,7 @@ class FirstLaunchUITests(unittest.TestCase):
         self.page.screenshot(path=str(screenshot))
         self.page.get_by_role("button", name="Download local model (about 2 GB)", exact=True).click()
         self.page.get_by_role("dialog", name="Welcome to Luna").wait_for(state="detached")
+        self.page.get_by_placeholder("Message Luna...").wait_for()
         self.page.reload()
         self.page.wait_for_load_state("networkidle")
         self.assertEqual(self.page.get_by_role("dialog", name="Welcome to Luna").count(), 0)
