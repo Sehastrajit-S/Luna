@@ -98,53 +98,42 @@ The full guide, covering Local and Remote setup, Docker, models and updating, is
 
 ## A quick tour
 
-### Create or import your own apps
+Luna is a **personal AI engine** you run on your own computer. The chat model generates a reply. Luna brings your saved context, files, tools, and apps into the same workspace. You can switch between a local model and a cloud provider while keeping the same Luna workspace.
 
-Open **Apps → Create App**, describe what you want, and try the generated app before choosing **Save to My apps**. You can also import a ZIP or download a working study timer template with a prompt for Claude Code, Codex, or another coding assistant. Saved apps appear under **My apps** on devices connected to the same Luna server. [App guide and code map](docs/APPS.md)
+### Memory you can review and a tone that adapts
 
-### Chat with your files
+Ask Luna to remember that you prefer short answers, then start a new conversation. Luna can use that preference again, and you can review or remove saved facts. Its personality panel shows the style it has learned, including how much warmth, humor, and detail you prefer. On supported machines, Luna uses its local Laya model to read the tone of a message and adjust the reply. [How Laya works](docs/laya.md)
 
-Drop in a PDF, spreadsheet or slide deck and ask about it. Luna reads the text, keeps the file with the conversation, and can refer back to it later.
+<img src="docs/screenshots/desktop-personality.png" width="100%" alt="Luna's personality panel showing mood, energy, and learned style preferences" />
 
-<img src="docs/screenshots/desktop-attachments.png" width="100%" alt="A chat with a PDF and a spreadsheet attached and a five-bullet summary" />
+### Explore your Knowledge Base
 
-### A personality that learns you
+Open **KBase** in the sidebar to save documents and links, organize them into shelves, and search the passages Luna has indexed. Related documents appear as linked points in an interactive graph. Open a point to read its source, or choose **+ → What Luna knows about you** to review, correct, or forget a saved fact.
 
-Luna has moods. They shift with the time of day, how you're talking and the tone of your voice, and they change how she replies. Over time she learns your preferred style: how much humor, warmth, depth and detail, how often to ask questions, how formal to be. The sidebar panel shows her current mood, energy and learned style; turn it off in **Settings → Appearance**.
+<img src="docs/screenshots/desktop-knowledge-base.png" width="100%" alt="Luna’s Knowledge Base with an interactive graph of sample documents, shelves, and saved facts" />
 
-<img src="docs/screenshots/desktop-personality.png" width="100%" alt="Luna's personality panel in the sidebar, enlarged: mood Warm, energy 86%, and learned style bars for humor, warmth, depth, detail, curiosity and formality, shaped by 148 conversations" />
+### Chat and built-in apps can share the same data
 
-### On your phone
+Tell Luna you spent money on groceries, then open **Apps → Budget** to see the entry in the same Budget Buddy ledger. Use **Clock** to compare time zones or set a timer. To make an app of your own, choose **Apps → Add app → Create App**, describe what it should do, and test the preview before saving it to **My apps**. You can also import an app ZIP. [App guide](docs/APPS.md) · [Budget Buddy ledger](https://github.com/Sehastrajit-S/Luna/pull/44)
 
-The same Luna in your phone's browser. The layout adapts on its own, and you can add it to your home screen.
+<img src="docs/screenshots/desktop-apps.png" width="100%" alt="Luna's Apps launcher with Budget, Clock, and the Add app button" />
+
+### See what shapes Luna’s personality
+
+Open the mood button at the bottom of Luna’s sidebar. The personality engine page shows what influenced her current mood, such as your message, voice tone, or the time of day. Explore the interactive brain visualization, revisit earlier moods, or tell Luna how you actually felt if she misread you.
+
+<img src="docs/screenshots/desktop-personality-engine.png" width="100%" alt="Luna’s personality engine with an interactive 3D brain, a sample mood explanation, and recent mood history" />
+
+### Open the same Luna on another device
+
+Run Luna on your computer and open that same server from your laptop or phone. Your conversations, Library, and saved apps are there when you reconnect. Tailscale lets you reach your server over a private network when you're away from home. [Remote access guide](docs/REMOTE.md)
 
 <table>
   <tr>
     <td align="center"><img src="docs/screenshots/mobile-chat.png" width="250" alt="Luna chat on a phone" /></td>
-    <td align="center"><img src="docs/screenshots/mobile-menu.png" width="250" alt="Luna menu on a phone" /></td>
-    <td align="center"><img src="docs/screenshots/mobile-library.png" width="250" alt="Luna library on a phone" /></td>
+    <td align="center"><img src="docs/screenshots/mobile-library.png" width="250" alt="Luna Library on a phone" /></td>
   </tr>
 </table>
-
-### Use it from anywhere
-
-Run Luna on your desktop and use it from your laptop or phone anywhere, privately, over [Tailscale](https://tailscale.com):
-
-```bash
-npm run serve:tailscale   # shares https://<your-pc>.<tailnet>.ts.net:8899 with your devices only
-```
-
-The desktop app finds shared Luna servers on your tailnet. Devices signed in to your own Tailscale account connect with one click and no token. Anyone else needs the access token. See [docs/REMOTE.md](docs/REMOTE.md).
-
-<img src="docs/screenshots/desktop-server.png" width="100%" alt="Settings showing Luna servers discovered on a Tailscale network" />
-
-### Skills and integrations
-
-Built-in skills for research, coding, documents, datasets, job search and more, plus Google Workspace, Microsoft 365, GitHub and Spotify. Pick one from **+ → Skills** in the message box, or just ask. **+ → Meeting mode** records a meeting, transcribes it on your machine and writes the minutes (summary, decisions, action items), saved to the Library. **Compare store prices** puts one product side by side at Walmart, Costco, Target, Sam's Club and Safeway (needs a free [SerpApi](https://serpapi.com) key).
-
-<img src="docs/screenshots/desktop-capabilities.png" width="100%" alt="Capabilities view listing skills and integrations" />
-
-Open **Settings → Integrations** to install and connect the GitHub plugin and choose whether it can write. [Plugin guide for users and contributors](docs/PLUGINS.md)
 
 ## Any model
 
