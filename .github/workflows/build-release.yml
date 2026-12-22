@@ -61,7 +61,7 @@ jobs:
   # ── macOS desktop app (unsigned) ────────────────────────────────────────────
   macos:
     name: macOS desktop app
-    runs-on: macos-latest
+    runs-on: macos-26-intel
     steps:
       - uses: actions/checkout@v4
 
@@ -181,7 +181,7 @@ jobs:
   # ── iOS (simulator build; App Store builds need signing) ─────────────────────
   ios:
     name: iOS simulator build
-    runs-on: macos-latest
+    runs-on: macos-26-intel
     steps:
       - uses: actions/checkout@v4
 
