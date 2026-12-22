@@ -9,7 +9,7 @@ from unittest import mock
 
 from tests.tools import _bootstrap  # noqa: F401
 
-from server.services import messaging as M
+from server.services.channels import messaging as M
 from server.services.files.ocr import OcrBox
 
 W, H = 974, 1039
@@ -134,13 +134,13 @@ class SendTests(unittest.TestCase):
         self.assertFalse(M.names_match("Alexandra Morgan", "Alexandra Kumar"))
 
     def test_tool_is_risky_and_reports_stops(self):
-        from server.services.permission_manager import permission_manager
+        from server.services.access.permission_manager import permission_manager
         from server.services.tool_runner.executor import execute_tool_call
         decision, message, _ = permission_manager.check("message_contact", {"to": "Priya", "text": "running late"})
         self.assertEqual(decision, "confirm")
         self.assertIn("Priya", message)
         with mock.patch.object(M, "send_whatsapp", side_effect=M.MessageError("wrong_chat", "Opened 'Mom', not 'Priya'.")), \
-             mock.patch("server.services.audit_log.record_audit") as audit:
+             mock.patch("server.services.access.audit_log.record_audit") as audit:
             result = asyncio.run(execute_tool_call({"tool": "message_contact", "args": {"to": "Priya", "text": "hi"}}, None, 1))
         self.assertTrue(result.startswith("failed: Opened 'Mom'"))
         self.assertIn("don't say it was sent", result)
@@ -255,7 +255,7 @@ class RequestParsingTests(unittest.TestCase):
         self.assertEqual(launcher._best_match("whatsapp desktop", apps), "wa")
 
     def test_gmail_searches(self):
-        from server.services.browser_open import parse_web_open
+        from server.services.browser.browser_open import parse_web_open
         cases = {
             "open my mails from Priya": ("from:Priya", ""),
             "open the email about the invoice": ("invoice", ""),
@@ -279,7 +279,7 @@ class ProfileQuestionTests(unittest.TestCase):
     PROFILES = None
 
     def setUp(self):
-        from server.services import browser_open as B
+        from server.services.browser import browser_open as B
         self.B = B
         self.profiles = [B.Profile("Default", "Alexandra", "Alexandra M", "me@gmail.com", True),
                          B.Profile("Profile 2", "Alexandra", "", "games@gmail.com", False),

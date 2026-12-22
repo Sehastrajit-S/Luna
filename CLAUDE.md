@@ -23,17 +23,17 @@ The expected agent behavior is to plan the work, gather context across tools, ma
 
 Use these existing Luna pieces before adding new abstractions:
 
-- Agent/planner: `server/services/agent_loop/` (main tool-calling loop), `server/services/task_planner.py` (plans on the single-shot path), `server/services/agents/` (multi-agent Crew mode), `server/services/agent_tasks.py`
-- Tool router and permissions: `server/services/tool_registry.py`, `server/services/tool_runner/`, `server/services/permission_manager.py`, `server/services/audit_log.py`
+- Agent/planner: `server/services/agent_loop/` (main tool-calling loop), `server/services/agents/task_planner.py` (plans on the single-shot path), `server/services/agents/` (multi-agent Crew mode), `server/services/agents/agent_tasks.py`
+- Tool router and permissions: `server/services/tool_runner/tool_registry.py`, `server/services/tool_runner/`, `server/services/access/permission_manager.py`, `server/services/access/audit_log.py`
 - Memory: `server/services/memory_manager/`, `server/services/memory_graph/`, `server/mcp/server_memory.py`
 - Coding agent: `server/services/coding/`, `server/skills/coding-agent/`
 - GitHub: `server/services/github.py`, `server/mcp/server_github.py`
-- Taiga (local, self-hosted issue tracker): `server/services/taiga.py`, `server/mcp/server_taiga.py`, setup in `docs/taiga.md`
+- Taiga (local, self-hosted issue tracker): `server/services/work_integrations/taiga.py`, `server/mcp/server_taiga.py`, setup in `docs/taiga.md`
 - Google Workspace/Gmail/Drive/Calendar: `server/services/workspace_integrations/google.py`, `server/mcp/server_google.py`, `server/skills/workspace-suite/`
 - Microsoft 365: `server/services/workspace_integrations/microsoft.py`, `server/mcp/server_microsoft.py`
-- Slack channel ingestion/replies: `server/routers/channels.py`, `server/services/channel_bridge.py`
-- Luna's own browser (Playwright MCP client, own saved logins, runs headless): `server/services/luna_browser.py`, tools `luna_browser_*`
-- Laya (fast intent router and feeling reader, runs on any machine in its own env; heads on Hugging Face `Sehastrajit/luna-laya`): `server/services/laya.py`, `server/laya_service/serve.py`, `docs/laya.md`
+- Slack channel ingestion/replies: `server/routers/channels.py`, `server/services/channels/bridge.py`
+- Luna's own browser (Playwright MCP client, own saved logins, runs headless): `server/services/browser/luna_browser.py`, tools `luna_browser_*`
+- Laya (fast intent router and feeling reader, runs on any machine in its own env; heads on Hugging Face `Sehastrajit/luna-laya`): `server/runtime/laya/supervisor.py`, `server/runtime/laya/serve.py`, `docs/laya.md`
 - MCP servers: `server/mcp/`
 - Observability primitives: audit log, telemetry, health routes, and tool result verification.
 
@@ -111,7 +111,7 @@ Required credentials live in `.env`. Never commit `.env`.
 - Prefer MCP-compatible tool boundaries for external systems so Claude Desktop and Luna can share the same integrations.
 - Put provider-specific API code under `server/services/` or a clear provider subpackage.
 - Put HTTP routes under `server/routers/` only when the Luna app needs to expose UI or webhook endpoints.
-- Add tool definitions to `server/services/tool_registry.py` only for tools the Luna chat runtime should call directly.
+- Add tool definitions to `server/services/tool_runner/tool_registry.py` only for tools the Luna chat runtime should call directly.
 - Add MCP servers under `server/mcp/server_<provider>.py` when Claude Desktop should call the provider directly.
 - For OAuth providers, persist only the minimum needed token material and refresh through a service layer. Redact secrets in logs and user-facing errors.
 - Mark write actions as risky and route them through the existing confirmation/permission flow.

@@ -12,8 +12,8 @@ from tests.tools import _bootstrap  # noqa: F401
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from server.services import news_feed
-from server.services.news_feed import Story, news_category_request
+from server.apps.news import feed as news_feed
+from server.apps.news.feed import Story, news_category_request
 
 RSS = b"""<?xml version="1.0"?>
 <rss xmlns:media="http://search.yahoo.com/mrss/"><channel>
@@ -112,7 +112,7 @@ class AnswerTests(unittest.TestCase):
         self.assertIn("<!--luna-suggest:", text)
 
     def test_plain_text_surfaces_drop_cards_and_buttons(self) -> None:
-        from server.services.response_formatter import strip_cards
+        from server.services.conversation.response_formatter import strip_cards
         text = news_feed.render_answer("top", [story(1)], now=NOW)
         plain = strip_cards(text)
         self.assertNotIn("<!--", plain)
@@ -133,7 +133,7 @@ class RoutingTests(unittest.TestCase):
         self.assertIn("<!--luna-cards:", ctx.full_response)
 
     def test_news_api(self) -> None:
-        from server.routers.news import router
+        from server.apps.news.router import router
         app = FastAPI()
         app.include_router(router)
         with mock.patch.object(news_feed, "get_category", mock.AsyncMock(return_value=[story(1)])) as get:

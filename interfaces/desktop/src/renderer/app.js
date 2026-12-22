@@ -36,6 +36,7 @@ exploreInput?.addEventListener('keydown', e => {
 window.addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
     e.preventDefault()
+    if (window.lunaFocusAppsSearch?.()) return
     openExplore(searchInput?.value ?? '')
   }
   if (e.key === 'Escape' && !exploreOverlay?.classList.contains('is-hidden')) closeExplore()
@@ -44,37 +45,20 @@ window.addEventListener('keydown', e => {
 function openSettingsView() {
   window.lunaLeaveVoice?.()
   showView(viewSettings)
-  window.loadSettingsView?.()
+  return window.loadSettingsView?.()
 }
 // The side bar's pages (side-rail.js).
 window.lunaOpenExplore = () => openExplore()
 window.lunaOpenKnowledge = () => showView(viewKnowledge)
-window.lunaOpenApps = () => showView(viewApps)
+window.lunaOpenApps = () => {
+  showView(viewApps)
+  window.lunaRefreshApps?.()
+  window.lunaRefreshAppBadges?.()
+}
 window.lunaOpenSettings = openSettingsView
 window.lunaNewChat = () => startNewChat()
 // "Settings…" from the app menu or tray.
 window.electronAPI?.onShowSettings?.(openSettingsView)
-
-// App cards open their page (or sheet) right inside Luna.
-const openApp = {
-  budget: () => window.lunaOpenBudget?.(),
-  tasks: () => window.lunaOpenTasks?.(),
-  notes: () => window.lunaOpenNotes?.(),
-  remote: () => window.lunaOpenRemote?.(),
-  voice: () => window.lunaOpenVoiceOnly?.(),
-  deskspace: () => window.lunaOpenDeskspace?.(),
-  scanner: () => window.lunaOpenScanner?.(),
-  vision: () => window.lunaOpenVision?.(),
-  news: () => window.lunaOpenNews?.(),
-  library: () => window.lunaOpenLibrary?.(),
-}
-document.querySelectorAll('[data-open-app]').forEach(card => {
-  const open = () => openApp[card.dataset.openApp]?.()
-  card.addEventListener('click', open)
-  card.addEventListener('keydown', event => {
-    if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); open() }
-  })
-})
 
 // ── New chat ────────────────────────────────────────────────────────────────
 const conversation = document.getElementById('conversation')
@@ -90,7 +74,7 @@ function myDayEl(tag, className, text) {
   return el
 }
 
-document.getElementById('my-day-all')?.addEventListener('click', () => window.lunaOpenTasks())
+document.getElementById('my-day-all')?.addEventListener('click', () => window.lunaApps.openPage('tasks'))
 
 // The backend keeps one "active conversation" shared by every Luna surface
 // (desktop, CLI, voice). A message sent without an id is appended to it, and
@@ -886,8 +870,10 @@ async function initializeChat() {
     console.error('Could not initialize chat', error)
     startNewChat()
   }
-  // Land on the activity dashboard; the chat above is restored and waits behind it.
-  showDashboard()
+  // A launcher link from the companion app can open Apps directly.
+  const requestedView = new URLSearchParams(location.search).get('view')
+  if (requestedView === 'apps') window.lunaOpenApps()
+  else if (!window.lunaApps?.openPage(requestedView)) showDashboard()
 }
 
 initializeChat()
@@ -899,18 +885,12 @@ const viewKnowledge = document.getElementById('view-knowledge')
 const viewMood = document.getElementById('view-mood')
 const viewSettings = document.getElementById('view-settings')
 const viewLibrary = document.getElementById('view-library')
-const viewMeeting = document.getElementById('view-meeting')
-const viewNews = document.getElementById('view-news')
-const viewBudget = document.getElementById('view-budget')
 const viewApps = document.getElementById('view-apps')
-const viewTasks = document.getElementById('view-tasks')
-const viewNotes = document.getElementById('view-notes')
-const viewRemote = document.getElementById('view-remote')
 
 // Exactly one view is visible at a time — hiding only some of them left the
 // previous view stacked under the new one.
 function showView(target) {
-  ;[viewChat, viewDashboard, viewKnowledge, viewMood, viewSettings, viewLibrary, viewMeeting, viewNews, viewBudget, viewApps, viewTasks, viewNotes, viewRemote].forEach(view => {
+  ;[viewChat, viewDashboard, viewKnowledge, viewMood, viewSettings, viewLibrary, viewApps, ...document.querySelectorAll('[data-luna-app-view]')].forEach(view => {
     view?.classList.toggle('is-hidden', view !== target)
   })
 }
@@ -919,26 +899,7 @@ function showView(target) {
 window.lunaOpenMood = () => showView(viewMood)
 
 // App pages, opened from the Apps screen.
-window.lunaOpenBudget = () => {
-  showView(viewBudget)
-  window.loadBudgetView?.()
-}
-window.lunaOpenTasks = () => {
-  showView(viewTasks)
-  window.loadTasksView?.()
-}
-window.lunaOpenNotes = () => {
-  showView(viewNotes)
-  window.loadNotesView?.()
-}
-window.lunaOpenRemote = () => {
-  showView(viewRemote)
-  window.loadRemoteView?.()
-}
-window.lunaOpenNews = () => {
-  showView(viewNews)
-  window.loadNewsView?.()
-}
+window.lunaShowRegisteredApp = showView
 window.lunaOpenLibrary = () => {
   showView(viewLibrary)
   window.loadLibraryView?.()

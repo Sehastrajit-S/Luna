@@ -191,7 +191,7 @@ class QuietConversationTests(unittest.TestCase):
         self.db.add(Message(conversation_id=4, role="user", content="I just moved to a new flat in Denver",
                             created_at=datetime.utcnow() - timedelta(minutes=2)))              # still going
         self.db.commit()
-        from server.services import chat_background
+        from server.services.conversation import chat_background
         chat_background._quiet_backoff_until = 0.0
         chat_background._summarized_at.clear()
         self.cb = chat_background

@@ -15,14 +15,14 @@ LONG_REVIEW = "\n\n".join([
 
 class ResponseLengthTests(unittest.TestCase):
     def test_formatter_never_drops_paragraphs(self) -> None:
-        from server.services.response_formatter import format_luna_response
+        from server.services.conversation.response_formatter import format_luna_response
 
         out = format_luna_response(LONG_REVIEW)
         for paragraph in LONG_REVIEW.split("\n\n"):
             self.assertIn(paragraph, out)
 
     def test_long_unbroken_reply_keeps_every_sentence(self) -> None:
-        from server.services.response_formatter import format_luna_response
+        from server.services.conversation.response_formatter import format_luna_response
 
         text = " ".join(f"Sentence number {i} has a few words in it." for i in range(12))
         out = format_luna_response(text)

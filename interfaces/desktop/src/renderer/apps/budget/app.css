@@ -1,0 +1,97 @@
+/* ── Budget app ────────────────────────────────────────────────────────── */
+.budget { position: relative; z-index: 1; flex: 1; min-height: 0; overflow-y: auto; padding: 26px 32px 40px; }
+.budget > * { max-width: 980px; }
+.bud-month { display: flex; align-items: center; gap: 4px; padding: 4px; border-radius: var(--radius-full); background: #eeeef0; }
+.bud-month-btn { width: 32px; height: 32px; border-radius: 50%; font-size: 20px; line-height: 1; color: var(--ink); }
+.bud-month-btn:hover:not(:disabled) { background: #fff; }
+.bud-month-btn:disabled { opacity: .3; cursor: default; }
+.bud-month-label { min-width: 132px; text-align: center; font-size: 13px; font-weight: 700; }
+
+.bud-hero { display: flex; align-items: stretch; justify-content: space-between; gap: 24px; flex-wrap: wrap; margin-top: 22px; padding: 22px 24px; border-radius: var(--radius-lg); background: var(--ink); color: #fff; }
+.bud-hero-main { flex: 1 1 300px; min-width: 0; }
+.bud-hero-label { margin: 0; font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; opacity: .6; }
+.bud-hero-amount { margin: 6px 0 4px; font-size: 40px; font-weight: 800; letter-spacing: -.03em; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.bud-hero-amount.is-over { color: #ff8a80; }
+.bud-hero-sub { margin: 0; font-size: 13px; opacity: .7; }
+.bud-stats { display: grid; grid-template-columns: repeat(2, minmax(110px, 1fr)); gap: 14px 24px; align-content: center; }
+.bud-stat-label { display: block; font-size: 11px; opacity: .6; }
+.bud-stat strong { display: block; margin-top: 2px; font-size: 17px; font-variant-numeric: tabular-nums; }
+.bud-stat.is-over strong { color: #ff8a80; }
+
+.bud-bar { position: relative; height: 6px; margin-top: 10px; border-radius: 999px; background: #ececee; }
+.bud-bar-fill { display: block; height: 100%; border-radius: inherit; background: var(--ink); transition: width .3s ease; }
+.bud-bar-fill.is-over { background: #c4352b; }
+.bud-hero-bar { height: 8px; margin-top: 16px; background: rgba(255,255,255,.18); }
+.bud-hero-bar .bud-bar-fill { background: #fff; }
+.bud-hero-bar .bud-bar-fill.is-over { background: #ff8a80; }
+.bud-bar-pace { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; border-radius: 2px; background: rgba(255,255,255,.75); }
+
+.bud-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.bud-receipt { overflow: hidden; }
+.bud-receipt-file { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 100px; cursor: pointer; z-index: 1; }
+
+.bud-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 14px; margin-top: 18px; }
+.bud-card { min-width: 0; padding: 18px; border: 1px solid var(--hairline); border-radius: 18px; background: rgba(255,255,255,.8); }
+.bud-txns-card { margin-top: 14px; }
+.bud-card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.bud-card-head h2 { margin: 0; font-size: 15px; letter-spacing: -.01em; }
+.bud-legend { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--ink-faint); }
+.bud-legend i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-left: 6px; }
+.bud-legend i.is-spent, .bud-trend-bar.is-spent { background: var(--ink); }
+.bud-legend i.is-income, .bud-trend-bar.is-income { background: #c9c9cf; }
+
+.bud-cats, .bud-txn-list { margin: 0; padding: 0; list-style: none; }
+.bud-cat { display: block; width: 100%; padding: 10px 6px; border-radius: 10px; text-align: left; color: var(--ink); }
+.bud-cat:hover:not(:disabled) { background: #f4f4f5; }
+.bud-cat:disabled { cursor: default; }
+.bud-cat-head { display: flex; align-items: center; gap: 10px; }
+.bud-cat .bud-bar { margin-left: 40px; }
+.bud-cat-name { flex: 1; min-width: 0; font-size: 13.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bud-cat-amount { font-size: 12.5px; color: var(--ink-soft); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bud-cat-amount.is-over { color: #c4352b; font-weight: 700; }
+.bud-icon { width: 30px; height: 30px; flex: 0 0 30px; display: flex; align-items: center; justify-content: center; border-radius: 9px; background: #f2f2f3; font-size: 15px; }
+.bud-icon.is-income { background: #e7f3ec; color: #1d7a46; font-weight: 800; }
+
+.bud-trend { display: flex; align-items: stretch; gap: 8px; height: 180px; padding-top: 6px; }
+.bud-trend-col { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; padding: 6px 2px 4px; border-radius: 10px; color: var(--ink-faint); }
+.bud-trend-col:hover { background: #f4f4f5; }
+.bud-trend-col.is-current { color: var(--ink); background: #f2f2f3; }
+.bud-trend-bars { flex: 1; display: flex; align-items: flex-end; justify-content: center; gap: 3px; }
+.bud-trend-bar { width: 38%; max-width: 16px; min-height: 2px; border-radius: 4px 4px 2px 2px; transition: height .3s ease; }
+.bud-trend-label { font-size: 11px; font-weight: 650; text-align: center; }
+
+.bud-search { width: 200px; padding: 7px 10px 7px 12px; }
+.bud-day { display: flex; justify-content: space-between; margin: 14px 4px 4px; font-size: 11.5px; font-weight: 700; color: var(--ink-faint); text-transform: uppercase; letter-spacing: .04em; }
+.bud-day:first-child { margin-top: 2px; }
+.bud-day-total { font-variant-numeric: tabular-nums; }
+.bud-txn { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 6px; border-radius: 10px; text-align: left; color: var(--ink); }
+.bud-txn:hover { background: #f4f4f5; }
+.bud-txn-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.bud-txn-title { font-size: 13.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bud-txn-meta { font-size: 11.5px; color: var(--ink-faint); }
+.bud-txn-amount { font-size: 13.5px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bud-txn-amount.is-income { color: #1d7a46; }
+.bud-empty { margin: 10px 4px; color: var(--ink-faint); font-size: 13px; }
+.bud-hero .bud-empty { color: rgba(255,255,255,.7); }
+
+.bud-input-amount { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.bud-icon-grid { display: flex; flex-wrap: wrap; gap: 6px; }
+.bud-icon-choice { width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 9px; background: #f2f2f3; color: inherit; font-size: 18px; cursor: pointer; }
+.bud-icon-choice[aria-pressed="true"] { background: var(--ink); color: #fff; }
+.bud-draft-note { margin: 0; font-size: 12px; color: var(--ink-faint); }
+
+@media (max-width: 760px) {
+
+  .budget { padding: 14px 14px calc(28px + env(safe-area-inset-bottom)); }
+  .bud-month { width: 100%; justify-content: space-between; }
+  .bud-hero { padding: 18px; gap: 18px; }
+  .bud-hero-amount { font-size: 34px; }
+  .bud-stats { width: 100%; }
+  .bud-actions { display: grid; grid-template-columns: 1fr 1fr; }
+  .bud-grid { grid-template-columns: minmax(0, 1fr); }
+  .bud-card { padding: 14px 12px; }
+  .bud-card-head { flex-wrap: wrap; }
+  .bud-search { display: flex; width: 100%; }
+  .bud-search input { font-size: 16px; }   /* below 16px iOS zooms on focus */
+  .bud-input-amount { font-size: 22px; }
+}

@@ -359,7 +359,7 @@
       <tbody>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`
   }
 
-  // ── My day: half-hour slots, what you were doing (server/services/day_log.py) ──
+  // ── My day: half-hour slots, what you were doing (server/services/activity/day_log.py) ──
   let day = null, dayAt = 0
   const TZ = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
   const DAY_KIND = [[/^(Bath|Shower|Bathroom|Brushing teeth)$/, 'trip'], [/^(Asleep|In bed)$/, 'sleep'],

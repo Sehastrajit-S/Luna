@@ -1,0 +1,73 @@
+/* ── Cooking card on the orb ─────────
+   Frosted card at the top; the orb moves down a little to make room. */
+.voice-only > .ck-card, .voice-only.has-sphere > .ck-card {
+  position: absolute; z-index: 4; top: calc(12px + env(safe-area-inset-top)); left: 50%; width: min(560px, calc(100% - 24px));
+  margin-left: calc(min(560px, calc(100% - 24px)) / -2); padding: 14px 14px 0; border-radius: 26px; overflow: hidden; color: #15171d;
+  background: linear-gradient(180deg, rgba(255,255,255,.74), rgba(255,255,255,.5)); border: 1px solid rgba(255,255,255,.88);
+  box-shadow: 0 14px 40px rgba(24,26,34,.14), inset 0 1px 0 #fff;
+  backdrop-filter: blur(26px) saturate(190%); -webkit-backdrop-filter: blur(26px) saturate(190%); }
+.voice-only > .ck-card[hidden] { display: none; }
+.ck-open { display: flex; flex-direction: column; gap: 3px; width: 100%; padding: 0 4px; text-align: left; color: inherit; }
+.ck-eyebrow { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 800; letter-spacing: .12em; color: #6b7080; }
+.ck-title { font-size: 15px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ck-step { font-size: 16px; line-height: 1.4; color: #2b2e37; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.ck-row { display: flex; align-items: center; gap: 8px; padding: 10px 0 12px; }
+.ck-btn { height: 40px; min-width: 40px; padding: 0 12px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  background: rgba(21,23,29,.07); color: #15171d; font-size: 14px; font-weight: 750; }
+.ck-btn:disabled { opacity: .35; }
+.ck-btn:active, .ck-timer:active { transform: scale(.95); }
+.ck-next { margin-left: auto; padding: 0 14px 0 18px; background: #15171d; color: #fff; }
+.ck-timer { height: 40px; padding: 0 14px; border-radius: 999px; display: inline-flex; align-items: center; gap: 6px; background: rgba(21,23,29,.07); color: #15171d; font-size: 14px; font-weight: 750; font-variant-numeric: tabular-nums; }
+.ck-timer.is-on { background: #dfe8ff; color: #2347a8; }
+.ck-timer.is-up, .rc-timer.is-up { background: #a32a3e; color: #fff; animation: vo-breathe 1s ease-in-out infinite; }
+.ck-spacer { flex: 1; }
+.ck-progress { display: block; height: 3px; margin: 0 -14px; background: rgba(21,23,29,.06); }
+.ck-progress s { display: block; height: 100%; background: #15171d; border-radius: 0 3px 3px 0; transition: width .3s ease; }
+
+/* Recipes app */
+.rc-now { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 8px; padding: 16px; border-radius: 22px; background: #15171d; color: #fff; }
+.rc-now .vop-eyebrow { display: flex; align-items: center; gap: 6px; color: #9aa0ae; }
+.rc-now b { font-size: 19px; } .rc-now > span { font-size: 14px; line-height: 1.4; color: #c6cad4; }
+.rc-now .ck-progress { margin: 6px 0 4px; background: rgba(255,255,255,.14); border-radius: 3px; }
+.rc-now .ck-progress s { background: #fff; }
+.rc-now .jx-btn { align-self: flex-start; background: #fff; color: #15171d; }
+.rc-list { display: flex; flex-direction: column; gap: 8px; }
+.ct-pill.rc-cooking { background: #dfe8ff; color: #2347a8; }
+.ct-pill.rc-done { background: #def5e6; color: #1d6b3c; }
+.rc-row { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 18px;
+  background: #fff; color: #15171d; text-align: left; box-shadow: 0 1px 2px rgba(20,22,30,.06); }
+.rc-row:active { transform: scale(.99); }
+.rc-pending { margin-bottom: 8px; }
+.rc-ic, .rc-thumb { width: 48px; height: 48px; border-radius: 14px; }
+.rc-ic { display: flex; align-items: center; justify-content: center; background: #eef0f3; color: #4d5260; }
+.rc-thumb { object-fit: cover; background: #eef0f3; }
+.rc-head { margin: 0 0 14px; }
+.rc-hero { width: 100%; height: 180px; object-fit: cover; border-radius: 22px; margin-bottom: 14px; background: #eef0f3; }
+.rc-head h2 { margin: 0 0 6px; font-size: 26px; font-weight: 800; letter-spacing: -.02em; line-height: 1.15; }
+.rc-head .hud-facts { margin: 0 0 8px; }
+.rc-src { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 700; color: #2347a8; text-decoration: none; }
+.rc-src .ic-star { color: #c9a227; }
+.rc-src.is-luna { color: #8a5a00; font-weight: 650; }
+.rc-ings ul, .rc-alts ul { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.rc-ing { display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: 7px 2px; text-align: left; font-size: 14.5px; line-height: 1.35; color: #1d2028; }
+.rc-ing.is-done > span:last-child { color: #8a8f9c; text-decoration: line-through; }
+.rc-box { flex: none; width: 20px; height: 20px; border-radius: 6px; border: 1.8px solid #b6bbc6; display: flex; align-items: center; justify-content: center; color: #fff; margin-top: 1px; }
+.rc-ing.is-done .rc-box { background: #1d8a4b; border-color: #1d8a4b; }
+.rc-steps { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.rc-step { border-radius: 18px; background: rgba(255,255,255,.6); }
+.rc-step-main { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 10px; width: 100%; padding: 12px 14px; text-align: left; color: #1d2028; font-size: 15px; line-height: 1.45; }
+.rc-num { width: 26px; height: 26px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: #eef0f3; font-size: 12.5px; font-weight: 800; color: #4d5260; }
+.rc-step-text em { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; font-style: normal; font-size: 12px; font-weight: 750; padding: 1px 8px; border-radius: 999px; background: #eef0f3; color: #4d5260; vertical-align: 1px; }
+.rc-step.is-done .rc-step-main { color: #8a8f9c; }
+.rc-step.is-done .rc-num { background: #def5e6; color: #1d8a4b; }
+.rc-step.is-current { background: #15171d; box-shadow: 0 10px 28px rgba(21,23,29,.22); }
+.rc-step.is-current .rc-step-main { color: #fff; font-size: 16.5px; }
+.rc-step.is-current .rc-num { background: #fff; color: #15171d; }
+.rc-step.is-current .rc-step-text em { background: rgba(255,255,255,.14); color: #fff; }
+.rc-ctl { display: flex; align-items: center; gap: 8px; padding: 0 14px 14px 52px; flex-wrap: wrap; }
+.rc-ctl .jx-btn.is-quiet { background: rgba(255,255,255,.12); color: #fff; }
+.rc-ctl .jx-btn:not(.is-quiet) { margin-left: auto; background: #fff; color: #15171d; }
+.rc-ctl .rc-timer.is-on { background: #dfe8ff; color: #2347a8; font-variant-numeric: tabular-nums; }
+.rc-alts { margin-top: 16px; }
+.rc-alts li button { display: flex; flex-direction: column; gap: 1px; width: 100%; padding: 8px 2px; text-align: left; color: #1d2028; }
+.rc-alts li button b { font-size: 14px; } .rc-alts li button span { font-size: 12.5px; color: #6b7080; }

@@ -1,4 +1,4 @@
-"""\"What devices can you see?\" (server/services/known_devices.py), the PC's device list, and emojis left out of speech."""
+"""\"What devices can you see?\" (server/services/perception/known_devices.py), the PC's device list, and emojis left out of speech."""
 import importlib.util
 import sys
 import unittest
@@ -7,7 +7,9 @@ from unittest import mock
 
 from tests.tools import _bootstrap  # noqa: F401
 
-from server.services import dataset_recorder, known_devices, pc_control
+from server.services.training import dataset_recorder
+from server.services.perception import known_devices
+from server.services.system_controls import pc_control
 
 ROOT = Path(__file__).resolve().parents[2]
 DEVICES = [{"name": "DESK", "os": "windows", "online": True, "self": True}, {"name": "iphone181", "os": "iOS", "online": True},
@@ -28,8 +30,8 @@ class AnswerTests(unittest.TestCase):
     def setUp(self) -> None:
         self.spotify = mock.MagicMock(is_connected=True)
         self.spotify._client.return_value.devices.return_value = {"devices": [{"name": "Fire TV"}]}
-        for p in (mock.patch.object(dataset_recorder, "_pc", None), mock.patch("server.services.spotify.spotify_service", self.spotify),
-                  mock.patch("server.services.away_mode._camera_on", return_value=False), mock.patch.object(pc_control, "screens", [{"name": "LG"}])):
+        for p in (mock.patch.object(dataset_recorder, "_pc", None), mock.patch("server.plugins.spotify.client.spotify_service", self.spotify),
+                  mock.patch("server.services.away.mode._camera_on", return_value=False), mock.patch.object(pc_control, "screens", [{"name": "LG"}])):
             p.start()
             self.addCleanup(p.stop)
 

@@ -32,7 +32,9 @@ Luna's searchable store of things the user keeps: notes, documents, web pages, p
 - `POST /search` and `POST /embed`.
 - `GET /graph`: documents as nodes, linked to their 3 most similar documents (similarity ≥ 0.55, using each document's mean passage vector). Documents without vectors are chained within their shelf.
 
-## UI: the Library app on the orb's right page (`renderer/orb-pages.js`)
+## Library UI
+
+The [Library app](../interfaces/desktop/src/renderer/apps/library/) renders the Knowledge base and its reader. The [orb shell](../interfaces/desktop/src/renderer/orb-pages.js) mounts its sheet.
 - **Default view:** the constellation fills the screen, with the input bar below.
   - Everything drawn is real data; there are no decorative points.
   - **You (innermost core):** one warm point per active memory (Luna's `facts`), from `/graph` `facts`.

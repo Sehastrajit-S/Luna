@@ -19,7 +19,7 @@ def _db():
     from sqlalchemy.pool import StaticPool
 
     from server.models.database import Base
-    from server.services import activity_tracker  # noqa: F401  (registers the activities table)
+    from server.services.activity import activity_tracker  # noqa: F401  (registers the activities table)
 
     engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
     Base.metadata.create_all(engine)
@@ -43,14 +43,14 @@ def _memory(db):
 
 class _Base(unittest.TestCase):
     def setUp(self) -> None:
-        from server.services import activity_tracker
+        from server.services.activity import activity_tracker
 
         activity_tracker._pc_pending.clear()
-        self.room = mock.patch("server.services.activity_tracker._room_state", return_value={})
+        self.room = mock.patch("server.services.activity.activity_tracker._room_state", return_value={})
         self.room.start()
-        self.no_pc = mock.patch("server.services.dataset_recorder.pc_state", return_value=None)
+        self.no_pc = mock.patch("server.services.training.dataset_recorder.pc_state", return_value=None)
         self.no_pc.start()
-        self.tz = mock.patch("server.services.geo.user_tz", return_value=PHOENIX)
+        self.tz = mock.patch("server.services.location.geo.user_tz", return_value=PHOENIX)
         self.tz.start()
         self.no_check = mock.patch("server.services.memory_manager.manager.MemoryManager._bg_llm_contradiction_check",
                                    new=mock.AsyncMock())
@@ -69,7 +69,7 @@ class EventBoundaryTests(_Base):
     """Idea 1: the PC ends (and starts) what you're watching."""
 
     def _watching(self, started: datetime, **kw):
-        from server.services.activity_tracker import Activity
+        from server.services.activity.activity_tracker import Activity
 
         act = Activity(title="Watching Dune: Part Two on Netflix", status="in_progress", category="entertainment",
                        started_at=started, last_updated=started, **kw)
@@ -78,7 +78,7 @@ class EventBoundaryTests(_Base):
         return act
 
     def test_netflix_closed_ends_the_movie_when_it_was_last_seen(self) -> None:
-        from server.services.activity_tracker import ActivityTracker
+        from server.services.activity.activity_tracker import ActivityTracker
 
         t0 = datetime(2026, 12, 6, 2, 0)                       # 7 pm in Phoenix
         act = self._watching(t0)
@@ -93,19 +93,19 @@ class EventBoundaryTests(_Base):
         self.assertEqual(act.completed_at, t0 + timedelta(hours=2))
 
     def test_a_long_movie_on_screen_outlives_the_timer(self) -> None:
-        from server.services.activity_tracker import ActivityTracker
+        from server.services.activity.activity_tracker import ActivityTracker
 
         t0 = datetime(2026, 12, 6, 2, 0)
         act = self._watching(t0)
         tracker = ActivityTracker(self.db)
         tracker.sync_pc({**NETFLIX, "idle_seconds": 14000}, t0 + timedelta(hours=3, minutes=50))
-        with mock.patch("server.services.activity_tracker.datetime") as dt:
+        with mock.patch("server.services.activity.activity_tracker.datetime") as dt:
             dt.utcnow.return_value = t0 + timedelta(hours=3, minutes=55)
             current = tracker.get_current_activities()
         self.assertIn(act.id, [a.id for a in current])          # past the 3 h entertainment limit, still on screen
 
     def test_the_pc_doesnt_end_what_it_never_showed_or_while_nobody_is_at_it(self) -> None:
-        from server.services.activity_tracker import ActivityTracker
+        from server.services.activity.activity_tracker import ActivityTracker
 
         t0 = datetime(2026, 12, 6, 2, 0)
         tv = self._watching(t0)                                    # a movie on the TV: never on the PC
@@ -119,7 +119,7 @@ class EventBoundaryTests(_Base):
         self.assertEqual(tv.status, "in_progress")
 
     def test_a_video_in_front_for_five_minutes_starts_an_activity(self) -> None:
-        from server.services.activity_tracker import PC_ACTIVITY_MARKER, Activity, ActivityTracker
+        from server.services.activity.activity_tracker import PC_ACTIVITY_MARKER, Activity, ActivityTracker
 
         t0 = datetime(2026, 12, 6, 2, 0)
         tracker = ActivityTracker(self.db)
@@ -131,24 +131,24 @@ class EventBoundaryTests(_Base):
         self.assertEqual((act.title, act.description, act.started_at), ("Watching Dune: Part Two", PC_ACTIVITY_MARKER, t0))
 
     def test_midnight_is_the_users_not_utcs(self) -> None:
-        from server.services.activity_tracker import ActivityTracker
+        from server.services.activity.activity_tracker import ActivityTracker
 
         started = datetime(2026, 12, 6, 23, 30)                    # 4:30 pm in Phoenix
         act = self._watching(started)
-        with mock.patch("server.services.activity_tracker.datetime") as dt:
+        with mock.patch("server.services.activity.activity_tracker.datetime") as dt:
             dt.utcnow.return_value = datetime(2026, 12, 7, 0, 10)  # 5:10 pm in Phoenix, the next day in UTC
             current = ActivityTracker(self.db).get_current_activities()
         self.assertIn(act.id, [a.id for a in current])
 
     def test_timer_end_uses_the_usual_length(self) -> None:
-        from server.services.activity_tracker import Activity, ActivityTracker
+        from server.services.activity.activity_tracker import Activity, ActivityTracker
 
         t0 = datetime(2026, 12, 6, 2, 0)
         meal = Activity(title="Eating pasta for dinner", status="in_progress", category="meal", started_at=t0,
                         last_updated=t0, estimated_duration_minutes=40)
         self.db.add(meal)
         self.db.commit()
-        with mock.patch("server.services.activity_tracker.datetime") as dt:
+        with mock.patch("server.services.activity.activity_tracker.datetime") as dt:
             dt.utcnow.return_value = t0 + timedelta(hours=2)
             ActivityTracker(self.db).get_current_activities()
         self.assertEqual((meal.status, meal.completed_at), ("done", t0 + timedelta(minutes=40)))
@@ -158,20 +158,20 @@ class WhoDidItTests(_Base):
     """Idea 5: someone else's activity is not yours."""
 
     def test_someone_elses_activity_is_not_tracked(self) -> None:
-        from server.services.activity_tracker import Activity, ActivityTracker
+        from server.services.activity.activity_tracker import Activity, ActivityTracker
 
         reply = '{"title": "Watching the football game", "status": "in_progress", "category": "entertainment", "who": "other"}'
-        with mock.patch("server.services.activity_tracker.ollama.complete", new=mock.AsyncMock(return_value=reply)):
+        with mock.patch("server.services.activity.activity_tracker.ollama.complete", new=mock.AsyncMock(return_value=reply)):
             got = asyncio.run(ActivityTracker(self.db).process_message("my roommate is watching the game", 1))
         self.assertIsNone(got)
         self.assertEqual(self.db.query(Activity).count(), 0)
 
     def test_the_users_own_activity_keeps_its_usual_length(self) -> None:
-        from server.services.activity_tracker import ActivityTracker
+        from server.services.activity.activity_tracker import ActivityTracker
 
         reply = ('{"title": "Pizza delivery", "status": "in_progress", "category": "meal", "who": "user", '
                  '"estimated_duration_minutes": 35}')
-        with mock.patch("server.services.activity_tracker.ollama.complete", new=mock.AsyncMock(return_value=reply)):
+        with mock.patch("server.services.activity.activity_tracker.ollama.complete", new=mock.AsyncMock(return_value=reply)):
             got = asyncio.run(ActivityTracker(self.db).process_message("ordered a pizza, 35 minutes", 1))
         self.assertEqual((got.title, got.estimated_duration_minutes), ("Pizza delivery", 35))
 
@@ -231,7 +231,7 @@ class ConsolidationTests(_Base):
         llm.assert_not_awaited()
 
     def test_yesterday_is_kept_as_one_episode(self) -> None:
-        from server.services.activity_tracker import Activity
+        from server.services.activity.activity_tracker import Activity
 
         memory, collection = _memory(self.db)
         # Phoenix day 2026-12-05 = 07:00 UTC on the 5th to 07:00 UTC on the 6th.

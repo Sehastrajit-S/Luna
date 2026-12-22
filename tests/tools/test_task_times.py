@@ -87,7 +87,7 @@ class ConfirmationTests(unittest.TestCase):
         self.assertEqual(ctx.full_response, "Done! [TASK:x|2026-09-24T10:00:00|low]")
 
     def test_utc_helpers_round_trip(self) -> None:
-        from server.services.time_utils import to_utc_naive, utc_naive_to_local
+        from server.core.time_utils import to_utc_naive, utc_naive_to_local
 
         local = datetime(2026, 9, 23, 22, 0)
         self.assertEqual(utc_naive_to_local(to_utc_naive(local)), local)

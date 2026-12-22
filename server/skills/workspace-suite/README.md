@@ -43,7 +43,7 @@ microsoft_workspace_tenant_id=common
 microsoft_workspace_refresh_token=
 ```
 
-See [`interfaces/google-workspace/`](../../integrations/google-workspace/) and [`interfaces/office/`](../../integrations/office/) for platform-specific add-ons.
+See [Google Workspace](../../../external_apps/google-workspace/) and [Office](../../../external_apps/office/) for platform-specific add-ons.
 
 ## Files
 

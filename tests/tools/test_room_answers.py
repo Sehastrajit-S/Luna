@@ -1,4 +1,4 @@
-"""Room answers from the camera memory: the chat tools and the instant answers (server/services/room_answers.py)."""
+"""Room answers from the camera memory: the chat tools and the instant answers (server/services/perception/room_answers.py)."""
 import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
@@ -10,7 +10,7 @@ from tests.tools import _bootstrap  # noqa: F401
 
 class RoomAnswerTests(unittest.TestCase):
     def setUp(self) -> None:
-        from server.services import presence, scene_memory
+        from server.services.perception import presence, scene_memory
 
         self.m = scene_memory
         self.dir = tempfile.TemporaryDirectory()
@@ -31,7 +31,7 @@ class RoomAnswerTests(unittest.TestCase):
                              scene_memory._PATH)
 
     def test_where_is(self) -> None:
-        from server.services.room_answers import where_is
+        from server.services.perception.room_answers import where_is
 
         text = where_is("my keys")
         self.assertTrue(text.startswith("The key: "), text)
@@ -39,7 +39,7 @@ class RoomAnswerTests(unittest.TestCase):
         self.assertEqual(where_is("passport"), "I haven't seen a passport on the camera.")
 
     def test_what_changed_and_near(self) -> None:
-        from server.services.room_answers import what_changed, whats_near
+        from server.services.perception.room_answers import what_changed, whats_near
 
         changed = what_changed(60)
         self.assertIn("the key moved from", changed.lower())
@@ -47,7 +47,7 @@ class RoomAnswerTests(unittest.TestCase):
         self.assertIn("lamp", whats_near("keys"))
 
     def test_inventory_now_usual_and_earlier(self) -> None:
-        from server.services import room_answers
+        from server.services.perception import room_answers
 
         objects = [
             {"id": "a", "label": "bed", "seen": 466, "minutes_ago": 300},
@@ -68,7 +68,7 @@ class RoomAnswerTests(unittest.TestCase):
         self.assertNotIn("exercise bike", text)
 
     def test_inventory_questions(self) -> None:
-        from server.services import room_answers
+        from server.services.perception import room_answers
 
         with mock.patch.object(room_answers, "inventory", return_value="LIST"):
             for q in ["list everything in my room", "what's in my room?", "what do I have in my room",
@@ -77,7 +77,7 @@ class RoomAnswerTests(unittest.TestCase):
             self.assertIsNone(room_answers.fast_answer("what's in the news"))
 
     def test_instant_answers(self) -> None:
-        from server.services.room_answers import fast_answer
+        from server.services.perception.room_answers import fast_answer
 
         self.assertIn("The key:", fast_answer("Where are my keys?"))
         self.assertIn("The key:", fast_answer("Luna, where did I leave my keys"))
@@ -89,8 +89,8 @@ class RoomAnswerTests(unittest.TestCase):
         self.assertIsNone(fast_answer("how long have I been here"))     # no presence recorded: nothing to say
 
     def test_time_here(self) -> None:
-        from server.services import presence
-        from server.services.room_answers import fast_answer
+        from server.services.perception import presence
+        from server.services.perception.room_answers import fast_answer
 
         presence.record("arrive", self.now - timedelta(minutes=75), presence._PATH)
         self.assertEqual(fast_answer("how long have I been here?"), "You've been here 1 hour 15 minutes.")

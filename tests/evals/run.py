@@ -34,7 +34,7 @@ SUITES = {"scenarios": "scenarios.py", "deep": "deep_thread.py", "long": "long_c
 # Run on an empty database instead of a copy of the real one: the suite plants its own made-up facts and moves
 # the clock, and the real memories would only blur what it measures. Not part of "all".
 FRESH_SUITES = {"life": "memory_life.py", "week": "week.py", "week2": "week2.py"}
-# Suites that run the backend on a simulated clock (server/services/eval_clock.py), starting here.
+# Suites that run the backend on a simulated clock (server/services/training/eval_clock.py), starting here.
 CLOCK_SUITES = {"week": "2026-12-14T07:00:00-07:00",     # a Monday, 7 am in Phoenix
                 "week2": "2026-12-21T07:00:00-07:00"}    # the next Monday (Christmas week)
 # A fresh backend acts as nobody: no mail, chat channels or repos of the real user, whatever .env holds.

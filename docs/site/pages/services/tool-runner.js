@@ -33,7 +33,8 @@ export default function ToolRunnerService() {
           <thead><tr><th>Module</th><th>Contents</th></tr></thead>
           <tbody>
             <tr><td><code>tool_runner/parser.py</code></td><td><code>parse_tool_call_json()</code>, <code>strip_tool_call_json()</code>, <code>_scan_json_object()</code>.</td></tr>
-            <tr><td><code>tool_runner/executor.py</code></td><td><code>execute_tool_call()</code> — dispatches 30+ tools.</td></tr>
+            <tr><td><code>tool_runner/executor.py</code></td><td>Resolves tool names, enforces read-only turns, and records execution telemetry.</td></tr>
+            <tr><td><code>tool_runner/handlers/</code></td><td>Implements tools in modules grouped by feature.</td></tr>
             <tr><td><code>tool_runner/verifier.py</code></td><td><code>verify_tool_result()</code> — validates tool output.</td></tr>
           </tbody>
         </table>

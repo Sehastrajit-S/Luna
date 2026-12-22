@@ -102,7 +102,7 @@ class ProfileTests(unittest.TestCase):
 class JournalTests(unittest.TestCase):
     def setUp(self):
         from server.models.database import CalendarEvent, Conversation, Fact, Message, Task
-        from server.services.activity_tracker import SPOTIFY_ACTIVITY_MARKER, Activity
+        from server.services.activity.activity_tracker import SPOTIFY_ACTIVITY_MARKER, Activity
         from server.services.knowledge import store
         self.tmp = tempfile.TemporaryDirectory()
         store.use_path(Path(self.tmp.name) / "knowledge.db")
@@ -137,12 +137,12 @@ class JournalTests(unittest.TestCase):
             Fact(category="preference", content="User likes jazz", is_active=False, created_at=_utc(d, 9, 20)),
         ])
         db.commit()
-        self.tz = mock.patch("server.services.journal._tz", return_value=TZ)
+        self.tz = mock.patch("server.services.memory_manager.journal._tz", return_value=TZ)
         self.tz.start()
         self.addCleanup(self.tz.stop)
 
     def test_a_day_entry(self):
-        from server.services.journal import compose_day, entry_text
+        from server.services.memory_manager.journal import compose_day, entry_text
         with mock.patch("server.services.hud.recipes._load", return_value=[
                 {"title": "Butter Chicken", "updated": _utc(self.day, 19, 30).replace(tzinfo=timezone.utc).timestamp(),
                  "cooked": True}]):
@@ -166,7 +166,7 @@ class JournalTests(unittest.TestCase):
         self.assertIsNone(compose_day(self.db, self.day - timedelta(days=30)))
 
     def test_written_to_the_journal_shelf_once_and_read_back(self):
-        from server.services import journal
+        from server.services.memory_manager import journal
         from server.services.knowledge import store
         with mock.patch("server.services.knowledge.ingest._kick"), mock.patch("server.services.hud.recipes._load", return_value=[]):
             first = journal.write_journal(self.db, today=date(2026, 12, 14))      # Monday
@@ -188,7 +188,7 @@ class JournalTests(unittest.TestCase):
             self.assertEqual(journal.journal_block(self.db, "play some music on Saturday", today=date(2026, 12, 15)), "")
 
     def test_which_days_a_question_means(self):
-        from server.services.journal import referenced
+        from server.services.memory_manager.journal import referenced
         today = date(2026, 12, 15)                                 # Tuesday
         self.assertEqual(referenced("what did I do yesterday", today), ([date(2026, 12, 14)], []))
         self.assertEqual(referenced("what did I eat on Saturday", today)[0], [date(2026, 12, 12)])

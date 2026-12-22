@@ -8,7 +8,7 @@ Path: `server/`
 
 - `main.py`: FastAPI app setup, middleware, and router registration only.
 - `routers/`: HTTP API routes. Routers should stay thin and delegate business logic to services.
-- `services/`: feature logic, external providers, local model calls, background work, and integrations.
+- [`services/`](../server/services/README.md) groups shared backend behavior by feature.
 - `models/`: database models and request/response schemas.
 
 Dashboard provider modules live in `server/services/dashboard/`:
@@ -66,7 +66,7 @@ Prefer small PRs scoped to one feature area:
 - UI-only change: affected component folder only.
 - Desktop-only change: `electron/` only.
 - Model/provider change: `server/services/llm/` and `.env.example`.
-- Runtime/background process change: one package under `server/processes/`.
+- Runtime/background process change: one package under `server/runtime/processes/`.
 
 Avoid placing provider logic inside routers or React components. Routers should compose services; components should render state and call API helpers.
 

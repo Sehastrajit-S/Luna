@@ -243,7 +243,8 @@ def add_document(*, shelf_id: str, title: str, sections: list[tuple[str, str]], 
         file_name = None
         if file_bytes:
             FILES_DIR.mkdir(parents=True, exist_ok=True)
-            file_name = f"{doc_id}{file_ext.lower() if re.fullmatch(r'\.[a-zA-Z0-9]{1,6}', file_ext or '') else ''}"
+            suffix = file_ext.lower() if re.fullmatch(r"\.[a-zA-Z0-9]{1,6}", file_ext or "") else ""
+            file_name = f"{doc_id}{suffix}"
             (FILES_DIR / file_name).write_bytes(file_bytes)
         passages = []
         for label, text in sections:

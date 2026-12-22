@@ -9,8 +9,8 @@ from tests.tools import _bootstrap  # noqa: F401
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from server.routers import tasks as tasks_router
-from server.services import google_tasks
+from server.apps.tasks import router as tasks_router
+from server.apps.tasks import google_tasks
 from server.services.workspace_integrations.base import WorkspaceIntegrationError
 
 

@@ -29,7 +29,7 @@ def _raise_in_luna(src: str, name: str = "boom"):
 
 class _Base(unittest.TestCase):
     def setUp(self):
-        from server.services import self_health
+        from server.services.diagnostics import self_health
         self.sh = self_health
         self.tmp = tempfile.TemporaryDirectory()
         self_health.reset_for_tests(Path(self.tmp.name) / "sh.db")
@@ -47,7 +47,7 @@ class _Base(unittest.TestCase):
 
 class ClassifyTests(unittest.TestCase):
     def test_outside_causes_go_to_the_user(self):
-        from server.services.self_health import classify
+        from server.services.diagnostics.self_health import classify
         cases = {
             ("HTTPStatusError", "Server error '502 Bad Gateway' for url 'http://127.0.0.1:11434/api/chat'"): "Ollama",
             ("RuntimeError", "Google sign-in has expired or was revoked"): "sign-in",
@@ -62,7 +62,7 @@ class ClassifyTests(unittest.TestCase):
             self.assertIn(advice, text, msg)
 
     def test_programming_errors_are_code(self):
-        from server.services.self_health import classify
+        from server.services.diagnostics.self_health import classify
         self.assertEqual(classify("KeyError", "'region'", True)[0], "code")
         self.assertEqual(classify("AttributeError", "'NoneType' object has no attribute 'get'", False)[0], "code")
         self.assertEqual(classify("CustomError", "something odd", True)[0], "code")       # raised inside Luna
@@ -161,7 +161,7 @@ class HandlerTests(_Base):
 
     def test_library_and_own_loggers_are_ignored(self):
         self._log("chromadb.telemetry.product.posthog", logging.ERROR, "Failed to send telemetry event")
-        self._log("server.services.self_health", logging.ERROR, "reporting failed")
+        self._log("server.services.diagnostics.self_health", logging.ERROR, "reporting failed")
         self._log("luna.stderr", logging.ERROR, "some stderr line")
         self._log("server.services.x", logging.WARNING, "just a warning")
         self.assertEqual(self.sh.problems(), [])
@@ -174,7 +174,7 @@ class ExecutorHookTests(_Base):
         def broken(*a, **k):
             raise KeyError("region")
 
-        with mock.patch("server.services.data_analysis.analyze_data", side_effect=broken):
+        with mock.patch("server.services.research.data_analysis.analyze_data", side_effect=broken):
             out = asyncio.run(_execute_tool_call({"tool": "analyze_data", "args": {"file": "a.csv", "x": 1}}, None, 1))
         self.assertTrue(out.startswith("error:"))
         row = self.sh.problems()[0]
@@ -219,7 +219,7 @@ class ReportTests(_Base):
 
     def setUp(self):
         super().setUp()
-        from server.services import taiga
+        from server.services.work_integrations import taiga
         self.taiga = FakeTaiga()
         self.patches.append(mock.patch.multiple(taiga, **{n: getattr(self.taiga, n) for n in (
             "is_configured", "create_issue", "open_items", "get_item", "add_comment", "set_status", "update_issue")}))
@@ -314,7 +314,7 @@ class ReportTests(_Base):
     def test_nothing_happens_without_taiga(self):
         self._code_bug()
         with mock.patch.object(self.taiga, "is_configured", return_value=False), \
-                mock.patch("server.services.taiga.is_configured", return_value=False):
+                mock.patch("server.services.work_integrations.taiga.is_configured", return_value=False):
             self.assertEqual(self._report(), {"filed": 0, "updated": 0, "settled": 0})
 
 

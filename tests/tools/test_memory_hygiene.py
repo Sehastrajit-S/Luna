@@ -24,20 +24,20 @@ def _sessions():
 
 class NameTests(unittest.TestCase):
     def test_a_name_counts_only_when_the_user_says_it_is_theirs(self):
-        from server.services.fact_extractor import names_self
+        from server.services.memory_manager.fact_extractor import names_self
         for said in ("my name is Alex", "I'm Alex", "call me Alex", "hi, this is Alex", "My name's Alex"):
             self.assertTrue(names_self("Alex", said), said)
         for said in ("Candace", "can you text Candace", "Candace is coming over", "I'm tired"):
             self.assertFalse(names_self("Candace", said), said)
 
     def test_name_lookup_ignores_a_bare_name(self):
-        from server.services import fact_extractor
+        from server.services.memory_manager import fact_extractor
         convo = "User: Candace\nLuna: Nearest coffee: Dutch Bros."
         with mock.patch.object(fact_extractor.ollama, "complete", new=mock.AsyncMock(return_value="Candace")):
             self.assertIsNone(asyncio.run(fact_extractor.extract_user_name(convo)))
 
     def test_extractor_drops_a_name_fact_the_user_did_not_give(self):
-        from server.services import fact_extractor
+        from server.services.memory_manager import fact_extractor
         reply = ('[{"category": "personal", "content": "User\'s name is Candace", "quote": "Candace", '
                  '"confidence": 0.9, "importance": 0.95, "memory_type": "long"},'
                  ' {"category": "preference", "content": "User wants white noise to sleep", '

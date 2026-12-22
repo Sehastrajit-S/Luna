@@ -745,7 +745,7 @@
 
   // Voice is the landing page: on screen from the first moment, listening once Luna has loaded. A refresh in
   // Visual intelligence goes back there instead (vision.js), and closing it comes here.
-  if (!sessionStorage.getItem('luna.vision.open')) {
+if (!sessionStorage.getItem('luna.vision.open') && new URLSearchParams(location.search).get('view') !== 'apps') {
     root.hidden = true
     const before = opening
     // A new installation needs a model before it can answer. Let setup decide

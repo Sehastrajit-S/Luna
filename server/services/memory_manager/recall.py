@@ -87,7 +87,7 @@ def matching_journal(query: str, limit: int = 4) -> list[str]:
 def recall(db: Session, query: str, *, exclude_conversation_id: Optional[int] = None,
            days: Optional[int] = None) -> str:
     """Memories, journal entries and earlier conversations matching the query, each with where it came from."""
-    from server.services.session_state import search_past_conversations
+    from server.services.conversation.session_state import search_past_conversations
     parts = []
     facts = matching_facts(db, query)
     if facts:

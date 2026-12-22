@@ -12,7 +12,7 @@ from typing import Optional
 
 def _report() -> Optional[dict]:
     try:
-        from server.services import dataset_recorder
+        from server.services.training import dataset_recorder
 
         return dataset_recorder.pc_state()
     except Exception:

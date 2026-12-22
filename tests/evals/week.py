@@ -1,7 +1,7 @@
 """A week in the life: does Luna follow what the user does, day after day, from what it's told and what it senses?
 
 Seven simulated days (Monday 14 to Sunday 20 December 2026, Phoenix time) on a throwaway backend whose clock the
-harness moves (server/services/eval_clock.py, LUNA_EVAL_CLOCK). The user works in VS Code, takes a Teams call,
+harness moves (server/services/training/eval_clock.py, LUNA_EVAL_CLOCK). The user works in VS Code, takes a Teams call,
 orders lunch, games with alt-tabs, eats dinner while watching a movie, goes to the gym, leaves the house, and on
 Sunday asks Luna about the week. The harness plays the user and the world:
 

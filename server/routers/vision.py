@@ -12,13 +12,13 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 
 from server.config import DATA_DIR, settings
-from server.services import presence, scene_memory
-from server.services.body_state import tracker as body_tracker
-from server.services.faces import FacesError, facebook
-from server.services.audit_log import record_audit
-from server.services.object_tracks import tracker as object_tracker
-from server.services.vision_awareness import Nudge, Snapshot, awareness
-from server.services.vision_detect import VisionError, busy, detect, leads, looking, verify
+from server.services.perception import presence, scene_memory
+from server.services.activity.body_state import tracker as body_tracker
+from server.services.perception.faces import FacesError, facebook
+from server.services.access.audit_log import record_audit
+from server.services.perception.object_tracks import tracker as object_tracker
+from server.services.perception.vision_awareness import Nudge, Snapshot, awareness
+from server.services.perception.vision_detect import VisionError, busy, detect, leads, looking, verify
 from server.services.llm import targets as llm_targets
 
 router = APIRouter(prefix="/api/vision", tags=["vision"])
@@ -60,7 +60,7 @@ async def detect_objects(frame: UploadFile = File(...), camera: str = Form("", m
         return JSONResponse({"error": "That frame is too large.", "code": "too_large"}, status_code=413)
     if not leads(camera, claim):
         return {"busy": True, "leading": False, "objects": [], "elapsed_ms": 0}
-    from server.services import scene3d
+    from server.services.perception import scene3d
 
     if scene3d.remember_frame(data):          # at most every few seconds: grow the 3D map in the background
         asyncio.get_running_loop().run_in_executor(None, scene3d.observe, data)
@@ -89,7 +89,7 @@ async def detect_objects(frame: UploadFile = File(...), camera: str = Form("", m
     return result
 
 
-# ── Training-data recording (server/services/dataset_recorder.py) ─────────────
+# ── Training-data recording (server/services/training/dataset_recorder.py) ─────────────
 
 class DatasetStart(BaseModel):
     minutes: int = Field(60, ge=1, le=240)
@@ -98,7 +98,7 @@ class DatasetStart(BaseModel):
 @router.post("/dataset/start")
 async def dataset_start(body: DatasetStart):
     """Start recording training snapshots (the camera page sends one every ~10 s while this runs)."""
-    from server.services import dataset_recorder
+    from server.services.training import dataset_recorder
 
     result = await asyncio.to_thread(dataset_recorder.start, body.minutes)
     record_audit("vision.dataset_start", tool="vision", args={"minutes": body.minutes}, result=result.get("id", ""),
@@ -108,14 +108,14 @@ async def dataset_start(body: DatasetStart):
 
 @router.post("/dataset/stop")
 async def dataset_stop():
-    from server.services import dataset_recorder
+    from server.services.training import dataset_recorder
 
     return await asyncio.to_thread(dataset_recorder.stop)
 
 
 @router.get("/dataset")
 async def dataset_status():
-    from server.services import dataset_recorder
+    from server.services.training import dataset_recorder
 
     return await asyncio.to_thread(dataset_recorder.status)
 
@@ -125,11 +125,11 @@ def _dataset_context() -> dict:
     ctx: dict = {"presence": presence.status(), "body": {k: v for k, v in body_tracker.snapshot().items() if k != "history"},
                  "tracks": object_tracker.current(), "room_events": scene_memory.snapshot(events=5)["events"],
                  "local_time": datetime.now().astimezone().isoformat()}
-    from server.services import dataset_recorder
+    from server.services.training import dataset_recorder
 
     ctx["pc"] = dataset_recorder.pc_state()
     try:
-        from server.services.spotify import spotify_service
+        from server.plugins.spotify.client import spotify_service
 
         track = spotify_service.get_current()
         ctx["spotify"] = {k: track.get(k) for k in ("name", "artist", "is_playing")} if track else None
@@ -160,9 +160,12 @@ class PcReport(BaseModel):
 async def pc_report(report: PcReport):
     """The PC's foreground app, window title and idle time, from scripts/pc_activity_reporter.py on the PC.
     The reply carries commands for it to run ("do"), e.g. moving the music to the bathroom speaker."""
-    from server.services import away_plans, dataset_recorder, day_log, pc_control
+    from server.services.away import plans as away_plans
+    from server.services.training import dataset_recorder
+    from server.services.activity import day_log
+    from server.services.system_controls import pc_control
 
-    from server.services import away_mode
+    from server.services.away import mode as away_mode
 
     state = report.model_dump(exclude={"done", "screens"})
     dataset_recorder.report_pc(state)
@@ -186,7 +189,7 @@ async def pc_report(report: PcReport):
 def _sync_activities(state: dict) -> None:
     """What the PC shows ends (or starts) what Luna thinks you're doing: Netflix closed, the movie is over."""
     from server.models.database import SessionLocal
-    from server.services.activity_tracker import ActivityTracker, _room_state
+    from server.services.activity.activity_tracker import ActivityTracker, _room_state
 
     db = SessionLocal()
     try:
@@ -210,7 +213,7 @@ class ScreenCommand(BaseModel):
 @router.get("/pc/screens")
 async def pc_screens():
     """The PC's connected screens (name, position left/middle/right/main) and whether screens go off when you leave."""
-    from server.services import pc_control
+    from server.services.system_controls import pc_control
 
     return {"screens": pc_control.screens, **pc_control.prefs()}
 
@@ -219,7 +222,7 @@ async def pc_screens():
 async def pc_command(body: ScreenCommand):
     """A screen command in words ("put Chrome on the left monitor", "turn off the screens"), done on the PC.
     Returns what Luna would say; 400 when the words aren't a screen command."""
-    from server.services import pc_control
+    from server.services.system_controls import pc_control
 
     cmd = pc_control.parse(body.text)
     if not cmd:
@@ -233,7 +236,7 @@ async def my_day(tz: str = "UTC", date: Optional[str] = None):
     from datetime import date as Date
     from zoneinfo import ZoneInfoNotFoundError
 
-    from server.services import day_log
+    from server.services.activity import day_log
 
     try:
         day = Date.fromisoformat(date) if date else None
@@ -245,7 +248,7 @@ async def my_day(tz: str = "UTC", date: Optional[str] = None):
 @router.get("/pc")
 async def pc_now():
     """The PC's latest report (app, idle, on a call), or {"reporting": false} when the reporter isn't running."""
-    from server.services import dataset_recorder
+    from server.services.training import dataset_recorder
 
     state = dataset_recorder.pc_state()
     return {"reporting": True, **state} if state else {"reporting": False, "call": False}
@@ -256,7 +259,7 @@ async def dataset_snapshot(frame: UploadFile = File(...), meta: str = Form("{}")
                            clip: Optional[UploadFile] = File(None)):
     """One training snapshot: a full-quality frame plus what the page tracked since the last one, and the sound
     since then when sound recording is on (the page never sends sound during a call)."""
-    from server.services import dataset_recorder
+    from server.services.training import dataset_recorder
 
     if not dataset_recorder.active():
         return JSONResponse({"error": "No recording session is running.", "code": "not_recording"}, status_code=409)
@@ -340,7 +343,7 @@ class PresenceEvent(BaseModel):
 @router.get("/scene3d")
 async def scene_3d(fresh: bool = False):
     """The room in 3D for the Stats page: the latest frame lifted by depth, with remembered things placed in it."""
-    from server.services import scene3d
+    from server.services.perception import scene3d
 
     with _timed("scene3d"):
         return await asyncio.to_thread(scene3d.build, fresh)
@@ -349,7 +352,7 @@ async def scene_3d(fresh: bool = False):
 @router.post("/scene3d/reset")
 async def scene_3d_reset():
     """Start the 3D map over (after moving the camera to a new spot)."""
-    from server.services import scene3d
+    from server.services.perception import scene3d
 
     out = await asyncio.to_thread(scene3d.reset)
     record_audit("vision.map3d_reset", tool="vision", args={}, result="reset", risk="low", status="ok")
@@ -359,7 +362,7 @@ async def scene_3d_reset():
 @router.post("/away/exit")
 async def away_exit():
     """A click on the away clock: away mode ends; the clock shows the brief, then closes itself."""
-    from server.services import away_mode
+    from server.services.away import mode as away_mode
 
     return await asyncio.to_thread(away_mode.clicked)
 
@@ -367,9 +370,9 @@ async def away_exit():
 @router.post("/presence")
 async def presence_event(body: PresenceEvent):
     """The camera page saw the user arrive or leave."""
-    from server.services import away_plans
+    from server.services.away import plans as away_plans
 
-    from server.services import away_mode
+    from server.services.away import mode as away_mode
 
     status = await asyncio.to_thread(presence.record, body.event)
     await asyncio.to_thread(away_plans.after_presence, body.event, status)
@@ -385,7 +388,7 @@ class AwayHeard(BaseModel):
 async def away_heard(body: AwayHeard):
     """Something the camera page overheard (not said to Luna) that may be a trip: "gonna take a bath".
     Returns what Luna says back, or {"activity": null}."""
-    from server.services import away_plans
+    from server.services.away import plans as away_plans
 
     heard = await asyncio.to_thread(away_plans.note, body.text)
     return heard or {"activity": None}
@@ -397,7 +400,7 @@ async def presence_status():
     return presence.status()
 
 
-# ── Faces (server/services/faces.py) ──────────────────────────────────────────
+# ── Faces (server/services/perception/faces.py) ──────────────────────────────────────────
 
 _FACE_STATUS = {"bad_image": 400, "not_configured": 503, "not_found": 404, "bad_name": 400}
 
@@ -414,7 +417,7 @@ async def recognize_faces(frame: UploadFile = File(...)):
         return JSONResponse({"error": "No frame was sent.", "code": "bad_image"}, status_code=400)
     if len(data) > MAX_FRAME_BYTES:
         return JSONResponse({"error": "That frame is too large.", "code": "too_large"}, status_code=413)
-    from server.services import moment
+    from server.services.state_engine import moment
 
     moment.set_frame(data)                      # the latest view, for the live decision loop (memory only)
     try:
@@ -423,7 +426,7 @@ async def recognize_faces(frame: UploadFile = File(...)):
     except FacesError as e:
         return _face_error(e)
     if faces:
-        from server.services import away_mode
+        from server.services.away import mode as away_mode
 
         await asyncio.to_thread(away_mode.after_faces, [f.name for f in faces if f.name])
     return {"faces": [
@@ -473,7 +476,7 @@ async def forget_person(person_id: str):
     return {"ok": True}
 
 
-# ── Surroundings memory (server/services/scene_memory.py) ────────────────────
+# ── Surroundings memory (server/services/perception/scene_memory.py) ────────────────────
 
 class Interaction(BaseModel):
     kind: Literal["touch", "pick_up", "sit", "stand_up"]
@@ -521,7 +524,7 @@ async def pose_asset(path: str):
     return FileResponse(file, media_type=media_type, headers={"Cache-Control": "public, max-age=86400"})
 
 
-# ── Body: posture, time, sleep, hands on things (server/services/body_state.py) ─
+# ── Body: posture, time, sleep, hands on things (server/services/activity/body_state.py) ─
 
 class TrackedObject(BaseModel):
     label: str = Field(..., max_length=40)
@@ -546,10 +549,10 @@ async def body_sample(body: BodySample):
         if event["kind"] in ("touch", "sit"):
             await asyncio.to_thread(scene_memory.interaction, event["kind"], event["label"])
     if any(e["kind"] == "state" for e in result["events"]):
-        from server.services import away_plans
+        from server.services.away import plans as away_plans
 
         await asyncio.to_thread(away_plans.after_body, result["events"])
-        from server.services import away_mode
+        from server.services.away import mode as away_mode
 
         await asyncio.to_thread(away_mode.after_body, result["events"])
     return result
@@ -561,7 +564,7 @@ async def body_summary():
     return await asyncio.to_thread(body_tracker.summary)
 
 
-# ── Unprompted awareness (server/services/vision_awareness.py) ───────────────
+# ── Unprompted awareness (server/services/perception/vision_awareness.py) ───────────────
 
 class AwarenessPoll(BaseModel):
     leaving_said_at: Optional[datetime] = None   # when the user last said they were heading out
@@ -582,7 +585,7 @@ def _snapshot(leaving_said_at: datetime | None) -> Snapshot:
     scene = scene_memory.snapshot(events=20)
     media = None
     try:
-        from server.services.spotify import spotify_service
+        from server.plugins.spotify.client import spotify_service
 
         if spotify_service.is_connected:
             media = spotify_service.get_current()
@@ -612,7 +615,7 @@ def _away_fields(body_history: list[dict]) -> dict:
     """Away mode for the awareness rules: quiet at night, and the briefs (only built when about to be said)."""
     from datetime import timedelta
 
-    from server.services import away_mode
+    from server.services.away import mode as away_mode
 
     out = {"quiet": away_mode.quiet(), "away_brief": "", "morning_extra": ""}
     back = away_mode.last_back(mode_="out")
@@ -631,7 +634,7 @@ def _away_fields(body_history: list[dict]) -> dict:
 
 def _act(nudge: Nudge) -> None:
     if nudge.action == "pause_media":
-        from server.services.spotify import spotify_service
+        from server.plugins.spotify.client import spotify_service
 
         ok = False
         try:
@@ -651,11 +654,11 @@ async def awareness_poll(body: AwarenessPoll):
         if nudge.action:
             await asyncio.to_thread(_act, nudge)
         if nudge.say:
-            from server.services import moment
+            from server.services.state_engine import moment
 
             moment.said(nudge.say, "offer" if nudge.say.rstrip().endswith("?") else "nudge")
         if nudge.kind == "late_night":
-            from server.services import away_mode
+            from server.services.away import mode as away_mode
 
             away_mode.offer_sleep()          # "yes" to "want me to start winding things down?" is a good night
     return {"nudges": [{"kind": n.kind, "say": n.say, "action": n.action} for n in nudges]}
@@ -671,11 +674,11 @@ def _file_size(path) -> int | None:
 
 
 def _stats() -> dict:
-    from server.services import presence as presence_mod
+    from server.services.perception import presence as presence_mod
 
     media = None
     try:
-        from server.services.spotify import spotify_service
+        from server.plugins.spotify.client import spotify_service
 
         if spotify_service.is_connected:
             media = spotify_service.get_current()
@@ -729,12 +732,12 @@ def _stats() -> dict:
     }
 
 
-# ── The moment, for the live decision loop (server/services/moment.py; Laya on the PC) ─────────────
+# ── The moment, for the live decision loop (server/services/state_engine/moment.py; Laya on the PC) ─────────────
 
 @router.get("/moment")
 async def moment_now():
     """Everything Luna knows right now, as text for the decision model."""
-    from server.services import moment
+    from server.services.state_engine import moment
 
     return await asyncio.to_thread(moment.build)
 
@@ -744,7 +747,7 @@ async def moment_frame():
     """The latest camera frame (from the faces checks, at most 10 s old). Kept in memory only."""
     from fastapi.responses import Response
 
-    from server.services import moment
+    from server.services.state_engine import moment
 
     latest = moment.latest_frame()
     if not latest:
@@ -762,7 +765,7 @@ class MomentDecision(BaseModel):
 @router.post("/moment/decision")
 async def moment_decision(body: MomentDecision):
     """A decision the model made about a moment. Shadow mode: logged for training, never acted on."""
-    from server.services import moment
+    from server.services.state_engine import moment
 
     if len(json.dumps(body.model_dump(), default=str)) > 20_000:
         return JSONResponse({"error": "Decision too large.", "code": "too_large"}, status_code=413)

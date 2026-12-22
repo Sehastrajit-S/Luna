@@ -17,7 +17,7 @@ A remote request to /api is let in when either:
 - it comes through `tailscale serve` from one of the server owner's devices:
   Tailscale sets Tailscale-User-Login (and strips client copies), the TCP peer
   is tailscaled on this machine (loopback), it isn't Funnel traffic, and the
-  login is trusted (see server/services/tailscale_identity.py); or
+  login is trusted (see server/services/access/tailscale_identity.py); or
 - it presents Luna's access token (data/local_api_token) in the X-Luna-Token
   header, or as `luna_token` in the query string for clients that can't set
   headers (EventSource, WebSocket).
@@ -29,8 +29,8 @@ import logging
 from ipaddress import ip_address
 from urllib.parse import parse_qs
 
-from server.services.settings_store import token_ok
-from server.services.tailscale_identity import trusted_logins
+from server.services.persistence.settings_store import token_ok
+from server.services.access.tailscale_identity import trusted_logins
 
 logger = logging.getLogger("luna.access")
 

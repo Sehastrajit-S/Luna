@@ -7,7 +7,7 @@ from datetime import datetime
 from server.config import settings
 from server.models.database import Conversation, Message
 from server.services.personality import assess_user_sentiment
-from server.services.shared_context import get_active_conversation_id, set_active_conversation_id
+from server.services.conversation.shared_context import get_active_conversation_id, set_active_conversation_id
 from server.services.chat_pipeline.context import ChatContext
 from server.services.files import link_to_message
 
@@ -26,7 +26,7 @@ async def persist(ctx: ChatContext) -> None:
     if conv is None:
         if ctx.temporary:
             # Starting a new one is a good moment to clear temporary chats left open and idle.
-            from server.services.conversations import TEMPORARY_IDLE, purge_temporary
+            from server.services.conversation.conversations import TEMPORARY_IDLE, purge_temporary
             purge_temporary(db, idle_for=TEMPORARY_IDLE)
         conv = Conversation(started_at=datetime.utcnow(), message_count=0, temporary=ctx.temporary)
         db.add(conv)

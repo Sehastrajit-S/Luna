@@ -20,19 +20,19 @@ class LearnedSkillTests(unittest.TestCase):
         self.user.mkdir()
         (self.builtin / "research").mkdir(parents=True)
         for name, value in (("USER_SKILLS_DIR", self.user), ("BUILTIN_SKILLS_DIR", self.builtin)):
-            p = mock.patch(f"server.services.learned_skills.{name}", value)
+            p = mock.patch(f"server.services.skill_runtime.learned_skills.{name}", value)
             p.start()
             self.addCleanup(p.stop)
 
     def save(self, name="Book a padel court", **kw):
-        from server.services.learned_skills import save_learned_skill
+        from server.services.skill_runtime.learned_skills import save_learned_skill
         kw.setdefault("description", "Books a padel court at the club for a given day and time.")
         kw.setdefault("steps", ["Open the club site with open_website", "Pick the day and the time",
                                 "Confirm the booking and read back the confirmation number"])
         return save_learned_skill(name, kw.pop("description"), kw.pop("steps"), **kw)
 
     def test_saved_skill_is_a_valid_skill_folder_that_discovery_finds(self) -> None:
-        from server.services import skill_manager
+        from server.services.skill_runtime import skill_manager
         from server.services.skill_marketplace.manifest import load_manifest
 
         saved = self.save(keywords=["Padel", "court"], tools=["open_website", "rm_rf"])
@@ -62,7 +62,7 @@ class LearnedSkillTests(unittest.TestCase):
         self.assertIn("2. Pick a court with lights", (Path(first["path"]) / "SKILL.md").read_text(encoding="utf-8"))
 
     def test_never_overwrites_built_in_or_installed_skills(self) -> None:
-        from server.services.learned_skills import SkillWriteError
+        from server.services.skill_runtime.learned_skills import SkillWriteError
 
         with self.assertRaisesRegex(SkillWriteError, "built-in"):
             self.save(name="Research")
@@ -74,7 +74,7 @@ class LearnedSkillTests(unittest.TestCase):
         self.assertEqual(json.loads((installed / "skill.json").read_text())["name"], "Trip")
 
     def test_rejects_skills_without_real_content(self) -> None:
-        from server.services.learned_skills import SkillWriteError
+        from server.services.skill_runtime.learned_skills import SkillWriteError
 
         with self.assertRaisesRegex(SkillWriteError, "name"):
             self.save(name="!!")
@@ -84,11 +84,11 @@ class LearnedSkillTests(unittest.TestCase):
             self.save(description="   ")
 
     def test_tool_is_risky_and_runs_through_the_executor(self) -> None:
-        from server.services.tool_registry import RiskLevel, get_tool
+        from server.services.tool_runner.tool_registry import RiskLevel, get_tool
         from server.services.tool_runner import execute_tool_call
 
         self.assertEqual(get_tool("save_skill").risk, RiskLevel.RISKY)
-        with mock.patch("server.services.audit_log.record_audit"):
+        with mock.patch("server.services.access.audit_log.record_audit"):
             ok = asyncio.run(execute_tool_call({"tool": "save_skill", "args": {
                 "name": "Weekly report", "description": "Writes the weekly status report.",
                 "steps": ["Search Slack for this week's updates", "Draft the report in the workspace"]}}, None, 1))

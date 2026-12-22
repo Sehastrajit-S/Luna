@@ -10,7 +10,7 @@ from fastapi import UploadFile, File
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
 
-from server.services.telemetry import tracer
+from server.services.diagnostics.telemetry import tracer
 from server.services.voice import voice_service, VoiceState
 
 router = APIRouter(prefix="/api/voice", tags=["voice"])
@@ -64,7 +64,7 @@ def toggle_voice():
 
 @router.post("/away/off")
 def away_off():
-    from server.services.away_state import set_away
+    from server.services.away.state import set_away
     set_away(False)
     return {"ok": True}
 
@@ -80,7 +80,7 @@ async def transcribe_audio(audio: UploadFile = File(...)):
     The desktop app records WebM/Opus in the browser engine and posts it here;
     the transcript goes into the message box for the user to review and send.
     """
-    from server.services.stt import stt
+    from server.services.voice.stt import stt
 
     suffix = os.path.splitext(audio.filename or "")[1].lower()
     if suffix not in _AUDIO_SUFFIXES:
@@ -155,7 +155,7 @@ async def speak_text(body: SpeakRequest):
 @router.get("/stt-status")
 async def stt_status():
     from server.config import settings
-    from server.services.stt import stt
+    from server.services.voice.stt import stt
     return {"provider": settings.stt_provider, "model": settings.stt_model, "loaded": stt.loaded}
 
 

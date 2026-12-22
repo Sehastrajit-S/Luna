@@ -300,7 +300,7 @@ class CardTests(unittest.TestCase):
             self.assertEqual(extract_page_meta(html, "https://a.b/")["title"], clean)
 
     def test_cards_ride_along_in_the_reply_and_are_stripped_for_text_surfaces(self) -> None:
-        from server.services.response_formatter import strip_cards
+        from server.services.conversation.response_formatter import strip_cards
         from server.services.skill_runtime.runner import embed_cards
 
         cards = [{"title": "A -- B", "url": "https://x.example/p/1", "image": "https://i.example/1.jpg"}]

@@ -60,7 +60,7 @@ def _run(ctx, model):
 
 class ToolDefinitionTests(unittest.TestCase):
     def test_every_tool_has_a_json_schema_matching_its_params(self) -> None:
-        from server.services.tool_registry import TOOL_REGISTRY
+        from server.services.tool_runner.tool_registry import TOOL_REGISTRY
 
         for name, tool in TOOL_REGISTRY.items():
             schema = tool.input_schema
@@ -69,7 +69,7 @@ class ToolDefinitionTests(unittest.TestCase):
             self.assertLessEqual(set(schema.get("required", [])), set(schema["properties"]), name)
 
     def test_model_spec_is_function_calling_format(self) -> None:
-        from server.services.tool_registry import model_tool_spec
+        from server.services.tool_runner.tool_registry import model_tool_spec
 
         spec = model_tool_spec("create_event")
         self.assertEqual(spec["type"], "function")
@@ -77,7 +77,7 @@ class ToolDefinitionTests(unittest.TestCase):
         self.assertEqual(spec["function"]["parameters"]["required"], ["title", "datetime"])
 
     def test_validation_coerces_and_reports(self) -> None:
-        from server.services.tool_registry import validate_tool_args
+        from server.services.tool_runner.tool_registry import validate_tool_args
 
         args, error = validate_tool_args("create_event", {"title": "Sync", "datetime": "2026-09-25T15:00",
                                                           "duration": "30", "extra": 1, "junk": None})
@@ -254,7 +254,7 @@ class AgentLoopTests(unittest.TestCase):
         self.assertIn("Your last reply was empty", model.requests[1]["messages"][-1]["content"])
 
     def test_declined_confirmation_is_reported_to_the_model(self) -> None:
-        from server.services.permission_manager import permission_manager
+        from server.services.access.permission_manager import permission_manager
 
         ctx = _ctx("close spotify")
         model = ScriptedModel(_turn("", [_call("close_app", {"app": "spotify"})]), _turn("Okay, I left Spotify open."))
@@ -345,7 +345,7 @@ class LongContextTests(unittest.TestCase):
         self.assertTrue(wants_saved("remind me to call mom at 5", "Okay."))
 
     def test_state_and_failure_replies_are_not_saved_as_style_examples(self) -> None:
-        from server.services.chat_background import _is_style_example
+        from server.services.conversation.chat_background import _is_style_example
 
         self.assertTrue(_is_style_example("How is life", "Pretty good, busy week."))
         self.assertFalse(_is_style_example("What's my screen brightness?", "I can't check your screen brightness right now"))
@@ -353,7 +353,7 @@ class LongContextTests(unittest.TestCase):
         self.assertFalse(_is_style_example("x" * 400, "Sure."))
 
     def test_user_name_must_come_from_the_user(self) -> None:
-        from server.services import fact_extractor
+        from server.services.memory_manager import fact_extractor
 
         convo = "User: hey, I'm Sam by the way\nLuna: Nice to meet you, Sam."
         for reply, expected in (("Sam", "Sam"), ("unknown.", None), ("Luna", None), ("Orion", None)):
@@ -362,7 +362,7 @@ class LongContextTests(unittest.TestCase):
 
     def test_summary_runs_every_ten_stored_messages(self) -> None:
         from server.models.database import Conversation, Message
-        from server.services import chat_background
+        from server.services.conversation import chat_background
 
         db = _db()
         conv = Conversation(message_count=3)             # a drifted counter must not matter
@@ -391,7 +391,7 @@ class LongContextTests(unittest.TestCase):
 
     def test_background_work_releases_its_connection(self) -> None:
         from server.models.database import Conversation
-        from server.services import chat_background
+        from server.services.conversation import chat_background
 
         db = _db()
         conv = Conversation()
@@ -448,7 +448,7 @@ class RoutingAndStyleTests(unittest.TestCase):
     def test_auto_saved_pairs_are_not_shown_to_the_model(self) -> None:
         import json as _json
         import tempfile
-        from server.services import prompt_builder
+        from server.services.conversation import prompt_builder
 
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "rlhf_pairs.json"

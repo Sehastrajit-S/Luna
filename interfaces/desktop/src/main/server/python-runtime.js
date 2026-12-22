@@ -18,8 +18,10 @@ const { spawn } = require('child_process')
 const { app } = require('electron')
 const logger = require('../services/logger')
 
-const PYTHON_VERSION = '3.12'
 const IS_WIN = process.platform === 'win32'
+// Chroma 0.5's HNSW dependency has a Windows wheel for Python 3.11.
+// Use the exact release on Windows so the virtual environment uses a stable path.
+const PYTHON_VERSION = IS_WIN ? '3.11.18' : '3.12'
 
 function sourcePython(root) {
   const venvPython = IS_WIN
@@ -37,7 +39,7 @@ function uvBinary() {
 
 function paths() {
   const base = app.getPath('userData')
-  const venv = path.join(base, 'python')
+  const venv = path.join(base, IS_WIN ? 'python-3.11' : 'python')
   return {
     venv,
     python: IS_WIN ? path.join(venv, 'Scripts', 'python.exe') : path.join(venv, 'bin', 'python'),

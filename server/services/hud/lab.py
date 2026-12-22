@@ -42,7 +42,8 @@ async def _guard(coro, seconds: float = 20):
 
 
 async def lab() -> dict[str, Any]:
-    from server.services import github, jira, taiga
+    from server.plugins.github import client as github
+    from server.services.work_integrations import jira, taiga
 
     out: dict[str, Any] = {"self_fix": [], "work": [], "github": [], "notes": {}}
     if not taiga.is_configured():
@@ -78,7 +79,7 @@ async def lab() -> dict[str, Any]:
             out["notes"]["jira"] = err
         out["work"] += [{"source": "Jira", "title": f"{i.get('key', '')} {i.get('summary', '')}".strip(),
                          "detail": i.get("status", ""), "url": i.get("url", ""), "blocked": False} for i in issues or []]
-    if settings.github_token:
+    if github.is_connected():
         found, err = await _guard(github.search_issues("is:open is:pr author:@me", 8))
         if err:
             out["notes"]["github"] = err
@@ -89,7 +90,7 @@ async def lab() -> dict[str, Any]:
 
 async def move(ref: int, status: str) -> dict[str, Any]:
     """Move a self-fix ticket. Only the moves the page offers are allowed."""
-    from server.services import taiga
+    from server.services.work_integrations import taiga
 
     if status not in ACTION_LABELS:
         raise ValueError(f"Not a Lab action: {status}")
@@ -106,7 +107,7 @@ async def move(ref: int, status: str) -> dict[str, Any]:
 
 async def ask_claude_code(text: str) -> dict[str, Any]:
     """A change you want: filed straight into Ready for fix for the server's Claude Code worker."""
-    from server.services import taiga
+    from server.services.work_integrations import taiga
 
     text = (text or "").strip()
     if len(text) < 8:

@@ -53,7 +53,10 @@ Luna is an open-source, self-hosted AI assistant and agent engine, a private alt
 
 The desktop apps set themselves up on first launch (no Python install needed) and run a local server, or connect to one on another computer.
 
-**No commands or file edits:** download the installer, open Luna, and follow the welcome screen. For local chat, use **Get Ollama** to install its desktop app, then return to Luna and click **Download local model**. For a cloud model, choose **Use a cloud provider** and save your provider and API key in Settings. Luna installs its own Python, libraries, and browser automatically. Internet access is needed for the first download.
+**No commands or file edits:** download the installer, open Luna, and follow the welcome screen. For local chat, click **Set up local chat**. Luna downloads and runs its own model engine and models. For a cloud model, choose **Use a cloud provider** and save your provider and API key in Settings. Luna installs its own Python, libraries, and browser automatically. Internet access is needed for the first download.
+
+<details>
+<summary>Developer and server installation options</summary>
 
 **One-line install**
 
@@ -87,11 +90,17 @@ npm run setup             # asks a few questions, installs dependencies, writes 
 npm run web               # opens Luna at http://localhost:8899
 ```
 
+</details>
+
 **Use it from your phone or another computer:** share it privately over Tailscale with `npm run serve:tailscale`.
 
 The full guide, covering Local and Remote setup, Docker, models and updating, is [docs/SETUP.md](docs/SETUP.md).
 
 ## A quick tour
+
+### Create or import your own apps
+
+Open **Apps → Create App**, describe what you want, and try the generated app before choosing **Save to My apps**. You can also import a ZIP or download a working study timer template with a prompt for Claude Code, Codex, or another coding assistant. Saved apps appear under **My apps** on devices connected to the same Luna server. [App guide and code map](docs/APPS.md)
 
 ### Chat with your files
 
@@ -134,6 +143,8 @@ The desktop app finds shared Luna servers on your tailnet. Devices signed in to 
 Built-in skills for research, coding, documents, datasets, job search and more, plus Google Workspace, Microsoft 365, GitHub and Spotify. Pick one from **+ → Skills** in the message box, or just ask. **+ → Meeting mode** records a meeting, transcribes it on your machine and writes the minutes (summary, decisions, action items), saved to the Library. **Compare store prices** puts one product side by side at Walmart, Costco, Target, Sam's Club and Safeway (needs a free [SerpApi](https://serpapi.com) key).
 
 <img src="docs/screenshots/desktop-capabilities.png" width="100%" alt="Capabilities view listing skills and integrations" />
+
+Open **Settings → Integrations** to install and connect the GitHub plugin and choose whether it can write. [Plugin guide for users and contributors](docs/PLUGINS.md)
 
 ## Any model
 
@@ -179,7 +190,7 @@ Built in: [research](server/skills/research/), [coding agent](server/skills/codi
 | Docker with Ollama / GPU / cloud model | `docker compose -f deploy/compose.yml up -d` / add `-f deploy/compose.gpu.yml` / `deploy/compose.cloud.yml` |
 | Something broken? | `npm run luna -- doctor` |
 
-Luna also exposes its memory, web, workspace, GitHub, Google and Microsoft tools as [MCP servers](CLAUDE.md#claude-desktop-mcp-setup) for Claude Desktop (`python -m server.mcp.server_memory`, …), plus add-ins for [VS Code](interfaces/vscode/), [Office](interfaces/office/) and [Google Workspace](interfaces/google-workspace/).
+Luna also exposes its memory, web, workspace, GitHub, Google and Microsoft tools as [MCP servers](CLAUDE.md#claude-desktop-mcp-setup) for Claude Desktop (`python -m server.mcp.server_memory`, …), plus add-ins for [VS Code](external_apps/vscode/), [Office](external_apps/office/) and [Google Workspace](external_apps/google-workspace/).
 
 <details>
 <summary><b>Business mode</b>: multi-user auth, rate limiting, team chat channels</summary>

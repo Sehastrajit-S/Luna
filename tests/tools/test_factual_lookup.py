@@ -108,7 +108,7 @@ class ThinSearchTests(unittest.TestCase):
         async def no_dead(results, *a, **k):
             return results, 0
 
-        with mock.patch("server.services.search_query.resolve_search_queries",
+        with mock.patch("server.services.research.search_query.resolve_search_queries",
                         new=mock.AsyncMock(return_value=["pumpkin weigh-off"])), \
              mock.patch.object(sources, "run_searches", side_effect=run_searches), \
              mock.patch.object(sources, "read_pages", side_effect=read_pages), \
@@ -130,7 +130,7 @@ class ThinSearchTests(unittest.TestCase):
             reads.append([r.url for r in results])
             return {}
 
-        with mock.patch("server.services.search_query.resolve_search_queries",
+        with mock.patch("server.services.research.search_query.resolve_search_queries",
                         new=mock.AsyncMock(return_value=[question])), \
              mock.patch.object(sources, "run_searches", new=mock.AsyncMock(return_value=found)) as search, \
              mock.patch.object(sources, "read_pages", side_effect=read_pages), \
@@ -161,7 +161,7 @@ class ThinSearchTests(unittest.TestCase):
             answered_with.append(results_text)
             return "**1,142**"
 
-        with mock.patch("server.services.search_query.resolve_search_queries",
+        with mock.patch("server.services.research.search_query.resolve_search_queries",
                         new=mock.AsyncMock(return_value=[question])), \
              mock.patch.object(sources, "run_searches", side_effect=first_then_good), \
              mock.patch.object(sources, "read_pages", new=mock.AsyncMock(return_value={})), \
@@ -187,7 +187,7 @@ class ThinSearchTests(unittest.TestCase):
         from server.services.skill_runtime import runner, sources
 
         found = [sources.Result("ramen", "Ramen", "s", "https://a.example/r")]
-        with mock.patch("server.services.search_query.resolve_search_queries",
+        with mock.patch("server.services.research.search_query.resolve_search_queries",
                         new=mock.AsyncMock(return_value=["ramen phoenix"])), \
              mock.patch.object(sources, "run_searches", new=mock.AsyncMock(return_value=found)) as search, \
              mock.patch.object(sources, "read_pages", new=mock.AsyncMock()) as read, \

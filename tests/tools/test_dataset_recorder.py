@@ -1,4 +1,4 @@
-"""Training-data recording for Visual intelligence (server/services/dataset_recorder.py)."""
+"""Training-data recording for Visual intelligence (server/services/training/dataset_recorder.py)."""
 import json
 import tempfile
 import unittest
@@ -11,7 +11,7 @@ from tests.tools import _bootstrap  # noqa: F401
 
 class DescriptionTests(unittest.TestCase):
     def test_parse_description(self) -> None:
-        from server.services.dataset_recorder import parse_description
+        from server.services.training.dataset_recorder import parse_description
 
         text = """```json
         {"summary": "A bedroom with a desk.", "activity": "sitting at the desk, typing",
@@ -32,7 +32,7 @@ class DescriptionTests(unittest.TestCase):
         self.assertEqual(d["qa"], [{"q": "Is the laptop open?", "a": "Yes"}])
 
     def test_a_reply_cut_off_by_the_length_limit_is_salvaged(self) -> None:
-        from server.services.dataset_recorder import parse_description
+        from server.services.training.dataset_recorder import parse_description
 
         text = (
             '```json\n{\n  "summary": "A person wearing headphones in a \\"cluttered\\" room.",\n'
@@ -47,14 +47,14 @@ class DescriptionTests(unittest.TestCase):
         self.assertEqual([o["name"] for o in d["objects"]], ["headphones", "red chair"])
 
     def test_unparseable_reply_is_empty(self) -> None:
-        from server.services.dataset_recorder import parse_description
+        from server.services.training.dataset_recorder import parse_description
 
         self.assertEqual(parse_description("I can't see anything.", 10, 10)["objects"], [])
 
 
 class SessionTests(unittest.TestCase):
     def setUp(self) -> None:
-        from server.services import dataset_recorder
+        from server.services.training import dataset_recorder
 
         self.r = dataset_recorder
         self.dir = tempfile.TemporaryDirectory()

@@ -9,13 +9,13 @@ from tests.tools import _bootstrap  # noqa: F401
 
 class BrowserWebToolTests(unittest.IsolatedAsyncioTestCase):
     async def test_browser_read_rejects_non_http(self) -> None:
-        from server.services.browser_automation import browser_read
+        from server.services.browser.browser_automation import browser_read
 
         with self.assertRaises(ValueError):
             await browser_read("file:///etc/passwd")
 
     async def test_web_fetch_rejects_empty_url_safely(self) -> None:
-        from server.services.web_tools import web_fetch
+        from server.services.research.web_tools import web_fetch
 
         with redirect_stdout(StringIO()):
             result = await web_fetch("")
@@ -23,7 +23,7 @@ class BrowserWebToolTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(result)
 
     async def test_reference_url_extraction_for_research(self) -> None:
-        from server.services.web_tools import _extract_reference_urls
+        from server.services.research.web_tools import _extract_reference_urls
 
         result = "URL: https://example.com/a\nURL: https://example.com/b\nURL: https://example.com/a"
         self.assertEqual(
@@ -32,7 +32,7 @@ class BrowserWebToolTests(unittest.IsolatedAsyncioTestCase):
         )
 
     def test_web_answer_reference_safeguard(self) -> None:
-        from server.services.response_formatter import ensure_references as _ensure_references
+        from server.services.conversation.response_formatter import ensure_references as _ensure_references
 
         tool_result = "References:\n[1] Example - https://example.com/"
         answer = _ensure_references("Short answer.", tool_result)
@@ -40,7 +40,7 @@ class BrowserWebToolTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("https://example.com/", answer)
 
     def test_web_answer_reference_safeguard_separates_jammed_references(self) -> None:
-        from server.services.response_formatter import ensure_references as _ensure_references
+        from server.services.conversation.response_formatter import ensure_references as _ensure_references
 
         answer = _ensure_references(
             "Short answer.References:\n[1] Example - https://example.com/",
@@ -49,7 +49,7 @@ class BrowserWebToolTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(answer, "Short answer.\n\nReferences:\n[1] Example - https://example.com/")
 
     def test_web_answer_reference_safeguard_strips_malformed_source_bleed(self) -> None:
-        from server.services.response_formatter import ensure_references as _ensure_references
+        from server.services.conversation.response_formatter import ensure_references as _ensure_references
 
         noisy = (
             "The SEC is a U.S. agency.(https://bad.example/source)\n"
@@ -63,7 +63,7 @@ class BrowserWebToolTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("bad.example", answer)
 
     def test_web_answer_reference_safeguard_strips_inline_title_url_bleed(self) -> None:
-        from server.services.response_formatter import ensure_references as _ensure_references
+        from server.services.conversation.response_formatter import ensure_references as _ensure_references
 
         noisy = (
             "Pool pump efficiency uses WEF. "
@@ -126,7 +126,7 @@ class BrowserWebToolTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(_extract_direct_research_query(prompt), expected)
 
     async def test_web_download_rejects_non_http_url(self) -> None:
-        from server.services.web_tools import web_download_file
+        from server.services.research.web_tools import web_download_file
 
         with self.assertRaises(ValueError):
             await web_download_file("file:///tmp/data.csv", "_tests/data.csv")

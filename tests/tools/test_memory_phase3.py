@@ -108,7 +108,7 @@ class SelfTestTests(unittest.TestCase):
         self.assertEqual([t["q"] for t in _parse_questions(raw, facts)], ["What is my name?"])
 
     def test_a_self_test_turn_can_only_read(self):
-        from server.services import read_only_turn
+        from server.services.conversation import read_only_turn
         from server.services.tool_runner.executor import execute_tool_call
         token = read_only_turn.active.set(True)
         try:
@@ -132,7 +132,7 @@ class SelfTestTests(unittest.TestCase):
                                 {"n": 2, "q": "What helps me fall asleep?", "keys": ["white noise"]}])
         with mock.patch("server.services.llm.ollama.complete", new=mock.AsyncMock(return_value=questions)), \
              mock.patch.object(selftest, "_ask", new=mock.AsyncMock(side_effect=[(a, None) for a in answers])), \
-             mock.patch("server.services.self_health.report_problem") as report:
+             mock.patch("server.services.diagnostics.self_health.report_problem") as report:
             result = asyncio.run(selftest.run(self.db, path=self.path))
         return result, report
 
@@ -151,7 +151,7 @@ class SelfTestTests(unittest.TestCase):
         self.assertEqual(len(selftest.history(self.path)), 2)
 
     def test_a_selftest_problem_is_filed_at_once(self):
-        from server.services import self_health
+        from server.services.diagnostics import self_health
         with tempfile.TemporaryDirectory() as tmp:
             self_health.reset_for_tests(Path(tmp) / "sh.db")
             with mock.patch.object(self_health.settings, "self_health_enabled", True):

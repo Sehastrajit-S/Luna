@@ -4,7 +4,7 @@ from tests.tools import _bootstrap  # noqa: F401
 import unittest
 from datetime import datetime
 
-from server.services.fact_extractor import _DOING_RE, _moment_date
+from server.services.memory_manager.fact_extractor import _DOING_RE, _moment_date
 from server.services.memory_manager.profile import slot_for
 from server.services.memory_manager.trust import initial_trust, is_chatter, is_stated
 

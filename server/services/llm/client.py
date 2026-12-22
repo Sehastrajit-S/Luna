@@ -6,7 +6,7 @@ fails before producing any output is marked unhealthy for a short cooldown and
 the same request goes to the next one. Once a reply has started streaming it is
 never switched mid-answer: a failure then is raised to the caller.
 
-Every attempt is a telemetry span (server/services/telemetry.py): provider,
+Every attempt is a telemetry span (server/services/diagnostics/telemetry.py): provider,
 model, attempt number, latency, success, and token counts (estimated: the
 streaming APIs don't all report usage).
 """
@@ -23,7 +23,7 @@ from server.config import settings
 from server.services.llm.context_window import estimate_tokens
 from server.services.llm.providers import _TIMEOUT, _openai_headers, complete_for, stream_for
 from server.services.llm.targets import Target, chain, configured, mark_failed, mark_ok, ollama_base_url, primary
-from server.services.telemetry import tracer
+from server.services.diagnostics.telemetry import tracer
 
 logger = logging.getLogger(__name__)
 

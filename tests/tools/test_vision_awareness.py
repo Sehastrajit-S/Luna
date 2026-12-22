@@ -1,4 +1,4 @@
-"""Unprompted awareness: when Luna speaks up on its own (server/services/vision_awareness.py)."""
+"""Unprompted awareness: when Luna speaks up on its own (server/services/perception/vision_awareness.py)."""
 import unittest
 from datetime import datetime, timedelta, timezone
 
@@ -11,7 +11,7 @@ UNKNOWN = {"person_id": "p9", "name": None, "label": "Person 9"}
 
 
 def snap(now=DAY, **kw):
-    from server.services.vision_awareness import Snapshot
+    from server.services.perception.vision_awareness import Snapshot
 
     base = dict(now=now, owner="Alex", present=True, present_since=now - timedelta(minutes=30), body_state="sitting")
     base.update(kw)
@@ -27,7 +27,7 @@ class RuleTests(unittest.TestCase):
         self.fresh()
 
     def fresh(self) -> None:
-        from server.services.vision_awareness import Awareness
+        from server.services.perception.vision_awareness import Awareness
 
         self.a = Awareness()
 
@@ -146,10 +146,10 @@ class ActionTests(unittest.TestCase):
         from unittest import mock
 
         from server.routers import vision
-        from server.services.vision_awareness import Nudge
+        from server.services.perception.vision_awareness import Nudge
 
         for paused, status in ((True, "ok"), (False, "error")):
-            with mock.patch("server.services.spotify.spotify_service.pause", return_value=paused) as pause, \
+            with mock.patch("server.plugins.spotify.client.spotify_service.pause", return_value=paused) as pause, \
                  mock.patch.object(vision, "record_audit") as audit:
                 vision._act(Nudge("sleep_media", action="pause_media"))
             pause.assert_called_once()
@@ -160,9 +160,9 @@ class ActionTests(unittest.TestCase):
         from unittest import mock
 
         from server.routers import vision
-        from server.services.vision_awareness import Nudge
+        from server.services.perception.vision_awareness import Nudge
 
-        with mock.patch("server.services.spotify.spotify_service.pause") as pause:
+        with mock.patch("server.plugins.spotify.client.spotify_service.pause") as pause:
             vision._act(Nudge("welcome_back", "Welcome back."))
         pause.assert_not_called()
 

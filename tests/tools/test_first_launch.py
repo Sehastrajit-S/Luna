@@ -14,7 +14,7 @@ from fastapi.testclient import TestClient
 class FirstLaunchTests(unittest.TestCase):
     def setUp(self):
         self.api = importlib.import_module("server.routers.settings")
-        self.store = importlib.import_module("server.services.settings_store")
+        self.store = importlib.import_module("server.services.persistence.settings_store")
         self.temp = tempfile.TemporaryDirectory()
         self.env = Path(self.temp.name) / "luna.env"
         self.env.write_text("# preserve me\n", encoding="utf-8")
@@ -58,6 +58,27 @@ class FirstLaunchTests(unittest.TestCase):
         data = self.client.get("/api/settings/setup").json()
         self.assertFalse(data["ready"])
         self.assertFalse(data["ollama_available"])
+
+    def test_desktop_setup_prepares_its_private_engine_before_pulling(self):
+        calls = []
+
+        async def prepare():
+            calls.append("engine")
+            yield {"model": "Local model engine", "status": "Starting"}
+
+        def pull(request):
+            calls.append(json.loads(request.content)["name"])
+            return httpx.Response(200, text='{"status":"success"}\n')
+
+        self.transport(pull)
+        with mock.patch.object(self.api.local_models, "enabled", return_value=True), \
+             mock.patch.object(self.api.local_models, "prepare", side_effect=prepare):
+            setup = self.client.get("/api/settings/setup").json()
+            self.assertTrue(setup["managed_local_models"])
+            self.assertFalse(setup["ollama_available"])
+            result = self.client.post("/api/settings/setup/local-model", headers=self.headers)
+        self.assertEqual(calls, ["engine", "qwen2.5:3b", "nomic-embed-text"])
+        self.assertEqual(json.loads(result.text.splitlines()[-1]), {"done": True})
 
     def test_download_requires_token(self):
         self.assertEqual(self.client.post("/api/settings/setup/local-model").status_code, 403)

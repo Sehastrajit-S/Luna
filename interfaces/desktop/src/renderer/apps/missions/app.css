@@ -1,0 +1,4 @@
+.ct-pill.ms-running, .ct-pill.ms-queued { background: #dfe8ff; color: #2347a8; }
+.ct-pill.ms-waiting { background: #15171d; color: #fff; }
+.ct-pill.ms-done { background: #def5e6; color: #1d6b3c; }
+.ct-pill.ms-failed { background: #fbe3e7; color: #a32a3e; }

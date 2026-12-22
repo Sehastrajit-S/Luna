@@ -42,7 +42,7 @@ class CallDetectionTests(unittest.TestCase):
 
 class ServerSideTests(unittest.TestCase):
     def test_a_report_is_kept_while_fresh(self) -> None:
-        from server.services import dataset_recorder as d
+        from server.services.training import dataset_recorder as d
 
         with mock.patch.object(d, "_pc", None):
             self.assertIsNone(d.pc_state())
@@ -73,7 +73,7 @@ class SwitchOutputTests(unittest.TestCase):
     """Luna's server has no speakers: "switch to the bathroom speaker" is done by the PC."""
 
     def switch(self, answer):
-        from server.services import pc_control
+        from server.services.system_controls import pc_control
         with mock.patch.object(pc_control, "wait", return_value=answer), mock.patch.object(pc_control, "_audit") as audit:
             said = pc_control.switch_output("8642", "bathroom")
         self.assertEqual(pc_control.take()[-1], {**audit.call_args.args[0]})
@@ -88,7 +88,7 @@ class SwitchOutputTests(unittest.TestCase):
 
 class GameTests(unittest.TestCase):
     def test_unasked_for_work_waits_while_something_is_full_screen(self) -> None:
-        from server.services import dataset_recorder
+        from server.services.training import dataset_recorder
         from server.services.scheduler import jobs
 
         work = (jobs.vision_aware_checkin, jobs.companion_check_in, jobs.learn_quiet_conversations,

@@ -15,8 +15,8 @@ from server.services.tool_runner import (
     parse_tool_call_json,
     strip_tool_call_json,
 )
-from server.services.permission_manager import permission_manager
-from server.services.search_query import resolve_search_query
+from server.services.access.permission_manager import permission_manager
+from server.services.research.search_query import resolve_search_query
 from server.services.chat_pipeline.context import ChatContext
 
 logger = logging.getLogger(__name__)
@@ -196,7 +196,7 @@ def _save_schedule_now(ctx: ChatContext) -> None:
 
 async def _attach_schedule_widget(ctx: ChatContext) -> None:
     """After a reminder or event was saved: show the day it landed on (or the reminder list)."""
-    from server.services import widgets
+    from server.services.hud import widgets
 
     if "<!--luna-widget:" in (ctx.full_response or ""):
         return

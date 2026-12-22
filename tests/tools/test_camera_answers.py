@@ -1,4 +1,4 @@
-"""Questions on the camera page (server/services/camera_answers.py) and several cameras at once (vision_detect.leads)."""
+"""Questions on the camera page (server/services/perception/camera_answers.py) and several cameras at once (vision_detect.leads)."""
 import asyncio
 import io
 import unittest
@@ -7,7 +7,7 @@ from unittest import mock
 
 from tests.tools import _bootstrap  # noqa: F401
 
-from server.services import camera_answers as ca
+from server.services.perception import camera_answers as ca
 
 MARK = ca.CAMERA_MARK + "; the photo]\n(People recognized by face in view: Asha.)\n"
 
@@ -37,7 +37,7 @@ class HandleTests(unittest.TestCase):
     def test_answers_from_the_photo_in_one_step(self) -> None:
         ctx = self._ctx("what am I holding")
         ask = mock.AsyncMock(return_value="A blue mug.")
-        with mock.patch.object(ca, "_ask", ask), mock.patch("server.services.scan_tasks.image_bytes", return_value=b"x"):
+        with mock.patch.object(ca, "_ask", ask), mock.patch("server.services.perception.scan_tasks.image_bytes", return_value=b"x"):
             self.assertTrue(asyncio.run(ca.handle(ctx)))
         self.assertEqual((ctx.full_response, ask.await_count), ("A blue mug.", 1))
         self.assertIn("Asha", ask.await_args.args[1])
@@ -52,7 +52,7 @@ class HandleTests(unittest.TestCase):
     def test_a_model_that_is_down_is_said(self) -> None:
         ctx = self._ctx("what is this")
         with mock.patch.object(ca, "_ask", mock.AsyncMock(side_effect=RuntimeError("no model"))), \
-                mock.patch("server.services.scan_tasks.image_bytes", return_value=b"x"):
+                mock.patch("server.services.perception.scan_tasks.image_bytes", return_value=b"x"):
             self.assertTrue(asyncio.run(ca.handle(ctx)))
         self.assertIn("couldn't look", ctx.full_response)
         self.assertFalse(ctx.tool_succeeded)
@@ -70,7 +70,7 @@ class HandleTests(unittest.TestCase):
 
 class SharingTests(unittest.TestCase):
     def test_one_camera_leads_until_another_is_talked_to(self) -> None:
-        from server.services import vision_detect as vd
+        from server.services.perception import vision_detect as vd
         with mock.patch.dict(vd._lead, {"camera": "", "until": 0.0}):
             self.assertTrue(vd.leads("ipad"))
             self.assertFalse(vd.leads("phone"))

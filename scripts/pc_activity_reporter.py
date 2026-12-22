@@ -275,7 +275,7 @@ def _audio():
         sys.path.insert(0, _ROOT)
     from pycaw.pycaw import AudioUtilities
 
-    from server.services.audio_switcher import set_default_device
+    from server.services.system_controls.audio_switcher import set_default_device
     return AudioUtilities, set_default_device
 
 

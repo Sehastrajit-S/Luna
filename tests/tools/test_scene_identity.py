@@ -1,5 +1,5 @@
 """Room memory quality: one entry per thing, one name per thing, probation, cleanup migration.
-(server/services/scene_memory.py, server/services/object_names.py)"""
+(server/services/perception/scene_memory.py, server/services/perception/object_names.py)"""
 import json
 import tempfile
 import unittest
@@ -17,7 +17,7 @@ def at(seconds: float):
 
 class NameTests(unittest.TestCase):
     def test_canonical_names(self) -> None:
-        from server.services.object_names import canonical as c
+        from server.services.perception.object_names import canonical as c
 
         cases = {"Pair of Eyeglasses": "glasses", "small Christmas trees": "christmas tree", "Trash-can": "trash can",
                  "coffee mugs": "mug", "boxes": "box", "shelves": "shelf", "T-shirt": "t-shirt", "keys": "key",
@@ -29,7 +29,7 @@ class NameTests(unittest.TestCase):
             self.assertEqual(c(raw), want, raw)
 
     def test_vague_and_people(self) -> None:
-        from server.services.object_names import is_vague
+        from server.services.perception.object_names import is_vague
 
         for name in ("object", "white object", "text", "sand", "man", "wall", "black", "something"):
             self.assertTrue(is_vague(name), name)
@@ -37,7 +37,7 @@ class NameTests(unittest.TestCase):
             self.assertFalse(is_vague(name), name)
 
     def test_compatible_names(self) -> None:
-        from server.services.object_names import compatible
+        from server.services.perception.object_names import compatible
 
         self.assertTrue(compatible("bag", "black bag"))
         self.assertTrue(compatible("glasses", "eyeglasses"))
@@ -49,7 +49,7 @@ class NameTests(unittest.TestCase):
 
 class MemoryTests(unittest.TestCase):
     def setUp(self) -> None:
-        from server.services import scene_memory
+        from server.services.perception import scene_memory
 
         self.m = scene_memory
         self.dir = tempfile.TemporaryDirectory()
@@ -147,7 +147,7 @@ class MemoryTests(unittest.TestCase):
 
 class MigrationTests(unittest.TestCase):
     def test_old_memory_is_cleaned_up_and_backed_up(self) -> None:
-        from server.services import scene_memory as m
+        from server.services.perception import scene_memory as m
 
         old = {
             "objects": {

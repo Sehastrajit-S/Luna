@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from server.core.file_response import file_response
 from server.models.database import Attachment, Conversation, get_db
-from server.services.workspace import WORKSPACE_DIR, _resolve_workspace_path
+from server.services.workspaces.workspace import WORKSPACE_DIR, _resolve_workspace_path
 
 router = APIRouter(prefix="/api/library", tags=["library"])
 

@@ -80,7 +80,7 @@ class OpenAppsTests(unittest.TestCase):
         self.assertEqual(apps[2]["windows"], ["Downloads"])
 
     def test_tool_reports_open_apps(self):
-        from server.services.tool_registry import TOOL_REGISTRY, RiskLevel
+        from server.services.tool_runner.tool_registry import TOOL_REGISTRY, RiskLevel
         from server.services.tool_runner.executor import execute_tool_call
         self.assertEqual(TOOL_REGISTRY["list_open_apps"].risk, RiskLevel.SAFE)
         with mock.patch("server.services.app_launcher.list_open_apps", return_value=[{"app": "Spotify", "process": "Spotify.exe", "windows": ["Spotify Premium"]}]):

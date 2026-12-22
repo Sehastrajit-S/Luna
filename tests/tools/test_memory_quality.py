@@ -204,14 +204,14 @@ class BackgroundCheckTests(MemoryTestBase):
 
     def test_contradiction_retires_the_old_fact(self) -> None:
         old, new = self.two_facts("User's favourite drink is tea", "User's favourite drink is coffee")
-        with mock.patch("server.services.contradiction_store.add") as note:
+        with mock.patch("server.services.memory_manager.contradiction_store.add") as note:
             self.run_check(json.dumps({"id": old, "relation": "contradicts", "note": "moved"}), new)
         self.assertEqual(self.active(), ["User's favourite drink is coffee"])
         self.assertIn("tea", note.call_args.args[0])
 
     def test_older_reply_shape_still_works(self) -> None:
         old, new = self.two_facts("User's favourite drink is tea", "User's favourite drink is coffee")
-        with mock.patch("server.services.contradiction_store.add"):
+        with mock.patch("server.services.memory_manager.contradiction_store.add"):
             self.run_check(json.dumps({"contradicts_id": old, "note": ""}), new)
         self.assertEqual(self.active(), ["User's favourite drink is coffee"])
 
@@ -293,7 +293,7 @@ class FactLimitTests(MemoryTestBase):
 
 class ExtractionImportanceTests(MemoryTestBase):
     def test_extractor_passes_importance_through(self) -> None:
-        from server.services.fact_extractor import extract_facts_from_conversation
+        from server.services.memory_manager.fact_extractor import extract_facts_from_conversation
         reply = json.dumps([
             {"category": "personal", "content": "User is allergic to peanuts", "quote": "allergic to peanuts",
              "confidence": 0.95, "importance": 0.97, "memory_type": "long"},
@@ -301,7 +301,7 @@ class ExtractionImportanceTests(MemoryTestBase):
              "confidence": 0.9, "importance": "high", "memory_type": "short", "expires_in_days": 30},
         ])
         memory = self.memory()
-        with mock.patch("server.services.fact_extractor.ollama.complete", new=mock.AsyncMock(return_value=reply)), \
+        with mock.patch("server.services.memory_manager.fact_extractor.ollama.complete", new=mock.AsyncMock(return_value=reply)), \
                 mock.patch.object(type(memory), "_bg_llm_contradiction_check", new=mock.AsyncMock()):
             asyncio.run(extract_facts_from_conversation(
                 "User: I'm allergic to peanuts and watching Severance\nLuna: Noted!", self.db, 1, memory))

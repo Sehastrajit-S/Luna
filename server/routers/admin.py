@@ -49,7 +49,7 @@ from sqlalchemy.orm import Session
 
 from server.config import DATA_DIR, settings
 from server.models.database import get_db
-import server.services.db_manager as db_mgr
+import server.services.persistence.db_manager as db_mgr
 from server.services.llm import targets as llm_targets
 
 logger = logging.getLogger(__name__)

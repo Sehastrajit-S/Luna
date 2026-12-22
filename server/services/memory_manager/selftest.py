@@ -173,7 +173,7 @@ async def run(db: Session, base_url: Optional[str] = None, path: Path = HISTORY_
 
 
 def _report(result: dict, previous: Optional[float]) -> None:
-    from server.services import self_health
+    from server.services.diagnostics import self_health
     missed = [t for t in result["tests"] if not t["ok"]]
     details = "\n\n".join(f"Q: {t['q']}\nExpected (key words): {', '.join(t['keys'])} — memory #{t['fact_id']}\n"
                           f"Luna answered: {t['answer'][:300]}" for t in missed)

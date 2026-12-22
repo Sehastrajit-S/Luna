@@ -90,7 +90,7 @@ git checkout -b feature/my-feature upstream/main`}</code></pre>
         <ul>
           <li>Routers in <code>server/routers/</code> must be <strong>thin</strong> — validate the request, call a service, return the result. No business logic in routers.</li>
           <li>All business logic goes in <code>server/services/</code>. Service functions should be importable and testable in isolation.</li>
-          <li>Background jobs belong in <code>server/processes/</code> and must register themselves in <code>registry.py</code>.</li>
+          <li>Background jobs belong in <code>server/runtime/processes/</code> and must register themselves in <code>registry.py</code>.</li>
           <li>Use type hints on all function signatures.</li>
           <li>Never use <code>print()</code> for logging — use the Python <code>logging</code> module.</li>
           <li>Avoid non-ASCII characters in log messages — causes <code>UnicodeEncodeError</code> on Windows cp1252.</li>

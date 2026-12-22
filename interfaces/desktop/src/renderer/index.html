@@ -9,6 +9,24 @@
 <link rel="apple-touch-icon" href="../../resources/logo_icon.png" />
 <title>Luna</title>
 <link rel="stylesheet" href="styles.css" />
+<link rel="stylesheet" href="setup/appearance.css" />
+<link rel="stylesheet" href="apps/systems/app.css" />
+<link rel="stylesheet" href="apps/recipes/app.css" />
+<link rel="stylesheet" href="apps/library/app.css" />
+<link rel="stylesheet" href="apps/lab/app.css" />
+<link rel="stylesheet" href="apps/missions/app.css" />
+<link rel="stylesheet" href="apps/forms.css" />
+<link rel="stylesheet" href="apps/meetings/app.css" />
+<link rel="stylesheet" href="apps/news/app.css" />
+<link rel="stylesheet" href="apps/scanner/app.css" />
+<link rel="stylesheet" href="apps/budget/app.css" />
+<link rel="stylesheet" href="apps/tasks/app.css" />
+<link rel="stylesheet" href="apps/remote/app.css" />
+<link rel="stylesheet" href="apps/notes/app.css" />
+<link rel="stylesheet" href="apps/deskspace/app.css" />
+<link rel="stylesheet" href="apps/launcher/styles.css" />
+<link rel="stylesheet" href="plugins/styles.css" />
+<link rel="stylesheet" href="apps/clock/app.css" />
 </head>
 <body>
   <div class="app-frame">
@@ -238,72 +256,9 @@
         </div>
       </div>
 
-      <div id="view-meeting" class="view is-hidden">
-        <div class="meeting" id="meeting" data-state="idle">
-          <button class="meeting-orb" id="meeting-orb" type="button" aria-label="Start recording the meeting">
-            <span class="meeting-orb-halo" aria-hidden="true"></span>
-            <span class="meeting-orb-ring" aria-hidden="true"></span>
-            <span class="meeting-orb-core" aria-hidden="true"><img src="../../resources/logo_icon.png" alt="" /></span>
-          </button>
-          <p class="meeting-time" id="meeting-time" aria-live="off"></p>
-          <p class="meeting-status" id="meeting-status" role="status">Tap the orb to start recording</p>
-          <button class="meeting-link" id="meeting-view" type="button" hidden>View minutes</button>
-        </div>
-        <div class="meeting-sheet" id="meeting-sheet" hidden>
-          <div class="meeting-sheet-card" role="dialog" aria-modal="true" aria-label="Meeting minutes">
-            <div class="meeting-sheet-head">
-              <button class="meeting-sheet-copy" id="meeting-copy" type="button">Copy</button>
-              <button class="meeting-sheet-close" id="meeting-sheet-close" type="button" aria-label="Close minutes">×</button>
-            </div>
-            <div class="bubble meeting-sheet-body"><div class="md" id="meeting-minutes"></div>
-              <details class="meeting-transcript"><summary>Transcript</summary><div class="md" id="meeting-transcript"></div></details>
-              <p class="meeting-saved" id="meeting-saved"></p>
-            </div>
-          </div>
-        </div>
-      </div>
+      <script src="apps/meetings/view.js"></script>
 
-      <div id="view-news" class="view is-hidden">
-        <div class="news-page">
-          <div class="news-head">
-            <div class="dashboard-header">
-              <p class="eyebrow">NEWS</p>
-              <h1 id="news-title">News</h1>
-              <p class="sub" id="news-sub">Headlines from BBC, The Guardian and NPR.</p>
-            </div>
-            <button class="news-refresh" id="news-refresh" type="button" aria-label="Refresh news">
-              <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v4.5h-4.5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
-              <span>Refresh</span>
-            </button>
-          </div>
-          <div class="capability-filters news-tabs" id="news-tabs" role="tablist" aria-label="News categories"></div>
-          <div class="news-grid" id="news-grid" aria-live="polite"></div>
-          <p class="news-hint" id="news-hint">Swipe a story left to ask Luna about it.</p>
-        </div>
-        <div class="meeting-sheet news-ask" id="news-ask" hidden>
-          <form class="meeting-sheet-card news-ask-card" id="news-ask-form" role="dialog" aria-modal="true" aria-labelledby="news-ask-title">
-            <div class="news-ask-head">
-              <div class="news-ask-story">
-                <span class="news-card-meta" id="news-ask-meta"></span>
-                <span class="news-ask-title" id="news-ask-title"></span>
-              </div>
-              <button class="meeting-sheet-close" id="news-ask-close" type="button" aria-label="Close">×</button>
-            </div>
-            <div class="news-ask-chips" id="news-ask-chips">
-              <button type="button">Summarize this</button>
-              <button type="button">Why does it matter?</button>
-              <button type="button">What’s the background?</button>
-              <button type="button">What are the different sides?</button>
-            </div>
-            <div class="news-ask-input">
-              <input id="news-ask-input" type="text" placeholder="Ask anything about this story…" autocomplete="off" maxlength="500" />
-              <button class="news-ask-send" type="submit" aria-label="Ask Luna">
-                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 19V5m0 0l-6 6m6-6l6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-              </button>
-            </div>
-          </form>
-        </div>
-      </div>
+      <script src="apps/news/view.js"></script>
 
       <div id="view-library" class="view is-hidden">
         <div class="library">
@@ -340,305 +295,24 @@
         </div>
       </div>
 
-      <div id="view-apps" class="view is-hidden">
+      <div id="view-apps" class="view is-hidden"></div>
+      <template id="apps-page-template">
         <div class="apps-home">
-          <div class="dashboard-header">
-            <p class="eyebrow">LUNA</p>
-            <h1>Apps</h1>
-            <p class="sub">Tools that open right inside Luna.</p>
-          </div>
-          <div class="app-grid">
-            <button class="app-tile" type="button" data-open-app="deskspace">
-              <span class="app-tile-icon"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><circle cx="12" cy="9.5" r="4.5" stroke="currentColor" stroke-width="1.8" fill="none"/><path d="M4 19.5h16M7 16.5h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="10.6" cy="8.2" r="1.1" fill="currentColor"/></svg></span>
-              <span class="app-tile-name">Deskspace</span>
-              <span class="app-tile-desc">Say it: news, live TV, music, as widgets</span>
-            </button>
-            <a class="app-tile" href="/training.html">
-              <span class="app-tile-icon"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M12 4.5l7.5 4-7.5 4-7.5-4z" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linejoin="round"/><path d="M7.5 10.5v4.2c0 1.5 2 2.8 4.5 2.8s4.5-1.3 4.5-2.8v-4.2" stroke="currentColor" stroke-width="1.8" fill="none"/><path d="M19.5 8.5v5.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>
-              <span class="app-tile-name">Training</span>
-              <span class="app-tile-desc">Review what Luna learns from</span>
-            </a>
-            <button class="app-tile" type="button" data-open-app="budget">
-              <span class="app-tile-icon"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M12 3.5a8.5 8.5 0 1 0 8.5 8.5H12z" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linejoin="round"/><path d="M15 3.9A8.5 8.5 0 0 1 20.1 9H15z" fill="currentColor"/></svg></span>
-              <span class="app-tile-name">Budget</span>
-              <span class="app-tile-desc">Spending, income and monthly limits</span>
-            </button>
-            <button class="app-tile" type="button" data-open-app="tasks">
-              <span class="app-tile-icon"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4" stroke="currentColor" stroke-width="1.8" fill="none"/><path d="M8.5 12.2l2.4 2.4 4.8-5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
-              <span class="app-tile-name">Tasks</span>
-              <span class="app-tile-desc">To-dos, due dates and lists</span>
-            </button>
-            <button class="app-tile" type="button" data-open-app="notes">
-              <span class="app-tile-icon"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M6 4h9.5L19 7.5V20H6z" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linejoin="round"/><path d="M9 10h7M9 13.5h7M9 17h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>
-              <span class="app-tile-name">Notes</span>
-              <span class="app-tile-desc">Write things down, autosaved</span>
-            </button>
-            <button class="app-tile" type="button" data-open-app="voice">
-              <span class="app-tile-icon"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" stroke="currentColor" stroke-width="1.8" fill="none"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/><path d="M3 5V3.5A.5.5 0 0 1 3.5 3H5M19 3h1.5a.5.5 0 0 1 .5.5V5" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg></span>
-              <span class="app-tile-name">Voice</span>
-              <span class="app-tile-desc">Hands-free; “scan this and …”</span>
-            </button>
-            <button class="app-tile" type="button" data-open-app="remote">
-              <span class="app-tile-icon"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><rect x="3" y="4.5" width="13" height="9.5" rx="2" stroke="currentColor" stroke-width="1.8" fill="none"/><path d="M7 18h5M9.5 14v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><rect x="17.5" y="8" width="4" height="11" rx="1.3" stroke="currentColor" stroke-width="1.6" fill="none"/></svg></span>
-              <span class="app-tile-name">Remote control</span>
-              <span class="app-tile-desc">Have your other devices do tasks</span>
-            </button>
-            <button class="app-tile" type="button" data-open-app="scanner">
-              <span class="app-tile-icon"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/><path d="M8 8.5v7M11 8.5v7M13.5 8.5v7M16 8.5v7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span>
-              <span class="app-tile-name">Scan &amp; compare</span>
-              <span class="app-tile-desc">Scan a barcode, compare store prices</span>
-            </button>
-            <button class="app-tile" type="button" data-open-app="vision">
-              <span class="app-tile-icon"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/><circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="1.7" fill="none"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/></svg></span>
-              <span class="app-tile-name">Visual intelligence</span>
-              <span class="app-tile-desc">Point the camera and ask out loud</span>
-            </button>
-            <button class="app-tile" type="button" data-open-app="news">
-              <span class="app-tile-icon"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M5 5h11v14H6.5A1.5 1.5 0 0 1 5 17.5z" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linejoin="round"/><path d="M16 9h3v8.5a1.5 1.5 0 0 1-3 0M8 9h5M8 12.5h5M8 16h3" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
-              <span class="app-tile-name">News</span>
-              <span class="app-tile-desc">Today’s headlines by topic</span>
-            </button>
-            <button class="app-tile" type="button" data-open-app="library">
-              <span class="app-tile-icon"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M6 3h9l3 3v15H6z" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linejoin="round"/><path d="M14 3v4h4M9 12h6M9 15.5h6" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linejoin="round" stroke-linecap="round"/></svg></span>
-              <span class="app-tile-name">Library</span>
-              <span class="app-tile-desc">Your files and files Luna made</span>
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <div id="view-tasks" class="view is-hidden">
-        <div class="tasks-app">
-          <div class="budget-top">
-            <div class="dashboard-header">
-              <p class="eyebrow">APPS</p>
-              <h1>Tasks</h1>
-              <p class="sub">Everything on your plate, including tasks Luna adds from chat.</p>
-            </div>
-            <button class="bud-action" id="tk-plan" type="button">Plan my day</button>
-          </div>
-          <div class="tk-layout">
-            <nav class="tk-views" id="tk-views" role="tablist" aria-label="Task views"></nav>
-            <section class="tk-main">
-              <div class="tk-main-head">
-                <h2 id="tk-view-title">Today</h2>
-                <label class="search-box tk-search">
-                  <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2" fill="none"/><path d="M21 21l-4.3-4.3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-                  <input type="search" id="tk-search" placeholder="Search tasks…" autocomplete="off" aria-label="Search tasks" />
-                </label>
-              </div>
-              <form class="tk-add" id="tk-add" autocomplete="off">
-                <span class="tk-add-plus" aria-hidden="true">+</span>
-                <input id="tk-add-input" type="text" maxlength="300" placeholder="Add a task…" aria-label="Add a task" enterkeyhint="done" />
-                <button class="bud-action is-primary tk-add-btn" type="submit">Add</button>
-              </form>
-              <div class="tk-add-preview" id="tk-add-preview" hidden></div>
-              <p class="tk-add-hint" id="tk-add-hint">Try “Call mom tomorrow 5pm #family !high”: dates, times, #list and !high are picked up.</p>
-              <p class="bud-status" id="tk-status" role="status" hidden></p>
-              <div id="tk-list" aria-live="polite"></div>
-              <button class="bud-link tk-clear" id="tk-clear" type="button" hidden>Clear completed</button>
-            </section>
-          </div>
-        </div>
-
-        <div class="meeting-sheet bud-sheet" id="tk-sheet" hidden>
-          <form class="meeting-sheet-card bud-sheet-card" id="tk-form" role="dialog" aria-modal="true" aria-labelledby="tk-form-heading" novalidate>
-            <div class="bud-sheet-head">
-              <h2 id="tk-form-heading">Edit task</h2>
-              <button class="meeting-sheet-close" id="tk-form-close" type="button" aria-label="Close">×</button>
-            </div>
-            <div class="bud-fields">
-              <label class="bud-field"><span class="bud-field-label">Task</span><input class="bud-input" name="task_title" type="text" maxlength="300" /></label>
-              <label class="bud-field"><span class="bud-field-label">Notes</span><textarea class="bud-input tk-notes-input" name="notes" rows="3" maxlength="5000" placeholder="Details, links…"></textarea></label>
-              <div class="bud-field-row tk-when">
-                <label class="bud-field"><span class="bud-field-label">Due date</span><input class="bud-input" name="date" type="date" /></label>
-                <label class="bud-field"><span class="bud-field-label">Time</span><input class="bud-input" name="time" type="time" /></label>
-              </div>
-              <div class="bud-field"><span class="bud-field-label">Priority</span>
-                <div class="bud-seg tk-priority" id="tk-priority" role="radiogroup" aria-label="Priority">
-                  <button class="bud-seg-btn" type="button" role="radio" data-priority="low">Low</button>
-                  <button class="bud-seg-btn" type="button" role="radio" data-priority="medium">Normal</button>
-                  <button class="bud-seg-btn" type="button" role="radio" data-priority="high">High</button>
-                </div>
-              </div>
-              <label class="bud-field"><span class="bud-field-label">List</span><input class="bud-input" name="task_list" type="text" maxlength="40" list="tk-list-options" placeholder="None" /></label>
-              <datalist id="tk-list-options"></datalist>
-            </div>
-            <p class="bud-form-error" id="tk-form-error" role="alert" hidden></p>
-            <div class="bud-sheet-foot">
-              <button class="bud-action is-danger" id="tk-form-delete" type="button">Delete</button>
-              <button class="bud-action" id="tk-form-done" type="button">Mark done</button>
-              <button class="bud-action is-primary" id="tk-form-save" type="submit">Save</button>
-            </div>
-          </form>
-        </div>
-      </div>
-
-      <div id="view-notes" class="view is-hidden">
-        <div class="notes-app">
-          <aside class="notes-side">
-            <div class="notes-side-head">
-              <div>
-                <p class="eyebrow">APPS</p>
-                <h1>Notes</h1>
-              </div>
-              <button class="notes-new" id="notes-new" type="button" aria-label="New note" title="New note">
-                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
-              </button>
-            </div>
-            <label class="search-box notes-search">
-              <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2" fill="none"/><path d="M21 21l-4.3-4.3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-              <input type="search" id="notes-search" placeholder="Search notes…" autocomplete="off" aria-label="Search notes" />
-            </label>
-            <ul class="notes-list" id="notes-list" aria-live="polite"></ul>
-          </aside>
-          <section class="notes-main">
-            <div class="note-placeholder" id="note-placeholder">
-              <p>Pick a note, or start a new one.</p>
-              <button class="bud-action is-primary" id="note-placeholder-new" type="button">＋ New note</button>
-            </div>
-            <div class="note-editor" id="note-editor" hidden>
-              <div class="note-toolbar">
-                <button class="note-tool note-back" id="note-back" type="button" aria-label="Back to notes">
-                  <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                  <span>Notes</span>
-                </button>
-                <span class="note-date" id="note-date"></span>
-                <span class="note-saved" id="note-saved" role="status"></span>
-                <button class="note-tool" id="note-pin" type="button" aria-pressed="false" title="Pin to top" aria-label="Pin">
-                  <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M9 4h6l-1 5 3 3v2H7v-2l3-3zM12 14v6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></svg>
-                </button>
-                <button class="note-tool" id="note-ask" type="button" title="Ask Luna about this note">Ask Luna</button>
-                <button class="note-tool is-danger" id="note-delete" type="button" title="Delete note" aria-label="Delete note">
-                  <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2M7 7l1 13h8l1-13" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></svg>
-                </button>
-              </div>
-              <input class="note-title" id="note-title" type="text" maxlength="300" placeholder="Title" aria-label="Note title" />
-              <textarea class="note-body" id="note-body" placeholder="Start writing…" aria-label="Note"></textarea>
-            </div>
+          <div class="apps-header"><h1>Apps</h1></div>
+          <section class="custom-apps" aria-label="My apps"></section>
+          <section class="apps-built-in" aria-label="Built-in apps">
+            <div class="app-grid"></div>
           </section>
         </div>
-      </div>
+      </template>
 
-      <div id="view-remote" class="view is-hidden">
-        <header class="rc-header">
-          <div class="rc-picker">
-            <button class="rc-picker-btn" id="rc-picker-btn" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="rc-menu">
-              <span class="rc-picker-icon" id="rc-picker-icon" aria-hidden="true"></span>
-              <span class="rc-picker-text">
-                <span class="rc-picker-eyebrow">Remote control</span>
-                <span class="rc-picker-label" id="rc-picker-label">Pick a device</span>
-              </span>
-              <svg class="rc-picker-chevron" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
-            </button>
-            <div class="rc-menu" id="rc-menu" hidden>
-              <p class="rc-menu-head">Devices <span>· pick one or more</span></p>
-              <div class="rc-devices" id="rc-devices" role="listbox" aria-multiselectable="true" aria-label="Devices"></div>
-              <p class="rc-notice" id="rc-notice" hidden></p>
-              <button class="rc-menu-refresh" id="rc-refresh" type="button">
-                <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                <span>Refresh devices</span>
-              </button>
-            </div>
-          </div>
-          <button class="rc-new" id="rc-new-session" type="button" title="Start a fresh conversation on each device">
-            <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
-            <span>New session</span>
-          </button>
-        </header>
-        <section class="rc-conversation" id="rc-runs" aria-live="polite">
-          <div class="empty-conversation rc-empty" id="rc-empty">
-            <span class="empty-conversation-mark rc-empty-mark"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><rect x="3" y="4.5" width="13" height="9.5" rx="2" stroke="currentColor" stroke-width="1.8" fill="none"/><path d="M7 18h5M9.5 14v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><rect x="17.5" y="8" width="4" height="11" rx="1.3" stroke="currentColor" stroke-width="1.6" fill="none"/></svg></span>
-            <h2>Control your devices</h2>
-            <p>Pick a device at the top and tell it what to do. Its own Luna does the work and answers here.</p>
-            <div class="rc-suggestions" id="rc-suggestions">
-              <button type="button" class="rc-suggestion">What apps are open?</button>
-              <button type="button" class="rc-suggestion">Open Chrome</button>
-              <button type="button" class="rc-suggestion">Mute the volume</button>
-              <button type="button" class="rc-suggestion">How much battery is left?</button>
-            </div>
-          </div>
-        </section>
-        <footer class="composer rc-composer">
-          <form class="composer-bar rc-bar" id="rc-form" autocomplete="off">
-            <input type="text" class="composer-input rc-input" id="rc-input" maxlength="4000" placeholder="Pick a device first" aria-label="Task" />
-            <button class="send-btn rc-send" id="rc-send" type="submit" aria-label="Send" disabled>
-              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
-            </button>
-          </form>
-        </footer>
-      </div>
+      <script src="apps/tasks/view.js"></script>
 
-      <div id="view-budget" class="view is-hidden">
-        <div class="budget">
-          <div class="budget-top">
-            <div class="dashboard-header">
-              <p class="eyebrow">APPS</p>
-              <h1>Budget</h1>
-              <p class="sub">Where your money went this month, and what’s left.</p>
-            </div>
-            <div class="bud-month" role="group" aria-label="Month">
-              <button class="bud-month-btn" id="bud-prev" type="button" aria-label="Previous month">‹</button>
-              <span class="bud-month-label" id="bud-month-label"></span>
-              <button class="bud-month-btn" id="bud-next" type="button" aria-label="Next month">›</button>
-            </div>
-          </div>
+      <script src="apps/notes/view.js"></script>
 
-          <section class="bud-hero" id="bud-hero" aria-live="polite"></section>
+      <script src="apps/remote/view.js"></script>
 
-          <div class="bud-actions">
-            <button class="bud-action is-primary" id="bud-add-expense" type="button">＋ Expense</button>
-            <button class="bud-action" id="bud-add-income" type="button">＋ Income</button>
-            <div class="bud-action bud-receipt" id="bud-receipt-btn">
-              <span>Scan receipt</span>
-              <input class="bud-receipt-file" id="bud-receipt" type="file" accept="image/*" capture="environment" aria-label="Scan a receipt" />
-            </div>
-            <button class="bud-action" id="bud-ask" type="button">Ask Luna</button>
-            <button class="bud-action" id="bud-export" type="button">Export CSV</button>
-          </div>
-          <p class="bud-status" id="bud-status" role="status" hidden></p>
-
-          <div class="bud-grid">
-            <section class="bud-card">
-              <div class="bud-card-head">
-                <h2>Categories</h2>
-                <button class="bud-link" id="bud-add-category" type="button">＋ Category</button>
-              </div>
-              <ul class="bud-cats" id="bud-cats"></ul>
-            </section>
-            <section class="bud-card">
-              <div class="bud-card-head"><h2>Last 6 months</h2><span class="bud-legend"><i class="is-spent"></i>Spent <i class="is-income"></i>Income</span></div>
-              <div class="bud-trend" id="bud-trend"></div>
-            </section>
-          </div>
-
-          <section class="bud-card bud-txns-card">
-            <div class="bud-card-head">
-              <h2>Transactions</h2>
-              <label class="search-box bud-search">
-                <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2" fill="none"/><path d="M21 21l-4.3-4.3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-                <input type="search" id="bud-search" placeholder="Search…" autocomplete="off" />
-              </label>
-            </div>
-            <div id="bud-txns"></div>
-          </section>
-        </div>
-
-        <div class="meeting-sheet bud-sheet" id="bud-sheet" hidden>
-          <form class="meeting-sheet-card bud-sheet-card" id="bud-form" role="dialog" aria-modal="true" aria-labelledby="bud-form-title" novalidate>
-            <div class="bud-sheet-head">
-              <h2 id="bud-form-title">Add expense</h2>
-              <button class="meeting-sheet-close" id="bud-form-close" type="button" aria-label="Close">×</button>
-            </div>
-            <div class="bud-fields" id="bud-fields"></div>
-            <p class="bud-form-error" id="bud-form-error" role="alert" hidden></p>
-            <div class="bud-sheet-foot">
-              <button class="bud-action is-danger" id="bud-form-delete" type="button" hidden>Delete</button>
-              <button class="bud-action is-primary" id="bud-form-save" type="submit">Save</button>
-            </div>
-          </form>
-        </div>
-      </div>
+      <script src="apps/budget/view.js"></script>
 
       <!-- Filled by orb-pages.js: the Library of the voice screen's right page, as a page of its own. -->
       <div id="view-knowledge" class="view is-hidden" aria-label="Knowledge base"></div>
@@ -647,55 +321,7 @@
     </main>
   </div>
 
-  <div class="meeting-sheet scan-sheet" id="scan-sheet" hidden>
-    <div class="meeting-sheet-card scan-card" role="dialog" aria-modal="true" aria-labelledby="scan-title">
-      <div class="scan-head">
-        <h2 id="scan-title">Scan a barcode</h2>
-        <button class="meeting-sheet-close" id="scan-close" type="button" aria-label="Close scanner">×</button>
-      </div>
-
-      <div class="scan-step" data-step="scan">
-        <div class="scan-viewfinder" id="scan-viewfinder" hidden>
-          <video id="scan-video" playsinline muted></video>
-          <div class="scan-frame" aria-hidden="true"><span class="scan-laser"></span></div>
-        </div>
-        <p class="scan-status" id="scan-status" role="status"></p>
-        <div class="scan-actions">
-          <!-- The file input itself covers the button, invisible, so the tap lands
-               on it directly. iPhone Safari won't open the camera from a label for
-               a hidden input or from a script-triggered click. -->
-          <div class="scan-btn is-primary scan-photo" id="scan-photo-btn">
-            <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2l1.5-2h6l1.5 2h2A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.5" stroke="currentColor" stroke-width="1.8" fill="none"/></svg>
-            <span id="scan-photo-label">Take a photo of the barcode</span>
-            <input type="file" class="scan-file" id="scan-photo" accept="image/*" capture="environment" aria-label="Take a photo of the barcode" />
-          </div>
-        </div>
-        <form class="scan-manual" id="scan-manual">
-          <input id="scan-code" type="text" inputmode="numeric" autocomplete="off" placeholder="Or type the number under the barcode" maxlength="18" />
-          <button class="scan-btn" type="submit">Look up</button>
-        </form>
-      </div>
-
-      <div class="scan-step" data-step="product" hidden>
-        <div class="scan-product">
-          <img class="scan-product-img" id="scan-product-img" alt="" referrerpolicy="no-referrer" />
-          <div class="scan-product-text">
-            <span class="scan-product-meta" id="scan-product-meta"></span>
-            <span class="scan-product-title" id="scan-product-title"></span>
-          </div>
-        </div>
-        <p class="scan-note" id="scan-product-note"></p>
-        <form class="scan-compare" id="scan-compare">
-          <label class="scan-label" for="scan-query">Compare prices for</label>
-          <input id="scan-query" type="text" autocomplete="off" maxlength="160" required />
-          <div class="scan-actions">
-            <button class="scan-btn is-primary" type="submit">Compare prices</button>
-            <button class="scan-btn" id="scan-again" type="button">Scan another</button>
-          </div>
-        </form>
-      </div>
-    </div>
-  </div>
+  <script src="apps/scanner/view.js"></script>
 
   <div class="explore-overlay is-hidden" id="explore-overlay" role="dialog" aria-modal="true" aria-labelledby="explore-title">
     <button class="explore-backdrop" type="button" aria-label="Close Explore"></button>
@@ -727,84 +353,7 @@
   <script src="auth-fetch.js"></script>
   <script src="server-connection.js"></script>
   <script src="window-controls.js"></script>
-  <main class="deskspace" id="deskspace" aria-label="Deskspace" hidden>
-    <div class="ds-scene" aria-hidden="true"><i></i><i></i><i></i></div>
-    <button class="ds-home" id="ds-close" type="button" aria-label="Home" title="Home">
-      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 11.2 12 4.5l8 6.7M6.5 9.5V19.5h4v-5h3v5h4V9.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      <span>Home</span>
-    </button>
-    <div class="ds-center">
-      <div class="ds-sphere" id="ds-sphere" aria-hidden="true">
-        <!-- Luna's logo, rebuilt: a clear glass sphere whose rim thickens into a crescent moon, and a sparkle. -->
-        <svg class="ds-moon" viewBox="0 0 200 200">
-          <defs>
-            <radialGradient id="ds-glass" cx="40%" cy="34%" r="74%">
-              <stop offset="0" stop-color="#fff" stop-opacity="0.85"/>
-              <stop offset="0.5" stop-color="#f3f5f9" stop-opacity="0.35"/>
-              <stop offset="0.86" stop-color="#d9dde6" stop-opacity="0.45"/>
-              <stop offset="1" stop-color="#a9b1bf" stop-opacity="0.7"/>
-            </radialGradient>
-            <linearGradient id="ds-rim" x1="0.15" y1="0.1" x2="0.85" y2="0.95">
-              <stop offset="0" stop-color="#fff"/>
-              <stop offset="0.55" stop-color="#aab2bf"/>
-              <stop offset="1" stop-color="#7d8696"/>
-            </linearGradient>
-            <linearGradient id="ds-cres" x1="0.3" y1="0.1" x2="0.75" y2="1">
-              <stop offset="0" stop-color="#eef1f6" stop-opacity="0.5"/>
-              <stop offset="0.5" stop-color="#ffffff" stop-opacity="0.95"/>
-              <stop offset="1" stop-color="#cfd5df" stop-opacity="0.95"/>
-            </linearGradient>
-            <linearGradient id="ds-cres-shade" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0.3" stop-color="#7f8898" stop-opacity="0"/>
-              <stop offset="0.72" stop-color="#7f8898" stop-opacity="0.75"/>
-              <stop offset="1" stop-color="#7f8898" stop-opacity="0.45"/>
-            </linearGradient>
-            <linearGradient id="ds-cres-glint" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0.3" stop-color="#fff" stop-opacity="0"/>
-              <stop offset="0.7" stop-color="#fff" stop-opacity="1"/>
-              <stop offset="1" stop-color="#fff" stop-opacity="0.7"/>
-            </linearGradient>
-            <mask id="ds-in-sphere"><circle cx="100" cy="100" r="83.5" fill="#fff"/></mask>
-            <mask id="ds-cres-mask">
-              <circle cx="100" cy="100" r="84" fill="#fff"/>
-              <circle class="ds-cut" cx="88" cy="86" r="76" fill="#000"/>
-            </mask>
-            <radialGradient id="ds-shadow" cx="50%" cy="50%" r="50%">
-              <stop offset="0" stop-color="#2d3340" stop-opacity="0.22"/>
-              <stop offset="1" stop-color="#2d3340" stop-opacity="0"/>
-            </radialGradient>
-            <radialGradient id="ds-hl" cx="50%" cy="50%" r="50%">
-              <stop offset="0" stop-color="#fff" stop-opacity="0.9"/>
-              <stop offset="1" stop-color="#fff" stop-opacity="0"/>
-            </radialGradient>
-          </defs>
-          <ellipse class="ds-floor" cx="104" cy="191" rx="64" ry="8" fill="url(#ds-shadow)"/>
-          <circle cx="100" cy="100" r="84" fill="url(#ds-glass)"/>
-          <g class="ds-phase">
-            <circle cx="100" cy="100" r="84" fill="url(#ds-cres)" mask="url(#ds-cres-mask)"/>
-            <g mask="url(#ds-in-sphere)">
-              <circle class="ds-cut" cx="88" cy="86" r="76.6" fill="none" stroke="url(#ds-cres-shade)" stroke-width="1.6"/>
-              <circle class="ds-glint ds-cut" cx="88" cy="86" r="78.4" fill="none" stroke="url(#ds-cres-glint)" stroke-width="2"/>
-            </g>
-          </g>
-          <ellipse cx="72" cy="56" rx="34" ry="18" fill="url(#ds-hl)" opacity="0.55" transform="rotate(-30 72 56)"/>
-          <circle cx="100" cy="100" r="84" fill="none" stroke="url(#ds-rim)" stroke-width="1.4"/>
-          <circle cx="100" cy="100" r="82.4" fill="none" stroke="#fff" stroke-opacity="0.7" stroke-width="0.9"/>
-          <g transform="translate(147 50)"><g class="ds-spark">
-            <circle r="13" fill="url(#ds-hl)"/>
-            <path d="M0 -12 C1 -2.8 2.8 -1 12 0 C2.8 1 1 2.8 0 12 C-1 2.8 -2.8 1 -12 0 C-2.8 -1 -1 -2.8 0 -12 Z" fill="#fff" stroke="#c3c9d4" stroke-width="0.6"/>
-          </g></g>
-        </svg>
-      </div>
-      <p class="ds-status" id="ds-status" role="status" aria-live="polite"></p>
-      <p class="ds-heard" id="ds-heard"></p>
-      <p class="ds-reply" id="ds-reply" aria-live="polite"></p>
-    </div>
-    <div class="ds-board" id="ds-board"></div>
-    <form class="ds-form" id="ds-form" autocomplete="off">
-      <input class="ds-input" id="ds-input" type="text" placeholder="Or type: latest tech news · live news on Sky · what’s playing" aria-label="Ask Luna" />
-    </form>
-  </main>
+  <script src="apps/deskspace/view.js"></script>
 
   <div class="voice-only" id="voice-only" role="dialog" aria-modal="true" aria-label="Voice mode" hidden>
     <div class="vo-stage">
@@ -880,22 +429,34 @@
   <script src="attachments.js"></script>
   <script src="composer-plus.js"></script>
   <script src="voice-input.js"></script>
+  <script src="plugins/settings.js"></script>
   <script src="settings.js"></script>
   <script src="personality.js"></script>
   <script src="mood-brain.js"></script>
   <script src="agent-steps.js"></script>
   <script src="library.js"></script>
-  <script src="news.js"></script>
-  <script src="meeting.js"></script>
-  <script src="scanner.js"></script>
-  <script src="budget.js"></script>
-  <script src="tasks.js"></script>
-  <script src="notes.js"></script>
-  <script src="remote.js"></script>
+  <script src="apps/registry.js"></script>
+  <script src="apps/news/app.js"></script>
+  <script src="apps/meetings/app.js"></script>
+  <script src="apps/scanner/app.js"></script>
+  <script src="apps/budget/app.js"></script>
+  <script src="apps/tasks/app.js"></script>
+  <script src="apps/notes/app.js"></script>
+  <script src="apps/remote/app.js"></script>
   <script src="voice-only.js"></script>
   <script src="vo-sphere.js"></script>
+  <script src="apps/launcher/custom-app-builder.js"></script>
+  <script src="apps/launcher/custom-apps.js"></script>
+  <script src="apps/deskspace/app.js"></script>
+  <script src="apps/built-ins.js"></script>
+  <script src="apps/missions/app.js"></script>
+  <script src="apps/recipes/app.js"></script>
+  <script src="apps/lab/app.js"></script>
+  <script src="apps/systems/app.js"></script>
+  <script src="apps/library/app.js"></script>
+  <script src="apps/clock/app.js"></script>
+  <script src="apps/launcher/index.js"></script>
   <script src="orb-pages.js"></script>
-  <script src="deskspace.js"></script>
   <script src="object-tracker.js"></script>
   <script src="camera-motion.js"></script>
   <script src="vision.js"></script>

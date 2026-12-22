@@ -55,9 +55,9 @@ async def upload_file(
     try:
         # A voice-mode scan whose task Luna handles itself (fill a form, prices, "scan this")
         # reads the photo its own way, so the slow full vision description is skipped.
-        from server.services.scan_tasks import reads_photo_itself
-        # A camera-page photo is only looked at if the question is about it (server/services/camera_answers.py).
-        from server.services.camera_answers import FRAME_PREFIX
+        from server.services.perception.scan_tasks import reads_photo_itself
+        # A camera-page photo is only looked at if the question is about it (server/services/perception/camera_answers.py).
+        from server.services.perception.camera_answers import FRAME_PREFIX
         camera = bool(for_request) and (file.filename or "").startswith(FRAME_PREFIX)
         quick = camera or (bool(for_request) and reads_photo_itself(for_request))
         attachment = await save_upload(db, file.filename or "file", bytes(data), conversation_id, describe=not quick,

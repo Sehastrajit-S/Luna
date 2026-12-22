@@ -9,8 +9,9 @@ from fastapi import APIRouter, Body, Header, HTTPException
 from fastapi.responses import StreamingResponse
 
 from server.config import settings
+from server.runtime import local_models
 from server.services.llm import targets as llm_targets
-from server.services.settings_store import SettingsError, read_settings, token_ok, update_settings
+from server.services.persistence.settings_store import SettingsError, read_settings, token_ok, update_settings
 
 router = APIRouter(prefix="/api/settings", tags=["settings"])
 _model_download = asyncio.Lock()
@@ -23,7 +24,10 @@ async def get_setup():
     """Model readiness for the first-launch UI. Never returns credentials."""
     reachable = False
     models = []
+    managed = local_models.enabled()
     try:
+        if managed and not local_models.running():
+            raise httpx.ConnectError("The private model engine is not running.")
         async with httpx.AsyncClient(timeout=4.0) as client:
             response = await client.get(f"{llm_targets.ollama_base_url()}/api/tags")
             response.raise_for_status()
@@ -40,7 +44,7 @@ async def get_setup():
             provider, f"{provider}_api_key")
         ready = bool(getattr(settings, key, ""))
     return {"ready": ready, "provider": provider, "ollama_available": reachable,
-            "download_model": _LOCAL_MODEL}
+            "managed_local_models": managed, "download_model": _LOCAL_MODEL}
 
 
 @router.post("/setup/local-model")
@@ -53,6 +57,9 @@ async def download_local_model(x_luna_token: str | None = Header(default=None)):
     async def progress():
         async with _model_download:
             try:
+                if local_models.enabled():
+                    async for item in local_models.prepare():
+                        yield json.dumps(item) + "\n"
                 async with httpx.AsyncClient(timeout=httpx.Timeout(600.0, connect=10.0)) as client:
                     for model in (_LOCAL_MODEL, _EMBED_MODEL):
                         async with client.stream("POST", f"{llm_targets.ollama_base_url()}/api/pull",
@@ -73,7 +80,7 @@ async def download_local_model(x_luna_token: str | None = Header(default=None)):
                 update_settings({"llm_provider": "ollama", "ollama_model": _LOCAL_MODEL,
                                  "ollama_embed_model": _EMBED_MODEL})
                 yield json.dumps({"done": True}) + "\n"
-            except (httpx.HTTPError, ValueError, SettingsError) as error:
+            except (httpx.HTTPError, OSError, RuntimeError, ValueError, SettingsError) as error:
                 yield json.dumps({"error": f"Could not prepare the local model: {error}"}) + "\n"
 
     return StreamingResponse(progress(), media_type="application/x-ndjson")

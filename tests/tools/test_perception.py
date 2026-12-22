@@ -24,7 +24,7 @@ def _pc(app="chrome.exe", title="New Tab - Google Chrome", idle=3, media=None, *
 
 class ClassifyTests(unittest.TestCase):
     def test_media_session_is_watching_even_behind_another_window(self) -> None:
-        from server.services.pc_signals import classify
+        from server.services.system_controls.pc_signals import classify
 
         sig = classify(_pc("Code.exe", "main.py - Visual Studio Code", media=[
             {"app": "4DF9E0F8.Netflix_mcm4njqhnhss8!Netflix.App", "title": "Dune: Part Two", "status": "playing"}]))
@@ -33,7 +33,7 @@ class ClassifyTests(unittest.TestCase):
         self.assertTrue(sig["media_known"])
 
     def test_paused_and_music_and_nothing(self) -> None:
-        from server.services.pc_signals import classify
+        from server.services.system_controls.pc_signals import classify
 
         paused = classify(_pc(media=[{"app": "Chrome", "title": "Some video", "status": "paused"}]))
         self.assertFalse(paused["watching"]["playing"])
@@ -43,7 +43,7 @@ class ClassifyTests(unittest.TestCase):
         self.assertFalse(classify(_pc())["media_known"])        # an old reporter: no media key at all
 
     def test_gaming_call_and_working(self) -> None:
-        from server.services.pc_signals import classify
+        from server.services.system_controls.pc_signals import classify
 
         game = classify(_pc("valorant-win64-shipping.exe", "VALORANT", idle=0))
         self.assertEqual(game["gaming"]["label"], "Valorant")
@@ -57,12 +57,12 @@ class ClassifyTests(unittest.TestCase):
 
 class _Tracker(unittest.TestCase):
     def setUp(self) -> None:
-        from server.services import activity_tracker
+        from server.services.activity import activity_tracker
 
         activity_tracker._pc_pending.clear()
-        self.patches = [mock.patch("server.services.geo.user_tz", return_value=PHOENIX),
-                        mock.patch("server.services.dataset_recorder.pc_state", return_value=None)]
-        self.room = mock.patch("server.services.activity_tracker._room_state", return_value={})
+        self.patches = [mock.patch("server.services.location.geo.user_tz", return_value=PHOENIX),
+                        mock.patch("server.services.training.dataset_recorder.pc_state", return_value=None)]
+        self.room = mock.patch("server.services.activity.activity_tracker._room_state", return_value={})
         for p in [*self.patches, self.room]:
             p.start()
         self.db = _db()
@@ -73,7 +73,7 @@ class _Tracker(unittest.TestCase):
         self.db.close()
 
     def _act(self, title, category, started=T0, **kw):
-        from server.services.activity_tracker import Activity
+        from server.services.activity.activity_tracker import Activity
 
         act = Activity(title=title, status="in_progress", category=category, started_at=started,
                        last_updated=started, **kw)
@@ -82,16 +82,16 @@ class _Tracker(unittest.TestCase):
         return act
 
     def _current(self, now):
-        from server.services.activity_tracker import ActivityTracker
+        from server.services.activity.activity_tracker import ActivityTracker
 
-        with mock.patch("server.services.activity_tracker.datetime") as dt:
+        with mock.patch("server.services.activity.activity_tracker.datetime") as dt:
             dt.utcnow.return_value = now
             return [a.id for a in ActivityTracker(self.db).get_current_activities()]
 
 
 class PcBoundaryTests(_Tracker):
     def test_a_movie_playing_behind_vscode_stays_alive(self) -> None:
-        from server.services.activity_tracker import ActivityTracker
+        from server.services.activity.activity_tracker import ActivityTracker
 
         act = self._act("Watching Dune: Part Two on Netflix", "entertainment")
         tracker = ActivityTracker(self.db)
@@ -101,7 +101,7 @@ class PcBoundaryTests(_Tracker):
         self.assertEqual((act.status, act.pc_seen_at), ("in_progress", T0 + timedelta(minutes=60)))
 
     def test_paused_gets_a_snack_break_then_ends(self) -> None:
-        from server.services.activity_tracker import ActivityTracker
+        from server.services.activity.activity_tracker import ActivityTracker
 
         act = self._act("Watching Dune: Part Two on Netflix", "entertainment")
         tracker = ActivityTracker(self.db)
@@ -113,7 +113,7 @@ class PcBoundaryTests(_Tracker):
         self.assertEqual(act.completed_at, T0 + timedelta(minutes=10))
 
     def test_session_closed_ends_after_the_short_grace_even_if_idle(self) -> None:
-        from server.services.activity_tracker import ActivityTracker
+        from server.services.activity.activity_tracker import ActivityTracker
 
         act = self._act("Watching Dune: Part Two on Netflix", "entertainment")
         tracker = ActivityTracker(self.db)
@@ -123,7 +123,7 @@ class PcBoundaryTests(_Tracker):
         self.assertEqual([a.id for a in tracker.sync_pc(gone, T0 + timedelta(minutes=94))], [act.id])
 
     def test_gaming_starts_and_ends(self) -> None:
-        from server.services.activity_tracker import Activity, ActivityTracker
+        from server.services.activity.activity_tracker import Activity, ActivityTracker
 
         tracker = ActivityTracker(self.db)
         game = _pc("valorant-win64-shipping.exe", "VALORANT", idle=0)
@@ -138,7 +138,7 @@ class PcBoundaryTests(_Tracker):
         self.assertEqual(act.completed_at, T0 + timedelta(minutes=40))
 
     def test_alt_tabbing_out_between_rounds_keeps_the_start_clock(self) -> None:
-        from server.services.activity_tracker import Activity, ActivityTracker
+        from server.services.activity.activity_tracker import Activity, ActivityTracker
 
         tracker = ActivityTracker(self.db)
         game = _pc("valorant-win64-shipping.exe", "VALORANT", idle=0)
@@ -156,7 +156,7 @@ class PcBoundaryTests(_Tracker):
         self.assertEqual(self.db.query(Activity).count(), 1)        # the first one ended; the new one isn't due
 
     def test_a_call_starts_fast_and_ends_fast(self) -> None:
-        from server.services.activity_tracker import Activity, ActivityTracker
+        from server.services.activity.activity_tracker import Activity, ActivityTracker
 
         tracker = ActivityTracker(self.db)
         call = _pc(call=True, call_reason="Teams microphone in use")
@@ -167,7 +167,7 @@ class PcBoundaryTests(_Tracker):
         self.assertEqual(tracker.sync_pc(_pc(), T0 + timedelta(minutes=21, seconds=5)), [act])
 
     def test_nobody_in_the_room_means_the_pc_doesnt_open_a_watching(self) -> None:
-        from server.services.activity_tracker import Activity, ActivityTracker
+        from server.services.activity.activity_tracker import Activity, ActivityTracker
 
         tracker = ActivityTracker(self.db)
         video = _pc(media=[CHROME_NETFLIX], idle=900)
@@ -181,19 +181,19 @@ class PcBoundaryTests(_Tracker):
 
 class TwoThingsAtOnceTests(_Tracker):
     def test_dinner_while_watching_a_movie_is_two_activities(self) -> None:
-        from server.services.activity_tracker import Activity, ActivityTracker
+        from server.services.activity.activity_tracker import Activity, ActivityTracker
 
         reply = ('[{"title": "Eating dinner", "status": "in_progress", "category": "meal", "who": "user", '
                  '"estimated_duration_minutes": 40}, {"title": "Watching Dune: Part Two", "status": "in_progress", '
                  '"category": "entertainment", "who": "user", "estimated_duration_minutes": 166}]')
-        with mock.patch("server.services.activity_tracker.ollama.complete", new=mock.AsyncMock(return_value=reply)):
+        with mock.patch("server.services.activity.activity_tracker.ollama.complete", new=mock.AsyncMock(return_value=reply)):
             got = asyncio.run(ActivityTracker(self.db).process_message("eating dinner while watching dune", 1))
         self.assertEqual(got.title, "Eating dinner")
         self.assertEqual(sorted((a.title, a.category) for a in self.db.query(Activity).all()),
                          [("Eating dinner", "meal"), ("Watching Dune: Part Two", "entertainment")])
 
     def test_a_single_object_answer_still_works(self) -> None:
-        from server.services.activity_tracker import _parse_activities
+        from server.services.activity.activity_tracker import _parse_activities
 
         self.assertEqual(_parse_activities('Sure: {"title": "Cooking"}'), [{"title": "Cooking"}])
         self.assertEqual(_parse_activities("null"), [])
@@ -201,7 +201,7 @@ class TwoThingsAtOnceTests(_Tracker):
         self.assertEqual(_parse_activities("no idea"), [])
 
     def test_a_meal_that_mentions_a_movie_isnt_tied_to_the_pc(self) -> None:
-        from server.services.activity_tracker import Activity, ActivityTracker
+        from server.services.activity.activity_tracker import Activity, ActivityTracker
 
         meal = self._act("Eating dinner while watching a movie", "meal", estimated_duration_minutes=40)
         tracker = ActivityTracker(self.db)
@@ -222,7 +222,7 @@ class RoomAndModeTests(_Tracker):
         movie = self._act("Watching a movie on TV", "entertainment")
         errand = self._act("Picking up groceries", "errands")
         self.room.stop()
-        self.room = mock.patch("server.services.activity_tracker._room_state",
+        self.room = mock.patch("server.services.activity.activity_tracker._room_state",
                                return_value={"mode": "out", "mode_since": T0 + timedelta(minutes=30)})
         self.room.start()
         live = self._current(T0 + timedelta(minutes=40))
@@ -235,7 +235,7 @@ class RoomAndModeTests(_Tracker):
         meal = self._act("Eating dinner", "meal")
         left = T0 + timedelta(minutes=50)
         self.room.stop()
-        self.room = mock.patch("server.services.activity_tracker._room_state", return_value={
+        self.room = mock.patch("server.services.activity.activity_tracker._room_state", return_value={
             "camera_on": True, "present": False, "last_left": left})
         self.room.start()
         self.assertIn(movie.id, self._current(left + timedelta(minutes=10)))       # a bathroom break
@@ -253,28 +253,28 @@ class RoomAndModeTests(_Tracker):
 
 class OverheardAndSituationTests(unittest.TestCase):
     def test_overheard_speech_is_counted_for_ten_minutes(self) -> None:
-        from server.services import moment
+        from server.services.state_engine import moment
 
         moment._overheard.clear()
         now = datetime(2026, 12, 6, 2, 0, tzinfo=timezone.utc)
-        with mock.patch("server.services.moment._now", return_value=now - timedelta(minutes=15)):
+        with mock.patch("server.services.state_engine.moment._now", return_value=now - timedelta(minutes=15)):
             moment.overheard("old chatter")
-        with mock.patch("server.services.moment._now", return_value=now - timedelta(minutes=2)):
+        with mock.patch("server.services.state_engine.moment._now", return_value=now - timedelta(minutes=2)):
             moment.overheard("and then he said")
             moment.overheard("   ")
         self.assertEqual(moment.overheard_recently(now=now), (1, now - timedelta(minutes=2)))
         moment._overheard.clear()
 
     def test_situation_fuses_the_pc_and_sound(self) -> None:
-        from server.services import moment, situation
+        from server.services.state_engine import moment, situation
 
         moment._overheard.clear()
         now = datetime(2026, 12, 6, 2, 0, tzinfo=timezone.utc)
         pc = _pc("Code.exe", "main.py - Visual Studio Code", idle=20, media=[
             CHROME_NETFLIX, {"app": "Spotify.exe", "title": "Song", "artist": "Band", "status": "playing"}])
-        with mock.patch("server.services.dataset_recorder.pc_state", return_value=pc), \
-                mock.patch("server.services.away_mode.status", return_value={}), \
-                mock.patch("server.services.moment.overheard_recently", return_value=(3, now)):
+        with mock.patch("server.services.training.dataset_recorder.pc_state", return_value=pc), \
+                mock.patch("server.services.away.mode.status", return_value={}), \
+                mock.patch("server.services.state_engine.moment.overheard_recently", return_value=(3, now)):
             s = situation.build(now)
         text = "\n".join(s["lines"])
         self.assertEqual(s["where"], "at the PC")
@@ -283,10 +283,10 @@ class OverheardAndSituationTests(unittest.TestCase):
         self.assertIn("heard 3 times", text)
 
     def test_situation_says_when_the_pc_is_silent(self) -> None:
-        from server.services import situation
+        from server.services.state_engine import situation
 
-        with mock.patch("server.services.dataset_recorder.pc_state", return_value=None), \
-                mock.patch("server.services.away_mode.status", return_value={"mode": "sleep",
+        with mock.patch("server.services.training.dataset_recorder.pc_state", return_value=None), \
+                mock.patch("server.services.away.mode.status", return_value={"mode": "sleep",
                                                                              "since": "2026-12-06T01:00:00+00:00"}):
             s = situation.build(datetime(2026, 12, 6, 2, 0, tzinfo=timezone.utc))
         self.assertEqual(s["where"], "asleep")
@@ -298,7 +298,7 @@ class DeliveryTests(_Tracker):
         return self._act("Waiting for a pizza delivery from Domino's", "errands", estimated_duration_minutes=35)
 
     def test_delivered_email_ends_it_at_the_email_time(self) -> None:
-        from server.services import delivery_watch
+        from server.services.activity import delivery_watch
 
         act = self._pizza()
         msgs = [{"from": "Domino's <orders@dominos.com>", "subject": "Your order is on its way",
@@ -311,7 +311,7 @@ class DeliveryTests(_Tracker):
         self.assertEqual((act.status, act.completed_at), ("done", T0 + timedelta(minutes=28)))
 
     def test_eta_updates_the_expected_length(self) -> None:
-        from server.services import delivery_watch
+        from server.services.activity import delivery_watch
 
         act = self._pizza()
         at_time = [{"from": "DoorDash <no-reply@doordash.com>", "subject": "Order update",
@@ -324,30 +324,30 @@ class DeliveryTests(_Tracker):
         self.assertEqual(act.status, "in_progress")
 
     def test_check_skips_without_gmail_and_audits_errors(self) -> None:
-        from server.services import delivery_watch
+        from server.services.activity import delivery_watch
         from server.services.workspace_integrations.base import WorkspaceIntegrationError
 
         self._pizza()
         now = T0 + timedelta(minutes=10)
         with mock.patch("server.config.settings.google_workspace_refresh_token", ""), \
                 mock.patch("server.config.settings.google_workspace_access_token", ""), \
-                mock.patch("server.services.workspace_integrations.google.google_workspace") as gw:
+                mock.patch("server.plugins.gmail.client.gmail_request") as gw:
             self.assertEqual(asyncio.run(delivery_watch.check(self.db, now)), [])
             gw.assert_not_called()
         with mock.patch("server.config.settings.google_workspace_refresh_token", "x"), \
-                mock.patch("server.services.workspace_integrations.google.google_workspace",
+                mock.patch("server.plugins.gmail.client.gmail_request",
                            new=mock.AsyncMock(side_effect=WorkspaceIntegrationError("token expired"))), \
-                mock.patch("server.services.audit_log.record_audit") as audit:
+                mock.patch("server.services.access.audit_log.record_audit") as audit:
             self.assertEqual(asyncio.run(delivery_watch.check(self.db, now)), [])
         audit.assert_called_once()
         self.assertEqual((audit.call_args.args[0], audit.call_args.kwargs["status"]),
                          ("delivery.gmail_check", "error"))
 
     def test_no_delivery_means_no_mail_is_read(self) -> None:
-        from server.services import delivery_watch
+        from server.services.activity import delivery_watch
 
         self._act("Watching a movie", "entertainment")
-        with mock.patch("server.services.workspace_integrations.google.google_workspace") as gw:
+        with mock.patch("server.plugins.gmail.client.gmail_request") as gw:
             self.assertEqual(asyncio.run(delivery_watch.check(self.db, T0)), [])
         gw.assert_not_called()
 

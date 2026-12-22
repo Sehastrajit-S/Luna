@@ -1,0 +1,72 @@
+"""Install, connect, and configure trusted Luna plugins."""
+
+import httpx
+from fastapi import APIRouter, Depends, Header, HTTPException
+from pydantic import BaseModel, SecretStr
+
+from server.plugins import manager as plugin_manager
+from server.plugins.catalog import PLUGINS
+from server.plugins.definition import PluginError
+from server.services.persistence.settings_store import token_ok
+
+router = APIRouter(prefix="/api/plugins", tags=["plugins"])
+
+
+def require_local_token(x_luna_token: str | None = Header(default=None)):
+    if not token_ok(x_luna_token):
+        raise HTTPException(403, "Luna needs its local access token to change plugins.")
+
+
+def get_plugin(plugin_id: str):
+    plugin = PLUGINS.get(plugin_id)
+    if plugin is None:
+        raise HTTPException(404, "That plugin is not in the catalog.")
+    return plugin
+
+
+class Connection(BaseModel):
+    credential: SecretStr
+
+
+class Permission(BaseModel):
+    permission: str
+
+
+@router.get("")
+def list_plugins():
+    return plugin_manager.catalog()
+
+
+@router.put("/{plugin_id}/installation", dependencies=[Depends(require_local_token)])
+def install(plugin_id: str):
+    return plugin_manager.install(get_plugin(plugin_id))
+
+
+@router.delete("/{plugin_id}/installation", dependencies=[Depends(require_local_token)])
+def uninstall(plugin_id: str):
+    return plugin_manager.disconnect(get_plugin(plugin_id), uninstall=True)
+
+
+@router.put("/{plugin_id}/connection", dependencies=[Depends(require_local_token)])
+async def connect(plugin_id: str, connection: Connection):
+    plugin = get_plugin(plugin_id)
+    try:
+        return await plugin_manager.connect(plugin, connection.credential.get_secret_value())
+    except PluginError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except (httpx.HTTPError, ValueError) as exc:
+        raise HTTPException(502, f"Luna could not verify the connection with {plugin.name}. Try again.") from exc
+
+
+@router.delete("/{plugin_id}/connection", dependencies=[Depends(require_local_token)])
+def disconnect(plugin_id: str):
+    return plugin_manager.disconnect(get_plugin(plugin_id))
+
+
+@router.put("/{plugin_id}/permission", dependencies=[Depends(require_local_token)])
+def set_permission(plugin_id: str, payload: Permission):
+    plugin = get_plugin(plugin_id)
+    try:
+        return plugin_manager.set_permission(plugin, payload.permission)
+    except PluginError as exc:
+        raise HTTPException(400, str(exc)) from exc

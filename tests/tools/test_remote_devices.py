@@ -13,8 +13,8 @@ import httpx
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from server.routers import remote as remote_router
-from server.services import remote_devices as rd
+from server.apps.remote import router as remote_router
+from server.apps.remote import devices as rd
 
 LAPTOP = "laptop.tail1.ts.net"
 DESK = "desk.tail1.ts.net"

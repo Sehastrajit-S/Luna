@@ -86,8 +86,7 @@ npm run web       # Luna at http://localhost:8899`}</code></pre>
         <p>Open <strong>Settings → AI model</strong> in Luna, or set it in <code>.env</code>.</p>
         <ul>
           <li>
-            <strong>Ollama (local, free, private):</strong> follow Luna’s welcome screen to get the Ollama desktop app,
-            then choose <strong>Download local model</strong>. You can reopen this from <strong>Settings → AI model → Set up a local model</strong>. Docker Compose includes Ollama.
+            <strong>Ollama (local, free, private):</strong> choose <strong>Set up local chat</strong> in Luna. The desktop app sets up its own model engine and models. You can reopen this from <strong>Settings → AI model → Set up a local model</strong>. Docker Compose includes Ollama.
           </li>
           <li><strong>A cloud model:</strong> pick a provider and paste its API key: Anthropic, Google, Groq, Mistral, Cohere, NVIDIA NIM, or any OpenAI-compatible service such as OpenRouter.</li>
         </ul>

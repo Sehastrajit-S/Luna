@@ -65,7 +65,7 @@ async def dispatch_direct_commands(ctx: ChatContext) -> None:
     Detect and handle direct commands that bypass LLM generation.
     Sets ctx.dispatched = True if handled.
     """
-    from server.services import read_only_turn
+    from server.services.conversation import read_only_turn
     if read_only_turn.active.get():
         return                                   # a read-only turn (self-test) never runs a direct command
 
@@ -86,7 +86,7 @@ async def dispatch_direct_commands(ctx: ChatContext) -> None:
             msg = full
 
     # ── "Pull up the Luna dashboard on the server", "show me the infra hub" → the server's own screen ──
-    from server.services import engine_status
+    from server.services.diagnostics import engine_status
     wanted = None if getattr(ctx, "is_business", False) else engine_status.parse(msg)
     if wanted:
         ctx.dispatched = True
@@ -118,15 +118,15 @@ async def dispatch_direct_commands(ctx: ChatContext) -> None:
 
     # ── "Scan this and …" with a photo (voice-only mode) / "submit it" after a fill ──
     # Before the multi-step check: "scan this then fill the form" is one scan task.
-    from server.services import scan_tasks
+    from server.services.perception import scan_tasks
     conv_id = getattr(ctx.conv, "id", None)
     submit_title = scan_tasks.wants_submit(conv_id, msg)
     if submit_title:
         ctx.dispatched = True
         ctx.direct_command_type = "submit_form"
         ctx.had_tool_call = True
-        from server.services import form_filler
-        from server.services.audit_log import record_audit
+        from server.services.browser import form_filler
+        from server.services.access.audit_log import record_audit
         try:
             ctx.full_response = await asyncio.to_thread(form_filler.submit_form, submit_title)
             ctx.tool_succeeded = True
@@ -209,7 +209,7 @@ async def dispatch_direct_commands(ctx: ChatContext) -> None:
     # ── "Open Slack on my PC", "pull up live news on the computer" → done on the PC ──
     # Before the news shortcut: "the latest news on my PC" is for the PC's screen, not this chat.
     if not ctx.is_business and forced is None and not has_files:
-        from server.services import pc_control
+        from server.services.system_controls import pc_control
 
         pc_cmd = pc_control.parse_open(msg)
         if pc_cmd:
@@ -229,11 +229,11 @@ async def dispatch_direct_commands(ctx: ChatContext) -> None:
     from server.services.agent_loop.grounding import linked_page
     asks_about_page = forced is None and not has_files and linked_page(request) is not None
     if forced is None and not has_files and not asks_about_page:
-        from server.services import news_feed
+        from server.apps.news import feed as news_feed
         channel = news_feed.live_request(request)
         if channel:                                 # "live news" → the stream itself, playing in the reply
-            from server.routers.deskspace import CHANNELS
-            from server.services import widgets
+            from server.apps.deskspace.channels import CHANNELS
+            from server.services.hud import widgets
             ctx.dispatched = True
             ctx.direct_command_type = f"live_news:{channel}"
             ctx.had_tool_call = True
@@ -267,13 +267,13 @@ async def dispatch_direct_commands(ctx: ChatContext) -> None:
 
     # ── A page to read and talk about, beside the chat ("pull up the Wikipedia page on black holes", a link) ──
     if not ctx.is_business and forced is None and not has_files and not ctx.cli and not getattr(ctx, "voice", False):
-        from server.services import page_reader
+        from server.services.browser import page_reader
         asked = page_reader.request(request)
         if asked and asked.get("site") == "":            # "I want their official website": of the page on screen
-            from server.services.session_state import page_title
+            from server.services.conversation.session_state import page_title
             asked = {"site": name} if (name := page_title(ctx.db, ctx.conv.id)) else None
         if asked:
-            from server.services.audit_log import record_audit
+            from server.services.access.audit_log import record_audit
             ctx.dispatched = True
             ctx.direct_command_type = "open_page"
             ctx.had_tool_call = True
@@ -295,11 +295,11 @@ async def dispatch_direct_commands(ctx: ChatContext) -> None:
     # Before app launch: plain chrome.exe stops at Chrome's profile picker. Before
     # web search: "search X on LinkedIn" means LinkedIn's own search, not the web's.
     if not ctx.is_business and forced is None:
-        from server.services import browser_open
-        from server.services.news_feed import embed_suggestions
+        from server.services.browser import browser_open
+        from server.apps.news.feed import embed_suggestions
         conv_id = getattr(ctx.conv, "id", None)
         # "any new messages?", "who emailed me?": who wrote, per platform, without opening anything.
-        from server.services import messages_brief
+        from server.services.channels import messages_brief
         sources = messages_brief.parse_brief_request(msg)
         if sources:
             ctx.dispatched = True
@@ -310,7 +310,7 @@ async def dispatch_direct_commands(ctx: ChatContext) -> None:
             ctx.tool_succeeded = any(b.ok for b in briefs)
             ctx.full_response_parts = [ctx.full_response]
             return
-        from server.services import messaging
+        from server.services.channels import messaging
         # "send Arjun hi on WhatsApp": ask for approval straight away (the model sometimes
         # didn't call the tool, or took half a minute to), then send with the on-screen checks.
         wanted = messaging.parse_send_request(msg) or messaging.parse_follow_up_send(conv_id, msg)
@@ -338,7 +338,7 @@ async def dispatch_direct_commands(ctx: ChatContext) -> None:
             ctx.full_response_parts = [ctx.full_response]
             return
         # "find 10 internship posts on linkedin from the last 20 mins": read the site in the user's browser.
-        from server.services import site_reader
+        from server.services.browser import site_reader
         ask = site_reader.parse_read_request(msg)
         if ask and not browser_open.answer_pending(conv_id, msg):
             ctx.dispatched = True
@@ -395,7 +395,7 @@ async def dispatch_direct_commands(ctx: ChatContext) -> None:
     # "what's on my calendar today", "do I have anything tomorrow", "what are my reminders",
     # "start a meeting", "notes from my last meeting". Google Calendar is read-only here.
     if not ctx.is_business and not has_files:
-        from server.services import widgets as _widgets
+        from server.services.hud import widgets as _widgets
 
         widget_reply, widget_kind = None, ""
         try:
@@ -419,8 +419,8 @@ async def dispatch_direct_commands(ctx: ChatContext) -> None:
     # ── Travel: "where am I", "how long to the airport by bike", "coffee near me", "when should I leave" ──
     # Before the lookup skills: "coffee near me" is a map question (real places, real distances), not a web search.
     if not ctx.is_business:
-        from server.services import geo
-        from server.services import widgets as _widgets
+        from server.services.location import geo
+        from server.services.hud import widgets as _widgets
 
         try:
             geo_out = await asyncio.to_thread(geo.ask, msg)
@@ -506,7 +506,7 @@ async def dispatch_direct_commands(ctx: ChatContext) -> None:
 
     # ── Sleep timer for music ("turn it off in an hour if I'm sleeping") ───────
     if not ctx.is_business:
-        from server.services import media_timers
+        from server.services.media import media_timers
 
         timer_cmd = media_timers.parse_command(msg)
         if timer_cmd:
@@ -529,7 +529,7 @@ async def dispatch_direct_commands(ctx: ChatContext) -> None:
 
     # ── "What did I do today?": from the day's record (the model alone invented appointments) ──
     if not ctx.is_business:
-        from server.services import day_log
+        from server.services.activity import day_log
 
         day_reply = await asyncio.to_thread(day_log.fast_answer, msg)
         if day_reply:
@@ -542,7 +542,7 @@ async def dispatch_direct_commands(ctx: ChatContext) -> None:
 
     # ── Room questions the camera's memory answers exactly ("where are my keys?") ──
     if not ctx.is_business:
-        from server.services import room_answers
+        from server.services.perception import room_answers
 
         room_reply = await asyncio.to_thread(room_answers.fast_answer, msg)
         if room_reply:
@@ -555,7 +555,7 @@ async def dispatch_direct_commands(ctx: ChatContext) -> None:
 
     # ── Screens: "put Chrome on the left monitor", "live news on the TV", "turn off the screens" ──
     if not ctx.is_business:
-        from server.services import pc_control
+        from server.services.system_controls import pc_control
 
         screen_cmd = pc_control.parse(msg)
         if screen_cmd:
@@ -568,7 +568,7 @@ async def dispatch_direct_commands(ctx: ChatContext) -> None:
 
     # ── Stepping away inside the home ("I'm going to take a bath") and the music offer's "yes" ──
     if not ctx.is_business:
-        from server.services import away_plans
+        from server.services.away import plans as away_plans
 
         away_reply = await asyncio.to_thread(away_plans.fast_answer, msg)
         if away_reply:
@@ -598,17 +598,17 @@ async def dispatch_direct_commands(ctx: ChatContext) -> None:
 
     # ── Spotify ───────────────────────────────────────────────────────────────
     if not ctx.is_business:
-        from server.services.spotify import spotify_service
+        from server.plugins.spotify.client import spotify_service
         spotify_track = None if ctx.cli else spotify_service.get_current()
         direct_spotify_cmd = parse_user_spotify_request(msg, spotify_track)
         if not direct_spotify_cmd:
             # "The song is called Jujubi", right after the wrong one started, is a request to play it.
-            from server.services.music_names import name_given
+            from server.services.media.music_names import name_given
             given = name_given(msg)
             direct_spotify_cmd = {"action": "play", "query": given} if given else None
         if direct_spotify_cmd and direct_spotify_cmd.get("query"):
             # "my favourite song" and "that" are not titles: find out which song is meant first.
-            from server.services import music_taste
+            from server.services.media import music_taste
             pick = music_taste.resolve(direct_spotify_cmd["query"], ctx.db, history)
             if pick and pick.query:
                 direct_spotify_cmd = {**direct_spotify_cmd, "query": pick.query, "named": pick.query}
@@ -626,7 +626,7 @@ async def dispatch_direct_commands(ctx: ChatContext) -> None:
             ctx.direct_command_type = "spotify"
             ctx.full_response = await _handle_spotify(direct_spotify_cmd, ctx)
             if spotify_service.is_connected and direct_spotify_cmd.get("action") != "queue":
-                from server.services.widgets import marker as _marker
+                from server.services.hud.widgets import marker as _marker
                 ctx.full_response += _marker("music")
             ctx.full_response_parts = [ctx.full_response]
             return
@@ -645,7 +645,7 @@ async def dispatch_direct_commands(ctx: ChatContext) -> None:
             else:
                 ctx.full_response = "Spotify isn't connected yet."
             if spotify_service.is_connected:
-                from server.services.widgets import marker as _marker
+                from server.services.hud.widgets import marker as _marker
                 ctx.full_response += _marker("music")
             ctx.full_response_parts = [ctx.full_response]
             return
@@ -655,7 +655,7 @@ async def dispatch_direct_commands(ctx: ChatContext) -> None:
         direct_launch_app = parse_user_launch_request(msg)
         if direct_launch_app and sys.platform != "win32":
             # Luna's server runs in Docker: it has no apps of its own to open. "Open Slack" means the PC.
-            from server.services import pc_control
+            from server.services.system_controls import pc_control
 
             pc_cmd = pc_control.parse_open(msg, pc_only=True)
             if pc_cmd:
@@ -670,7 +670,7 @@ async def dispatch_direct_commands(ctx: ChatContext) -> None:
             ctx.dispatched = True
             ctx.direct_command_type = "launch"
             from server.services.app_launcher import find_app, launch_app
-            from server.services.verification import verify_app_window
+            from server.services.tool_runner.verification import verify_app_window
             success, launch_message = launch_app(direct_launch_app)
             if success:
                 # Say it's open only once its window shows up.
@@ -738,7 +738,7 @@ _OWN_REQUEST_RE = re.compile(
 async def _send_with_approval(ctx: ChatContext, to: str, text: str) -> str:
     """Ask the user to approve the exact WhatsApp message, then send it (message_contact)."""
     from server.services.chat_pipeline.stage_tools import _wait_for_confirmation
-    from server.services.permission_manager import permission_manager
+    from server.services.access.permission_manager import permission_manager
 
     args = {"to": to, "text": text, "app": "whatsapp"}
     decision, message, confirm_id = permission_manager.check("message_contact", args)
@@ -803,7 +803,7 @@ async def _search_answer_context(ctx: ChatContext, history: list[dict] | None, q
 
 async def _handle_spotify(cmd: dict, ctx: ChatContext) -> str:
     """Execute a Spotify command and return the response text."""
-    from server.services.spotify import spotify_service
+    from server.plugins.spotify.client import spotify_service
 
     action = cmd["action"]
     if action == "play":
@@ -851,7 +851,7 @@ async def _handle_spotify(cmd: dict, ctx: ChatContext) -> str:
         ctx.tool_succeeded = ok
         return "Going back." if ok else "I couldn't go back."
     elif action == "transfer":
-        from server.services.audit_log import record_audit
+        from server.services.access.audit_log import record_audit
 
         result = await asyncio.to_thread(spotify_service.transfer, cmd.get("device") or "")
         ctx.tool_succeeded = result["ok"]

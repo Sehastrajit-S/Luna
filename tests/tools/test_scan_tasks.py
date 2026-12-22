@@ -9,8 +9,8 @@ from unittest import mock
 
 from tests.tools import _bootstrap  # noqa: F401
 
-from server.services import form_filler as F
-from server.services import scan_tasks as S
+from server.services.browser import form_filler as F
+from server.services.perception import scan_tasks as S
 
 
 class IntentTests(unittest.TestCase):
@@ -42,7 +42,7 @@ class HandleTests(unittest.TestCase):
         opened = {"error": "", "evidence": evidence, "profile_key": "me@gmail.com"}
         filled = F.FillResult(title="Internship application", filled=[("Email address", "me@gmail.com")], empty=["Date of birth"])
         with mock.patch("server.services.shopping.barcode.decode_qr", return_value="https://forms.gle/abc"), \
-             mock.patch("server.services.browser_open.open_website", return_value=opened) as open_site, \
+             mock.patch("server.services.browser.browser_open.open_website", return_value=opened) as open_site, \
              mock.patch.object(F, "my_details", mock.AsyncMock(return_value={"email": "me@gmail.com"})) as mine, \
              mock.patch.object(F, "fill_form", return_value=filled) as fill, \
              mock.patch.object(S.asyncio, "sleep", mock.AsyncMock()):
@@ -165,7 +165,7 @@ class FillTests(unittest.TestCase):
         uia = FakeUIA(elements)
         details = F.complete_details({"full_name": "Asha Rao", "email": "asha@example.com", "phone": "555 0100",
                                       "country": "India"})
-        with mock.patch("server.services.verification.capture_window", return_value=None):
+        with mock.patch("server.services.tool_runner.verification.capture_window", return_value=None):
             result = F.fill_form(details, window={"hwnd": 9, "title": "Apply - Google Chrome"}, uia=uia,
                                  keys=FakeKeys(uia), sleep=lambda s: None)
         self.assertEqual(result.filled, [("First name", "Asha"), ("Last name", "Rao"),
@@ -180,7 +180,7 @@ class FillTests(unittest.TestCase):
         elements = [FakeElement("Email address")]
         elements[0].value = "someone@else.com"
         uia = FakeUIA(elements)
-        with mock.patch("server.services.verification.capture_window", return_value=None):
+        with mock.patch("server.services.tool_runner.verification.capture_window", return_value=None):
             result = F.fill_form({"email": "me@x.com"}, window={"hwnd": 9, "title": "t"}, uia=uia, keys=FakeKeys(uia),
                                  sleep=lambda s: None)
         self.assertEqual(result.skipped, ["Email address (already filled)"])

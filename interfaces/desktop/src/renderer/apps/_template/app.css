@@ -1,0 +1,8 @@
+.example-counter {
+  flex: 1;
+  overflow: auto;
+  padding: 24px;
+  color: var(--ink);
+}
+.example-counter output { display: block; font-size: 2rem; margin-bottom: 12px; }
+.example-counter button { padding: 8px 14px; border: 1px solid var(--hairline); border-radius: 8px; }

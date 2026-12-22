@@ -14,7 +14,7 @@ It runs on the same computer as Luna, on the CPU or a GPU, and nothing leaves th
 ## How it gets onto a computer
 
 Luna does it all by itself, in the background, the first time the server starts
-([server/services/laya.py](../server/services/laya.py)):
+([server/runtime/laya/supervisor.py](../server/runtime/laya/supervisor.py)):
 
 | Step | Where | Size |
 |---|---|---|
@@ -23,7 +23,7 @@ Luna does it all by itself, in the background, the first time the server starts
 | The trained heads: `router/`, `feeling/`, `moment/` from [Sehastrajit/luna-laya](https://huggingface.co/Sehastrajit/luna-laya) | `data/laya/models` | 48 MB |
 | The reader, `Qwen/Qwen3.5-0.8B` through `nandakishorm/vega-U` | `data/laya/hf`, or your `HF_HOME` | about 1.8 GB |
 
-Then it starts [server/laya_service/serve.py](../server/laya_service/serve.py) on `127.0.0.1` with a random port
+Then it starts [server/runtime/laya/serve.py](../server/runtime/laya/serve.py) on `127.0.0.1` with a random port
 and a token in `data/laya/token`. It keeps the service running and restarts it after a crash (three times, then
 it stays down until Luna restarts). Its output goes to `data/laya/service.log`.
 

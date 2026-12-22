@@ -15,7 +15,7 @@ from starlette.routing import Route
 from starlette.testclient import TestClient
 
 from server.core import access
-from server.services import settings_store
+from server.services.persistence import settings_store
 
 TOKEN = "s3cret-token"
 OWNER = "owner@example.com"
@@ -154,7 +154,7 @@ class TailscaleIdentityTests(unittest.TestCase):
     STATUS = '{"Self": {"UserID": 42}, "User": {"42": {"LoginName": "Owner@Example.com"}}}'
 
     def _load(self, **overrides):
-        from server.services import tailscale_identity as ti
+        from server.services.access import tailscale_identity as ti
         values = {"tailscale_trust_owner": True, "tailscale_trusted_logins": "", **overrides}
         done = mock.Mock(stdout=self.STATUS)
         with mock.patch.multiple(ti.settings, **values), \
@@ -170,7 +170,7 @@ class TailscaleIdentityTests(unittest.TestCase):
         self.assertEqual(logins, frozenset({"friend@example.com"}))
 
     def test_no_tailscale_means_no_identity_trust(self) -> None:
-        from server.services import tailscale_identity as ti
+        from server.services.access import tailscale_identity as ti
         with mock.patch.object(ti.shutil, "which", return_value=None):
             self.assertEqual(ti._owner_login(), "")
 

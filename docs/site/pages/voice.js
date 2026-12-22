@@ -26,7 +26,7 @@ export default function Voice() {
           No audio leaves your machine.
         </p>
 
-        <p>The pipeline runs as the <code>voice_runtime</code> background process (<code>server/processes/voice_runtime/</code>)
+        <p>The pipeline runs as the <code>voice_runtime</code> background process (<code>server/runtime/processes/voice_runtime/</code>)
         and exposes its state through <code>/api/voice/</code>. The frontend's <code>VoiceOrb</code> component
         connects to this state and drives the animated listening indicator.</p>
 

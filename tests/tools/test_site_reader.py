@@ -9,7 +9,7 @@ from unittest import mock
 
 from tests.tools import _bootstrap  # noqa: F401
 
-from server.services import site_reader as R
+from server.services.browser import site_reader as R
 from server.services.files.ocr import OcrBox
 
 
@@ -137,7 +137,7 @@ class LoopTests(unittest.TestCase):
             return boxes
 
         with mock.patch.object(R, "_same_picture", side_effect=lambda a, b: same_after is not None and position["screen"] > same_after), \
-             mock.patch("server.services.verification.save_screenshot", return_value="shot.png"):
+             mock.patch("server.services.tool_runner.verification.save_screenshot", return_value="shot.png"):
             result = R.read_site("https://linkedin", "linkedin", title_hint="linkedin", linkedin_posts=True,
                                  limit=limit, max_age_minutes=max_age, scrolls=8, sleep=lambda s: None,
                                  opener=lambda req: {"error": ""}, find_window=lambda: {"hwnd": 7},
@@ -180,7 +180,7 @@ class ToolTests(unittest.TestCase):
         fake = R.ReadResult(site="linkedin", url="u", posts=[R.Post("A One", "h", "3m", 3, "Intern role")],
                             screens=4, stopped_because="found 1 posts")
         with mock.patch.object(R, "read_site", return_value=fake) as read, \
-             mock.patch("server.services.audit_log.record_audit"):
+             mock.patch("server.services.access.audit_log.record_audit"):
             out = asyncio.run(execute_tool_call({"tool": "read_website", "args": {
                 "site": "linkedin", "query": "internship", "limit": 10, "max_age_minutes": 20}}, None, 1))
         data = json.loads(out)

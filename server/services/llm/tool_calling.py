@@ -28,7 +28,7 @@ import httpx
 from server.config import settings
 from server.services.llm.providers import _TIMEOUT, _anthropic_headers, _openai_headers
 from server.services.llm.targets import Target, chain, mark_failed, mark_ok, primary
-from server.services.telemetry import tracer
+from server.services.diagnostics.telemetry import tracer
 from server.services.tool_runner.parser import find_text_tool_calls, parse_arguments as _parse_arguments
 
 logger = logging.getLogger(__name__)

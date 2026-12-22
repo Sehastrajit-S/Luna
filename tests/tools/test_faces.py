@@ -1,4 +1,4 @@
-"""Visual intelligence → People: grouping, naming, merging and forgetting faces (server/services/faces.py)."""
+"""Visual intelligence → People: grouping, naming, merging and forgetting faces (server/services/perception/faces.py)."""
 import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
@@ -16,7 +16,7 @@ def unit(seed: int) -> np.ndarray:
 
 class FaceBookTests(unittest.TestCase):
     def setUp(self) -> None:
-        from server.services.faces import FaceBook
+        from server.services.perception.faces import FaceBook
 
         self.dir = tempfile.TemporaryDirectory()
         self.root = Path(self.dir.name)
@@ -35,7 +35,7 @@ class FaceBookTests(unittest.TestCase):
         (self.root / "faces" / f"{pid}.jpg").write_bytes(b"jpg")
 
     def test_matching_prefers_the_closest_person(self) -> None:
-        from server.services.faces import MATCH
+        from server.services.perception.faces import MATCH
 
         self.add("a", 1, seed=1)
         self.add("b", 2, seed=2)
@@ -62,7 +62,7 @@ class FaceBookTests(unittest.TestCase):
         self.assertFalse((self.root / "faces" / "b.jpg").exists())
 
     def test_rename_clear_and_forget(self) -> None:
-        from server.services.faces import FacesError
+        from server.services.perception.faces import FacesError
 
         self.add("a", 1)
         self.assertEqual(self.book.rename("a", "Mum")["label"], "Mum")
@@ -74,7 +74,7 @@ class FaceBookTests(unittest.TestCase):
         self.assertEqual(ctx.exception.kind, "not_found")
 
     def test_old_unnamed_groups_expire_but_named_stay(self) -> None:
-        from server.services.faces import FaceBook, UNNAMED_TTL_DAYS
+        from server.services.perception.faces import FaceBook, UNNAMED_TTL_DAYS
 
         self.add("old", 1, days_ago=UNNAMED_TTL_DAYS + 1)
         self.add("named", 2, name="Taylor", days_ago=UNNAMED_TTL_DAYS + 1)
@@ -84,14 +84,14 @@ class FaceBookTests(unittest.TestCase):
         self.assertEqual({p["id"] for p in reloaded.people()}, {"named", "fresh"})
 
     def test_missing_models_is_not_configured(self) -> None:
-        from server.services.faces import FacesError
+        from server.services.perception.faces import FacesError
 
         with self.assertRaises(FacesError) as ctx:
             self.book._models()
         self.assertEqual(ctx.exception.kind, "not_configured")
 
     def test_bad_frame(self) -> None:
-        from server.services.faces import FacesError
+        from server.services.perception.faces import FacesError
 
         with self.assertRaises(FacesError) as ctx:
             self.book.analyze(b"not an image")
@@ -100,7 +100,7 @@ class FaceBookTests(unittest.TestCase):
 
 class OwnerTests(unittest.TestCase):
     def setUp(self) -> None:
-        from server.services.faces import FaceBook
+        from server.services.perception.faces import FaceBook
 
         self.dir = tempfile.TemporaryDirectory()
         self.book = FaceBook(store_dir=Path(self.dir.name))
@@ -120,7 +120,7 @@ class OwnerTests(unittest.TestCase):
         self.assertEqual([p["owner"] for p in self.book.people() if p["name"]], [True, False])
 
     def test_owner_needs_a_name(self) -> None:
-        from server.services.faces import FacesError
+        from server.services.perception.faces import FacesError
 
         with self.assertRaises(FacesError) as ctx:
             self.book.set_owner("c")
@@ -129,7 +129,7 @@ class OwnerTests(unittest.TestCase):
 
 class BrightenTests(unittest.TestCase):
     def test_lifts_dark_frames_and_leaves_bright_ones(self) -> None:
-        from server.services.faces import DARK_MEAN, brighten
+        from server.services.perception.faces import DARK_MEAN, brighten
 
         dark = np.full((60, 80, 3), 12, np.uint8)
         dark[20:40, 30:50] = 30                      # a dim "face" in a dark room

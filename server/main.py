@@ -6,11 +6,11 @@ from pathlib import Path
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, RedirectResponse
 
 from server.config import settings
 from server.models.database import init_db, Base, engine
-from server.services.activity_tracker import Activity
+from server.services.activity.activity_tracker import Activity
 from server.services.scheduler import luna_scheduler
 from server.routers import chat, memory, calendar, system, voice as voice_router, spotify as spotify_router, state as state_router, train as train_router, sleep as sleep_router, luna as luna_router, agent as agent_router, channels as channels_router, admin as admin_router, workspace_integrations as workspace_integrations_router
 from server.routers.proactive import router as proactive_router
@@ -22,31 +22,33 @@ from server.routers.health_integrations import router as health_router
 from server.routers.skills import router as skills_router
 from server.routers.files import router as files_router
 from server.routers.settings import router as settings_router
-from server.routers.remote import router as remote_router
+from server.apps.remote.router import router as remote_router
 from server.routers.library import router as library_router
-from server.routers.meetings import router as meetings_router
-from server.routers.news import router as news_router
+from server.apps.meetings.router import router as meetings_router
+from server.apps.news.router import router as news_router
 from server.routers.site_view import router as site_view_router
 from server.routers.shopping import router as shopping_router
-from server.routers.budget import router as budget_router
-from server.routers.tasks import router as tasks_router
-from server.routers.notes import router as notes_router
+from server.apps.budget.router import router as budget_router
+from server.apps.tasks.router import router as tasks_router
+from server.apps.notes.router import router as notes_router
+from server.routers.apps import router as apps_router
+from server.routers.plugins import router as plugins_router
 from server.routers.knowledge import router as knowledge_router
 from server.routers.vision import router as vision_router
-from server.routers.deskspace import router as deskspace_router
+from server.apps.deskspace.router import router as deskspace_router
 from server.routers.geo import router as geo_router
 from server.routers.channel_access import router as channel_access_router
 from server.middleware.rate_limit import RateLimitMiddleware
 from server.middleware.logging_middleware import RequestIDMiddleware
 from server.core.logging import configure_logging
 from server.core.access import RemoteAccessMiddleware
-from server.processes.registry import start_lifecycle_processes, stop_lifecycle_processes
-from server.services.telemetry import tracer
+from server.runtime.processes.registry import start_lifecycle_processes, stop_lifecycle_processes
+from server.services.diagnostics.telemetry import tracer
 from server.models.database import SessionLocal
 
 # Configure structured logging before anything else logs
 configure_logging()
-from server.services import self_health  # noqa: E402
+from server.services.diagnostics import self_health  # noqa: E402
 self_health.install()      # every ERROR from here on is a self-health signal
 
 
@@ -56,11 +58,11 @@ async def lifespan(app: FastAPI):
     Base.metadata.create_all(bind=engine)
     init_db()
     # Temporary chats don't survive a restart.
-    from server.services.conversations import purge_temporary
+    from server.services.conversation.conversations import purge_temporary
     with SessionLocal() as _db:
         purge_temporary(_db)
     # Local access token for settings writes (read by the desktop app's main process).
-    from server.services.settings_store import local_api_token
+    from server.services.persistence.settings_store import local_api_token
     local_api_token()
     tracer.init(SessionLocal)
     # Test/eval instances run without reminders, check-ins and other jobs that
@@ -69,6 +71,8 @@ async def lifespan(app: FastAPI):
     if jobs:
         luna_scheduler.start()
         start_lifecycle_processes()
+    from server.runtime import local_models
+    await local_models.start_if_installed()
     selector_task = None
     health_task = None
     if jobs and settings.self_health_enabled:
@@ -92,12 +96,12 @@ async def lifespan(app: FastAPI):
         from server.services.knowledge import search as _library_search
         library_task = asyncio.create_task(_library_search.run_forever())
     signal_task = None
-    from server.services import signal_poller
+    from server.services.channels import signal_poller
     if jobs and signal_poller.configured():
         import asyncio
         signal_task = asyncio.create_task(signal_poller.run_forever())
     # Laya (fast intent and feeling reader) sets itself up and starts in the background; test instances skip it.
-    from server.services import laya
+    from server.runtime.laya import supervisor as laya
     if jobs:
         laya.start()
     yield
@@ -110,10 +114,11 @@ async def lifespan(app: FastAPI):
     if library_task is not None:
         library_task.cancel()
     await tracer.flush()
-    from server.services import luna_browser
+    from server.services.browser import luna_browser
     luna_browser.close()       # Luna's own browser, if it was started
     laya.stop()
-    from server.services import site_view
+    await local_models.stop()
+    from server.services.browser import site_view
     await site_view.shutdown()   # the one behind the page panel
     if jobs:
         luna_scheduler.stop()
@@ -216,6 +221,8 @@ app.include_router(shopping_router)
 app.include_router(budget_router)
 app.include_router(tasks_router)
 app.include_router(notes_router)
+app.include_router(apps_router)
+app.include_router(plugins_router)
 app.include_router(knowledge_router)
 app.include_router(vision_router)
 app.include_router(deskspace_router)
@@ -229,7 +236,7 @@ from server.routers.training import router as training_router  # noqa: E402
 app.include_router(training_router)
 
 # Serve Office Add-in static files at /addin/office/
-office_addin_dir = Path(__file__).parent.parent / "interfaces" / "office"
+office_addin_dir = Path(__file__).parent.parent / "external_apps" / "office"
 if office_addin_dir.exists():
     app.mount("/addin/office", StaticFiles(directory=str(office_addin_dir)), name="office-addin")
 
@@ -252,6 +259,11 @@ if (web_ui_dir / "index.html").exists():
     web_ui_resources = Path(settings.web_ui_resources)
     if web_ui_resources.exists():
         app.mount("/resources", _RevalidatedStaticFiles(directory=str(web_ui_resources)), name="web-ui-resources")
+
+    @app.api_route("/training.html", methods=["GET", "HEAD"], include_in_schema=False)
+    async def redirect_training_page():
+        return RedirectResponse("/apps/training/")
+
     app.mount("/", _RevalidatedStaticFiles(directory=str(web_ui_dir), html=True), name="web-ui")
 # Fallback: React frontend (production build)
 elif frontend_dist.exists():

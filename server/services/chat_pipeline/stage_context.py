@@ -7,17 +7,17 @@ import logging
 from server.config import settings
 from server.services.memory_manager import MemoryManager
 from server.services.personality import PersonalityEngine, feeling
-from server.services.activity_tracker import ActivityTracker
-from server.services import situation
+from server.services.activity.activity_tracker import ActivityTracker
+from server.services.state_engine import situation
 from server.services.state_engine import state_engine
 from server.services.scheduler import proactive_queue
-from server.services.prompt_builder import (
+from server.services.conversation.prompt_builder import (
     build_system_prompt,
     build_cli_system_prompt,
     build_business_system_prompt,
     get_live_data_section,
 )
-from server.services.contradiction_store import pop as _pop_contradiction_notes
+from server.services.memory_manager.contradiction_store import pop as _pop_contradiction_notes
 from server.services.chat_pipeline.app_context import own_words
 from server.services.chat_pipeline.context import ChatContext
 
@@ -43,7 +43,7 @@ async def build_context(ctx: ChatContext) -> None:
     typed = own_words(ctx.user_message)
     felt = asyncio.create_task(feeling.read(typed))
     try:
-        from server.services import day_status
+        from server.services.activity import day_status
 
         day_status.note(ctx.user_message)        # "I'm sick today", "taking Friday off": the whole day changes
     except Exception:                            # noqa: BLE001 — the reply goes on without it
@@ -104,7 +104,7 @@ async def build_context(ctx: ChatContext) -> None:
             live_data=get_live_data_section(),
         )
     else:
-        from server.services.spotify import spotify_service
+        from server.plugins.spotify.client import spotify_service
         spotify_track = None if ctx.cli else spotify_service.get_current()
         ctx.system_prompt = build_system_prompt(
             memory, personality, activity_tracker, ctx.relevant_memories,
@@ -116,14 +116,14 @@ async def build_context(ctx: ChatContext) -> None:
     # Working state (code written, files attached) re-read every turn, so it
     # survives context fitting and summaries.
     try:
-        from server.services import page_reader, site_view
+        from server.services.browser import page_reader, site_view
         if _seen := await site_view.showing(ctx.conv.id):      # the panel's live page, where the user has got to
             await asyncio.to_thread(page_reader.remember, ctx.db, ctx.conv.id,
                                     await asyncio.to_thread(page_reader.parse, *_seen))
     except Exception as e:  # noqa: BLE001 — the text from when it opened is still there
         logger.warning("Live page not re-read: %s", e)
     try:
-        from server.services.session_state import session_state_block
+        from server.services.conversation.session_state import session_state_block
         _state = session_state_block(ctx.db, ctx.conv.id, ctx.user_message)
         if _state:
             ctx.system_prompt += "\n\n" + _state
@@ -143,7 +143,7 @@ async def build_context(ctx: ChatContext) -> None:
     # "What did I do last Saturday": the journal entries for the days the message asks about.
     if not ctx.cli:
         try:
-            from server.services.journal import journal_block
+            from server.services.memory_manager.journal import journal_block
             _journal = journal_block(ctx.db, ctx.user_message)
             if _journal:
                 ctx.system_prompt += "\n\n" + _journal
@@ -172,7 +172,7 @@ async def build_context(ctx: ChatContext) -> None:
     if history and history[-1]["role"] == "user":
         history = history[:-1]
 
-    from server.services.response_formatter import as_history
+    from server.services.conversation.response_formatter import as_history
     # Earlier messages as the user said them: what the camera or screen showed back then is out of date and long.
     history = [{**m, "content": own_words(m["content"]) if m["role"] == "user" else as_history(m["content"])} for m in history]
     ctx.history = history

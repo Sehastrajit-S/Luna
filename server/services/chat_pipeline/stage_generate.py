@@ -11,9 +11,9 @@ from server.services.llm import ollama
 from server.services.llm.context_window import fit_context
 from server.services.files import build_attachment_context
 from server.services.command_parser import is_coding_request
-from server.services.coding_agent import stream_coding_agent
-from server.services.task_planner import is_complex_task, generate_plan, TaskPlan
-from server.services.response_formatter import format_luna_response
+from server.services.coding.coding_agent import stream_coding_agent
+from server.services.agents.task_planner import is_complex_task, generate_plan, TaskPlan
+from server.services.conversation.response_formatter import format_luna_response
 from server.services.agents import is_crew_request, run_crew, CrewEventType
 from server.services.chat_pipeline.context import ChatContext
 

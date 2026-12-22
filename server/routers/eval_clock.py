@@ -1,4 +1,4 @@
-"""Eval-only routes (server/services/eval_clock.py): the simulated clock, and the 3 am consolidation on demand.
+"""Eval-only routes (server/services/training/eval_clock.py): the simulated clock, and the 3 am consolidation on demand.
 
 Registered only when the backend runs with LUNA_EVAL_MODE=1, on an eval data dir; a normal server has none
 of these routes.
@@ -11,7 +11,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from server.models.database import SessionLocal
-from server.services import eval_clock
+from server.services.training import eval_clock
 
 router = APIRouter(prefix="/api/eval", tags=["eval"])
 
@@ -28,7 +28,7 @@ async def advance(body: Advance):
         raise HTTPException(status_code=409, detail=str(e))
     # The minute job that reads the phone and the PC (away mode). The scheduler is off in evals (no reminders
     # or check-ins), but leaving the house by the phone is perception, not a nudge.
-    from server.services import away_mode
+    from server.services.away import mode as away_mode
 
     changed = await asyncio.to_thread(away_mode.tick)
     return {**out, "away": changed} if isinstance(out, dict) else out
@@ -36,7 +36,7 @@ async def advance(body: Advance):
 
 @router.get("/away")
 async def away():
-    from server.services import away_mode
+    from server.services.away import mode as away_mode
 
     return away_mode.status()
 

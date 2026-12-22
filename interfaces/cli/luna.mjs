@@ -159,7 +159,7 @@ const COMMANDS = {
   pairing: {
     group: 'Diagnostics',
     summary: 'Channel access: list | approve <code> | deny <code> | remove <channel:id>',
-    run: () => python(['-m', 'server.services.channel_pairing', ...rest]),
+    run: () => python(['-m', 'server.services.channels.pairing', ...rest]),
   },
   check: {
     group: 'Diagnostics',
@@ -170,7 +170,7 @@ const COMMANDS = {
     group: 'Diagnostics',
     summary: 'List registered background processes',
     run: () => python(['-c',
-      'from server.processes.registry import list_processes; import json; print(json.dumps(list_processes(), indent=2))',
+      'from server.runtime.processes.registry import list_processes; import json; print(json.dumps(list_processes(), indent=2))',
     ]),
   },
   health: {
@@ -1296,7 +1296,7 @@ function doctor() {
   }
   next()
   head('Setup checks...')
-  python(['-m', 'server.services.doctor'])
+  python(['-m', 'server.services.diagnostics.doctor'])
 }
 
 // ── Skills marketplace ────────────────────────────────────────────────────────
@@ -1848,7 +1848,7 @@ function check() {
   const files = [
     'server/main.py', 'server/server.py',
     'server/routers/luna.py', 'server/routers/agent.py',
-    'server/services/llm/__init__.py', 'server/processes/registry.py',
+    'server/services/llm/__init__.py', 'server/runtime/processes/registry.py',
   ]
   const child = spawn(isWin ? 'python' : 'python3',
     ['-m', 'py_compile', ...files],

@@ -10,7 +10,7 @@ because third parties call them, and approving a sender is an owner action.
 """
 from fastapi import APIRouter, Body, HTTPException
 
-from server.services import channel_pairing
+from server.services.channels import pairing as channel_pairing
 
 router = APIRouter(prefix="/api/channel-access", tags=["channels"])
 

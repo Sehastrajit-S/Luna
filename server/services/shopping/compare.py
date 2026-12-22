@@ -13,7 +13,7 @@ import re
 import httpx
 
 from server.config import settings
-from server.services.audit_log import record_audit
+from server.services.access.audit_log import record_audit
 from server.services.shopping import serpapi
 from server.services.shopping.serpapi import Listing, ShoppingError
 from server.services.shopping.stores import Store, resolve_stores, store_for_source

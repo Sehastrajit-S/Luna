@@ -35,9 +35,9 @@ Only `skill.json` and `SKILL.md` are required. Luna works fine without the UI-sp
 
 ## Step-by-step: create your first skill
 
-### 1. Create the folder
+### 1. Copy the starter
 
-Name it after what the skill does, lowercase with hyphens:
+Copy [`_template`](_template/) and name the new folder after what the skill does, lowercase with hyphens:
 
 ```
 server/skills/recipe-finder/

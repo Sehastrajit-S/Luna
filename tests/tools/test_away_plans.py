@@ -8,8 +8,9 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from server.services import away_plans, presence  # noqa: E402
-from server.services.vision_awareness import Awareness, Snapshot  # noqa: E402
+from server.services.away import plans as away_plans
+from server.services.perception import presence  # noqa: E402
+from server.services.perception.vision_awareness import Awareness, Snapshot  # noqa: E402
 
 T0 = datetime(2026, 11, 29, 22, 0, tzinfo=timezone.utc)
 

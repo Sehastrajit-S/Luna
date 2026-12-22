@@ -18,14 +18,14 @@ from server.services.chat_pipeline.stage_tools import process_tools
 from server.services.chat_pipeline.stage_finalize import finalize
 from server.services.chat_pipeline.stage_small_talk import answer_small_talk
 from server.services.agent_loop import agent_loop_applies, run_agent_turn
-from server.services.response_formatter import strip_cards
+from server.services.conversation.response_formatter import strip_cards
 
 logger = logging.getLogger(__name__)
 
 
 async def _answer_away(ctx: ChatContext) -> bool:
-    """"I'm leaving", "good night", "I'm back", "good morning": away mode (server/services/away_mode.py), no LLM."""
-    from server.services import away_mode
+    """"I'm leaving", "good night", "I'm back", "good morning": away mode (server/services/away/mode.py), no LLM."""
+    from server.services.away import mode as away_mode
     from server.services.chat_pipeline.app_context import own_words
 
     # The camera page sends every spoken line with a photo and camera background appended: judge the user's own
@@ -51,8 +51,8 @@ async def _answer_away(ctx: ChatContext) -> bool:
 
 
 async def _learn_song(ctx: ChatContext) -> bool:
-    """"Yes, that's the one" after a song: learn what its name sounds like from this user (server/services/music_names.py)."""
-    from server.services import music_names, music_taste
+    """"Yes, that's the one" after a song: learn what its name sounds like from this user (server/services/media/music_names.py)."""
+    from server.services.media import music_names, music_taste
     from server.services.chat_pipeline.app_context import own_words
 
     if getattr(ctx, "is_business", False):
@@ -83,8 +83,8 @@ async def _learn_song(ctx: ChatContext) -> bool:
 
 
 async def _answer_devices(ctx: ChatContext) -> bool:
-    """"What devices can you see?": the live list (server/services/known_devices.py), no LLM."""
-    from server.services import known_devices
+    """"What devices can you see?": the live list (server/services/perception/known_devices.py), no LLM."""
+    from server.services.perception import known_devices
     from server.services.chat_pipeline.app_context import own_words, plain_request
 
     if getattr(ctx, "skill", "") or getattr(ctx, "is_business", False) or not known_devices.asked(plain_request(own_words(ctx.user_message or ""))):
@@ -109,8 +109,8 @@ async def run_pipeline(ctx: ChatContext, background_tasks: BackgroundTasks) -> A
     # ── Stage 1: Persist user message ─────────────────────────────────────────
     await persist(ctx)
 
-    # Fast-router shadow mode (server/services/router_shadow.py): asked now, logged after the reply, never acted on.
-    from server.services import router_shadow
+    # Fast-router shadow mode (server/runtime/laya/router_shadow.py): asked now, logged after the reply, never acted on.
+    from server.runtime.laya import router_shadow
     shadow = router_shadow.start(ctx)
 
     # Emit conversation meta
@@ -118,7 +118,7 @@ async def run_pipeline(ctx: ChatContext, background_tasks: BackgroundTasks) -> A
 
     # ── Small talk fast path ("hi", "good morning", "thanks") ─────────────────
     # Answered without the LLM: skips context build, dispatch, generate, tools.
-    from server.services import camera_answers
+    from server.services.perception import camera_answers
     if await camera_answers.handle(ctx) or await _answer_away(ctx) or await _answer_devices(ctx) or await _learn_song(ctx) or answer_small_talk(ctx):
         ctx.route = f"shortcut:{ctx.direct_command_type}" if ctx.direct_command_type in ("away_mode", "devices", "camera", "song_learned") else "small_talk"
     else:
@@ -189,14 +189,14 @@ def _linked_page(ctx: ChatContext) -> asyncio.Task | None:
     """"Summarize https://…": the page itself opens beside the answer. Read while the answer is written."""
     from server.services.agent_loop.grounding import linked_page
     from server.services.chat_pipeline.app_context import own_words
-    from server.services import page_reader
+    from server.services.browser import page_reader
 
     url = None if ctx.cli or getattr(ctx, "voice", False) else linked_page(own_words(ctx.user_message or ""))
     return asyncio.create_task(page_reader.open_page(url)) if url else None
 
 
 async def _show_page(ctx: ChatContext, reading: asyncio.Task) -> None:
-    from server.services import page_reader
+    from server.services.browser import page_reader
 
     try:
         page = await asyncio.wait_for(reading, 6)

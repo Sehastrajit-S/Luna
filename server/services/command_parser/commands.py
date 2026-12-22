@@ -92,7 +92,7 @@ def parse_commands(response: str, user_message: str = "") -> list[dict]:
 def _parse_local(value: str | None):
     """The model writes wall-clock local times; the database stores UTC."""
     from datetime import datetime
-    from server.services.time_utils import to_utc_naive
+    from server.core.time_utils import to_utc_naive
 
     if not value:
         return None
@@ -184,7 +184,7 @@ def save_and_verify(db: Session, cmd: dict) -> str:
     """Save one task/event command, read it back from the database, and describe
     what is actually stored — the confirmation comes from the row, not the model."""
     from server.models.database import CalendarEvent, Task
-    from server.services.time_utils import describe_local
+    from server.core.time_utils import describe_local
 
     title = (cmd.get("title") or "").strip()
     try:
@@ -211,7 +211,7 @@ def save_and_verify(db: Session, cmd: dict) -> str:
 
 def describe_commands(commands: list[dict], db: Session) -> str:
     """One line per task/event command, for replies that were only a tag."""
-    from server.services.time_utils import describe_local
+    from server.core.time_utils import describe_local
 
     lines = []
     for cmd in commands:
@@ -239,7 +239,7 @@ def execute_commands(commands: list[dict], db: Session, conversation_id: int) ->
         try:
             if cmd["type"] == "away":
                 # Only a clear "I'm leaving" / "good night" (away_mode.parse); "I'm going to take a bath" isn't away.
-                from server.services import away_mode
+                from server.services.away import mode as away_mode
                 kind = away_mode.parse(cmd.get("message") or "")
                 if kind in ("out", "sleep"):
                     away_mode.enter(kind, "said")
@@ -253,14 +253,14 @@ def execute_commands(commands: list[dict], db: Session, conversation_id: int) ->
                 pass
 
             elif cmd["type"] == "spotify":
-                from server.services import music_taste
-                from server.services.spotify import spotify_service
+                from server.services.media import music_taste
+                from server.plugins.spotify.client import spotify_service
                 pick = music_taste.resolve(cmd.get("query"), db)
                 if not pick or pick.query:
                     spotify_service.play((pick.query if pick else cmd.get("query")) or None)
 
             elif cmd["type"] == "spotify_queue":
-                from server.services.spotify import spotify_service
+                from server.plugins.spotify.client import spotify_service
                 spotify_service.queue(cmd.get("query") or "")
 
             elif cmd["type"] == "launch":

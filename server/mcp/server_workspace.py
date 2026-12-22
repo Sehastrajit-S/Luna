@@ -8,7 +8,7 @@ Run:
 """
 import json
 from mcp.server.fastmcp import FastMCP
-from server.services.workspace import (
+from server.services.workspaces.workspace import (
     list_workspace as _list,
     read_workspace_file as _read,
     write_workspace_file as _write,

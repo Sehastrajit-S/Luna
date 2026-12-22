@@ -4,8 +4,10 @@ import httpx
 from fastapi import APIRouter, Body, Header
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 
-from server.config import BASE_DIR, settings
-from server.services.audit_log import record_audit
+from server.config import settings
+from server.plugins import manager as plugin_manager, oauth as plugin_oauth
+from server.plugins.definition import PluginError
+from server.services.access.audit_log import record_audit
 from server.services.workspace_integrations import (
     WorkspaceIntegrationError,
     google_workspace,
@@ -28,28 +30,10 @@ _GOOGLE_SCOPES = " ".join([
 ])
 
 
-def _patch_env(key: str, value: str) -> None:
-    """Write/update a single key in .env and update the live settings object."""
-    env_file = BASE_DIR / ".env"
-    try:
-        text = env_file.read_text(encoding="utf-8") if env_file.exists() else ""
-        import re
-        pattern = re.compile(rf"^{re.escape(key)}=.*$", re.MULTILINE)
-        line = f"{key}={value}"
-        if pattern.search(text):
-            text = pattern.sub(line, text)
-        else:
-            text = text.rstrip("\n") + f"\n{line}\n"
-        env_file.write_text(text, encoding="utf-8")
-    except Exception:
-        pass
-    setattr(settings, key, value)
-
-
 @router.get("/google/oauth/start")
 def google_oauth_start():
-    if not settings.google_workspace_client_id:
-        return JSONResponse({"error": "google_workspace_client_id not set in .env"}, status_code=400)
+    if not (settings.google_workspace_client_id and settings.google_workspace_client_secret):
+        return HTMLResponse("<p>Google sign-in is unavailable. A Google Workspace OAuth client must be configured for this Luna server.</p>", status_code=400)
     qs = urllib.parse.urlencode({
         "client_id":     settings.google_workspace_client_id,
         "redirect_uri":  _GOOGLE_REDIRECT_URI,
@@ -57,14 +41,19 @@ def google_oauth_start():
         "scope":         _GOOGLE_SCOPES,
         "access_type":   "offline",
         "prompt":        "consent",
+        "state":         plugin_oauth.begin("gmail"),
     })
     return RedirectResponse(f"https://accounts.google.com/o/oauth2/v2/auth?{qs}")
 
 
 @router.get("/google/oauth/callback")
-async def google_oauth_callback(code: str = "", error: str = ""):
-    if error:
-        return HTMLResponse(f"<h2>OAuth error: {error}</h2>", status_code=400)
+async def google_oauth_callback(code: str = "", state: str = "", error: str = ""):
+    if error or not code:
+        return HTMLResponse("<h2>Google sign-in was not completed. Try again from Luna.</h2>", status_code=400)
+    try:
+        revision = plugin_oauth.consume("gmail", state)
+    except PluginError:
+        return HTMLResponse("<h2>This sign-in expired. Start again from Luna.</h2>", status_code=400)
     async with httpx.AsyncClient(timeout=20) as client:
         resp = await client.post("https://oauth2.googleapis.com/token", data={
             "code":          code,
@@ -74,22 +63,25 @@ async def google_oauth_callback(code: str = "", error: str = ""):
             "grant_type":    "authorization_code",
         })
     if resp.is_error:
-        return HTMLResponse(f"<h2>Token exchange failed</h2><pre>{resp.text}</pre>", status_code=400)
+        return HTMLResponse("<h2>Google could not complete sign-in. Try again from Luna.</h2>", status_code=400)
     tokens = resp.json()
     refresh = tokens.get("refresh_token", "")
     access  = tokens.get("access_token", "")
-    from server.config import save_runtime_secret
-    if refresh:
-        _patch_env("google_workspace_refresh_token", refresh)
-        save_runtime_secret("google_workspace_refresh_token", refresh)      # survives restarts and Docker env
-    if access:
-        _patch_env("google_workspace_access_token", access)
-        save_runtime_secret("google_workspace_access_token", access)
-    # Use the new sign-in now, not after a restart.
-    from server.config import reload_settings
+    if not (access and refresh):
+        return HTMLResponse("<h2>Google did not return a renewable connection. Start sign-in again from Luna.</h2>", status_code=400)
+    from server.config import reload_settings, save_runtime_secret
     from server.services.workspace_integrations import base as integration_base
-    reload_settings()
-    integration_base._TOKEN_CACHE.pop("google", None)
+
+    def save_connection():
+        save_runtime_secret("google_workspace_refresh_token", refresh)
+        save_runtime_secret("google_workspace_access_token", access)
+        reload_settings()
+        integration_base._TOKEN_CACHE.pop("google", None)
+
+    try:
+        plugin_manager.complete_oauth("gmail", revision, save_connection)
+    except PluginError:
+        return HTMLResponse("<h2>The connection changed. Start sign-in again from Luna.</h2>", status_code=400)
     return HTMLResponse("""
         <html><body style="font-family:sans-serif;padding:40px;background:#09090f;color:#eef2ff">
         <h2 style="color:#a78bfa">Google Workspace connected!</h2>

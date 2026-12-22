@@ -49,14 +49,14 @@ class ParseTests(unittest.TestCase):
 
 class TransferTests(unittest.TestCase):
     def service(self, sp):
-        from server.services.spotify import SpotifyService
+        from server.plugins.spotify.client import SpotifyService
 
         svc = SpotifyService.__new__(SpotifyService)
-        svc._client = lambda: sp
+        svc._client = lambda *, write: sp
         return svc
 
     def test_matches_by_type_and_by_name(self) -> None:
-        from server.services.spotify import SpotifyService
+        from server.plugins.spotify.client import SpotifyService
 
         self.assertEqual(SpotifyService.match_device(DEVICES, "phone")["id"], "ph1")
         self.assertEqual(SpotifyService.match_device(DEVICES, "iphone")["id"], "ph1")

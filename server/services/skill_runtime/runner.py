@@ -164,7 +164,7 @@ def build_queries(skill: SearchSkill, request: str, slots: dict) -> list[str]:
 
 async def _answer(request: str, queries: list[str], results_text: str, context: str, guidelines: str) -> str:
     from server.services.chat_pipeline.stage_tools import strip_unverified_links
-    from server.services.response_formatter import attach_result_links, dedupe_linked_items, link_citations
+    from server.services.conversation.response_formatter import attach_result_links, dedupe_linked_items, link_citations
     from server.services.tool_runner import verify_tool_result
 
     answer = await verify_tool_result(
@@ -301,7 +301,7 @@ async def run_web_search(request: str, history: list[dict] | None = None, contex
     first comes back thin: snippets alone rarely hold "how many" or "which year".
     """
     from server.services.command_parser.research import is_factual_lookup
-    from server.services.search_query import resolve_search_queries
+    from server.services.research.search_query import resolve_search_queries
 
     history = history or []
     deep = is_factual_lookup(request) if deep is None else deep

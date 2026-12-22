@@ -92,7 +92,7 @@ def initial_trust(content: str, category: str, memory_type: str, stated: bool) -
     and anything said outright are used as they are."""
     if stated or memory_type not in ("long", "persistent"):
         return None
-    from server.services.music_taste import favourite_in
+    from server.services.media.music_taste import favourite_in
     if favourite_in(content):
         return None             # a named favourite is never guessed from a play request, and costs little if wrong
     if is_sensitive(content, category):

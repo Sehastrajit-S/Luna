@@ -1,4 +1,4 @@
-"""Location and travel (server/services/geo.py): phone fixes, home, questions, leaving on time. Network faked."""
+"""Location and travel (server/services/location/geo.py): phone fixes, home, questions, leaving on time. Network faked."""
 import sys
 import tempfile
 import unittest
@@ -8,7 +8,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from server.services import geo  # noqa: E402
+from server.services.location import geo  # noqa: E402
 
 NOW = datetime(2026, 11, 30, 18, 0, tzinfo=timezone.utc)        # 11 am in Phoenix
 HERE = {"lat": 33.4255, "lon": -111.94}

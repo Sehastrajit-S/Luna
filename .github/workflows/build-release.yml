@@ -232,11 +232,11 @@ jobs:
           VERSION=$(node -p "require('./interfaces/desktop/package.json').version")
           NAME="Luna-${VERSION}-server"
           STAGE="dist/server/stage/${NAME}"
-          mkdir -p "$STAGE/interfaces/desktop/src"
+          mkdir -p "$STAGE/interfaces/desktop/src" "$STAGE/external_apps"
           cp -r server alembic.ini LICENSE README.md .env.example "$STAGE/"
           cp -r interfaces/desktop/src/renderer "$STAGE/interfaces/desktop/src/"
           cp -r interfaces/desktop/resources "$STAGE/interfaces/desktop/"
-          cp -r interfaces/office "$STAGE/interfaces/"
+          cp -r external_apps/office "$STAGE/external_apps/"
           mkdir -p "$STAGE/docs" && cp docs/SETUP.md docs/REMOTE.md "$STAGE/docs/"
           find "$STAGE" -name "__pycache__" -type d -prune -exec rm -rf {} +
           cat > "$STAGE/START.txt" <<EOF

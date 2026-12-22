@@ -64,7 +64,7 @@ class ContextWindowTests(unittest.TestCase):
 
 class SkillDisclosureTests(unittest.TestCase):
     def test_only_relevant_skill_instructions_are_included(self) -> None:
-        from server.services.skill_manager import get_skills_prompt
+        from server.services.skill_runtime.skill_manager import get_skills_prompt
 
         everything = get_skills_prompt(message=None)
         casual = get_skills_prompt(message="hey how was your day")
@@ -85,7 +85,7 @@ class SearchQueryTests(unittest.TestCase):
     ]
 
     def test_self_contained_message_skips_rewrite(self) -> None:
-        from server.services import search_query
+        from server.services.research import search_query
 
         with mock.patch("server.services.llm.ollama.complete") as complete:
             q = asyncio.run(search_query.resolve_search_query("latest qwen3 release notes for tool calling", self.HISTORY))
@@ -93,7 +93,7 @@ class SearchQueryTests(unittest.TestCase):
         complete.assert_not_called()
 
     def test_follow_up_is_rewritten_with_context(self) -> None:
-        from server.services import search_query
+        from server.services.research import search_query
 
         async def fake_complete(prompt, system="", temperature=0.3):
             self.assertIn("newest model for actions", prompt)
@@ -104,7 +104,7 @@ class SearchQueryTests(unittest.TestCase):
         self.assertEqual(q, "newest large action models for agents 2026")
 
     def test_rewrite_failure_falls_back_to_recent_turns(self) -> None:
-        from server.services import search_query
+        from server.services.research import search_query
 
         async def boom(*_a, **_k):
             raise TimeoutError("model busy")

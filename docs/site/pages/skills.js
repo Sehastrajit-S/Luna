@@ -157,7 +157,7 @@ export default function SkillsPage() {
 # Returns JSON array of { name, description, has_dedicated_endpoint }`}</code></pre>
         </CodeFile>
         <CodeFile label="Python">
-          <pre><code>{`from server.services.skill_manager import list_skills
+          <pre><code>{`from server.services.skill_runtime.skill_manager import list_skills
 
 skills = list_skills()
 for s in skills:

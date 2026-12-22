@@ -8,7 +8,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from server.services import day_log  # noqa: E402
+from server.services.activity import day_log  # noqa: E402
 
 TZ = "America/Denver"        # UTC-7 in November
 DAY = date(2026, 11, 29)
@@ -96,7 +96,7 @@ class PcHistoryTests(unittest.TestCase):
         # The server's NTFS data disk once refused the rename (Errno 22) and every PC report became a 500.
         t0 = datetime(2026, 11, 29, 17, 0, tzinfo=timezone.utc)
         with mock.patch.object(day_log, "_pc_write", side_effect=OSError(22, "Invalid argument")), \
-                self.assertLogs("server.services.day_log", "WARNING"):
+                self.assertLogs("server.services.activity.day_log", "WARNING"):
             day_log.pc_seen({"app": "Terminal", "idle_seconds": 3}, at=t0, path=self.path)
             day_log.pc_seen({"app": "Chrome", "idle_seconds": 3}, at=t0 + timedelta(seconds=5), path=self.path)
         self.assertEqual(day_log.pc_segments(self.path)[-1]["app"], "Chrome")    # still known, in memory

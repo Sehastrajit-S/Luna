@@ -25,9 +25,9 @@ class _TempState(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.tmp = Path(tmp.name)
         patches = [
-            mock.patch("server.services.channel_pairing.PAIRING_FILE", self.tmp / "pairing.json"),
-            mock.patch("server.services.channel_agents.AGENTS_DIR", self.tmp / "agents"),
-            mock.patch("server.services.audit_log.AUDIT_PATH", self.tmp / "audit.jsonl"),
+            mock.patch("server.services.channels.pairing.PAIRING_FILE", self.tmp / "pairing.json"),
+            mock.patch("server.services.channels.agents.AGENTS_DIR", self.tmp / "agents"),
+            mock.patch("server.services.access.audit_log.AUDIT_PATH", self.tmp / "audit.jsonl"),
         ]
         for p in patches:
             p.start()
@@ -40,7 +40,7 @@ class _TempState(unittest.TestCase):
 
 class PairingTests(_TempState):
     def test_a_sender_keeps_one_code_until_it_is_approved(self) -> None:
-        from server.services import channel_pairing as P
+        from server.services.channels import pairing as P
 
         code = P.request_code("telegram", 42, "Bob")
         self.assertRegex(code, r"^[A-Z2-9]{6}$")
@@ -55,7 +55,7 @@ class PairingTests(_TempState):
         self.assertEqual(self.audit()[-1]["tool"], "approve")
 
     def test_codes_expire_and_strangers_cannot_grow_the_file(self) -> None:
-        from server.services import channel_pairing as P
+        from server.services.channels import pairing as P
 
         code = P.request_code("signal", "+1555", "Ann")
         with mock.patch.object(P.time, "time", return_value=time.time() + P.CODE_TTL_SECONDS + 1):
@@ -66,7 +66,7 @@ class PairingTests(_TempState):
         self.assertEqual(len(P.status()["pending"]), P.MAX_PENDING)
 
     def test_owner_approves_from_a_channel_and_revoke_deletes_the_guest(self) -> None:
-        from server.services import channel_agents, channel_pairing as P
+        from server.services.channels import agents as channel_agents, pairing as P
 
         code = P.request_code("whatsapp", "4479", "Cara")
         self.assertIsNone(P.owner_command("approve this please"))
@@ -83,7 +83,7 @@ class PairingTests(_TempState):
 class BridgeRoutingTests(_TempState):
     def setUp(self) -> None:
         super().setUp()
-        from server.services import channel_bridge
+        from server.services.channels import bridge as channel_bridge
         channel_bridge._told_owner.clear()
         for name, value in (("channel_owner_ids", "telegram:1"), ("channel_stranger_mode", "auto"),
                             ("luna_variant", "personal")):
@@ -92,7 +92,7 @@ class BridgeRoutingTests(_TempState):
             self.addCleanup(p.stop)
 
     def test_a_stranger_gets_a_code_and_the_owner_is_told_without_a_model_call(self) -> None:
-        from server.services import channel_bridge, channel_pairing
+        from server.services.channels import bridge as channel_bridge, pairing as channel_pairing
 
         sent = []
 
@@ -113,7 +113,7 @@ class BridgeRoutingTests(_TempState):
         self.assertIn(f"approve {code}", sent[0][1])
 
     def test_owner_approval_then_the_guest_reaches_their_own_agent(self) -> None:
-        from server.services import channel_agents, channel_bridge, channel_pairing
+        from server.services.channels import agents as channel_agents, bridge as channel_bridge, pairing as channel_pairing
 
         code = channel_pairing.request_code("discord", "77", "@dan")
         with mock.patch.object(channel_bridge, "_owner_reply") as full_luna:
@@ -137,7 +137,8 @@ class GuestAgentTests(_TempState):
         return AssistantTurn(content=content, tool_calls=[ToolCall(f"c{i}", n, a) for i, (n, a) in enumerate(calls)])
 
     def run_reply(self, turns, text="hi", docker=False):
-        from server.services import channel_agents, sandbox
+        from server.services.channels import agents as channel_agents
+        from server.services.access import sandbox
         seen = []
 
         async def fake_step(messages, tools, **_k):
@@ -154,7 +155,7 @@ class GuestAgentTests(_TempState):
         return reply, seen
 
     def test_guest_has_own_notes_and_history_and_only_sandbox_tools(self) -> None:
-        from server.services import channel_agents
+        from server.services.channels import agents as channel_agents
 
         reply, seen = self.run_reply([
             self.turn(calls=[("remember", {"note": "Bob is training for a marathon"}),
@@ -182,7 +183,7 @@ class GuestAgentTests(_TempState):
         self.assertIn("run_python", seen[0][1])
 
     def test_notes_stay_small(self) -> None:
-        from server.services import channel_agents
+        from server.services.channels import agents as channel_agents
         for i in range(200):
             channel_agents.add_note("telegram:9", f"fact number {i} " + "x" * 40)
         notes = channel_agents.load_notes("telegram:9")
@@ -192,21 +193,21 @@ class GuestAgentTests(_TempState):
 
 class SandboxTests(unittest.TestCase):
     def test_docker_run_is_locked_down(self) -> None:
-        from server.services.sandbox import docker_command
+        from server.services.access.sandbox import docker_command
         cmd = " ".join(docker_command("python:3.12-alpine"))
         for flag in ("--network none", "--read-only", "--cap-drop ALL", "--memory 256m", "--pids-limit 64",
                      "--security-opt no-new-privileges", "--user 65534:65534", "--rm"):
             self.assertIn(flag, cmd)
 
     def test_read_page_refuses_private_addresses(self) -> None:
-        from server.services.sandbox import read_page
+        from server.services.access.sandbox import read_page
         for url in ("http://127.0.0.1:8899/api/memory", "http://localhost/", "http://10.0.0.5/",
                     "http://169.254.169.254/latest/meta-data", "http://[::1]/", "file:///etc/passwd"):
             out = asyncio.run(read_page(url))
             self.assertTrue(out.startswith(("That address isn't", "Only http")), (url, out))
 
     def test_without_docker_code_is_not_run(self) -> None:
-        from server.services import sandbox
+        from server.services.access import sandbox
 
         async def no():
             return False
@@ -219,7 +220,7 @@ class SandboxTests(unittest.TestCase):
 
     def test_a_timed_out_run_removes_its_container(self) -> None:
         # Killing the docker client leaves the container running, so it must be removed by name.
-        from server.services import sandbox
+        from server.services.access import sandbox
 
         async def yes(*_a, **_k):
             return True
@@ -323,7 +324,7 @@ class WhatsAppRouteTests(unittest.TestCase):
 class SignalTests(unittest.TestCase):
     def test_parse_messages_keeps_text_from_others(self) -> None:
         from server.config import settings
-        from server.services.signal_poller import parse_messages
+        from server.services.channels.signal_poller import parse_messages
         payload = [
             {"envelope": {"sourceNumber": "+1555", "sourceName": "Ann", "dataMessage": {"message": "hi"}}},
             {"envelope": {"sourceNumber": "+1555", "receiptMessage": {}}},

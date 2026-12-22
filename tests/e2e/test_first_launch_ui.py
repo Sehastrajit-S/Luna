@@ -70,8 +70,14 @@ class FirstLaunchUITests(unittest.TestCase):
             else:
                 data = {"fields": [
                     {"key": "llm_provider", "label": "AI provider", "section": "AI model", "type": "select",
-                     "options": ["ollama", "google"], "value": "ollama"},
+                     "options": ["ollama", "google", "anthropic"], "value": "ollama"},
+                    {"key": "ollama_model", "label": "Chat model (Ollama)", "section": "AI model", "type": "select",
+                     "options": ["qwen2.5:3b"], "value": "qwen2.5:3b"},
+                    {"key": "anthropic_api_key", "label": "Anthropic API key", "section": "AI model", "type": "secret",
+                     "value": "", "is_set": False},
                     {"key": "google_api_key", "label": "Google API key", "section": "AI model", "type": "secret",
+                     "value": "", "is_set": False},
+                    {"key": "github_token", "label": "GitHub token", "section": "Integrations", "type": "secret",
                      "value": "", "is_set": False},
                 ]}
         elif path in ("conversations", "skills", "models", "library"):
@@ -91,6 +97,7 @@ class FirstLaunchUITests(unittest.TestCase):
         self.page.screenshot(path=str(screenshot))
         self.page.get_by_role("button", name="Download local model (about 2 GB)", exact=True).click()
         self.page.get_by_role("dialog", name="Welcome to Luna").wait_for(state="detached")
+        self.page.get_by_placeholder("Message Luna...").wait_for()
         self.page.reload()
         self.page.wait_for_load_state("networkidle")
         self.assertEqual(self.page.get_by_role("dialog", name="Welcome to Luna").count(), 0)
@@ -106,23 +113,77 @@ class FirstLaunchUITests(unittest.TestCase):
         button.click()
         self.page.get_by_role("dialog", name="Welcome to Luna").wait_for(state="detached")
 
+    def test_desktop_setup_uses_its_own_engine_and_opens_chat(self):
+        self.state.update(ollama_available=False, managed_local_models=True)
+        self.visit()
+        self.page.get_by_role("button", name="Set up local chat", exact=True).click()
+        self.page.get_by_placeholder("Message Luna...").wait_for()
+        self.assertEqual(self.page.get_by_role("button", name="Get Ollama", exact=True).count(), 0)
+
     def test_missing_ollama_has_download_link_and_recheck(self):
         self.state["ollama_available"] = False
         self.visit()
         self.page.get_by_role("button", name="Get Ollama", exact=True).click()
         self.assertEqual(self.page.evaluate("window.openedSetupUrl"), "https://ollama.com/download")
         self.state["ollama_available"] = True
-        self.page.get_by_role("button", name="I installed Ollama — check again", exact=True).click()
+        self.page.get_by_role("button", name="Check for Ollama again", exact=True).click()
         self.page.get_by_role("button", name="Download local model (about 2 GB)", exact=True).wait_for()
 
     def test_cloud_provider_and_key_can_be_saved_in_app(self):
         self.visit()
         self.page.get_by_role("button", name="Use a cloud provider", exact=True).click()
-        self.page.get_by_label("AI provider", exact=True).select_option("google")
+        provider = self.page.get_by_label("AI provider", exact=True)
+        self.page.locator("#setting-ollama_model").wait_for()
+        self.page.locator("#setting-google_api_key").wait_for(state="hidden")
+        provider.select_option("anthropic")
+        self.page.locator("#setting-anthropic_api_key").fill("unsaved-other-provider")
+        provider.select_option("google")
+        self.page.locator("#setting-anthropic_api_key").wait_for(state="hidden")
+        self.page.locator("#setting-ollama_model").wait_for(state="hidden")
         self.page.locator("#setting-google_api_key").fill("test-ui-key")
         self.page.locator("#settings-save").click()
         self.page.locator("#settings-status").get_by_text("Saved.", exact=True).wait_for()
         self.assertEqual(self.saved, [{"llm_provider": "google", "google_api_key": "test-ui-key"}])
+
+    def test_github_plugin_install_connect_and_permissions(self):
+        plugin = {
+            "id": "github", "name": "GitHub", "description": "GitHub repositories and issues.",
+            "credential_label": "Personal access token", "credential_help": "Choose repositories.",
+            "credential_url": "https://github.com/settings/personal-access-tokens",
+            "installed": False, "connected": False, "account": "", "permission": "read_only",
+        }
+
+        def plugins_api(route):
+            request = route.request
+            action = request.url.rsplit("/", 1)[-1]
+            if request.method != "GET":
+                self.assertEqual(request.headers.get("x-luna-token"), "test-token")
+            if action == "installation" and request.method == "PUT":
+                plugin["installed"] = True
+            elif action == "connection" and request.method == "PUT":
+                self.assertEqual(request.post_data_json, {"credential": "fake-token"})
+                plugin.update(connected=True, account="test-account")
+            elif action == "permission":
+                plugin["permission"] = request.post_data_json["permission"]
+            elif action == "connection" and request.method == "DELETE":
+                plugin.update(connected=False, account="", permission="read_only")
+            route.fulfill(json=[plugin] if request.method == "GET" else plugin)
+
+        self.page.route("**/api/plugins**", plugins_api)
+        self.page.route("**/api/plugins/**", plugins_api)
+        self.visit()
+        self.page.get_by_role("button", name="Use a cloud provider", exact=True).click()
+        catalog = self.page.locator(".plugin-catalog")
+        catalog.get_by_role("button", name="Install", exact=True).click()
+        catalog.get_by_label("Personal access token").fill("fake-token")
+        catalog.get_by_role("button", name="Connect", exact=True).click()
+        catalog.get_by_text("Connected as test-account").wait_for()
+        catalog.get_by_label("Permissions", exact=True).select_option("read_write")
+        self.page.get_by_text("Permissions saved.", exact=True).wait_for()
+        self.assertEqual(plugin["permission"], "read_write")
+        catalog.get_by_role("button", name="Disconnect", exact=True).click()
+        catalog.get_by_label("Personal access token").wait_for()
+        self.assertEqual(catalog.get_by_label("Permissions", exact=True).input_value(), "read_only")
 
 
 if __name__ == "__main__":

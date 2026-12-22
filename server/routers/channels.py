@@ -4,7 +4,7 @@ Messaging channel webhooks — Telegram, Discord, Slack, GitHub, generic HTTP.
 Setup summary
 ─────────────
 Every inbound route verifies the sender (signature or shared secret) and is off
-until its secret is set. Who gets what (server/services/channel_bridge.py): the
+until its secret is set. Who gets what (server/services/channels/bridge.py): the
 owner (channel_owner_ids) gets the full Luna. Anyone else gets a pairing code
 (channel_stranger_mode, personal variant); once the owner approves it, that
 sender gets their own sandboxed guest agent. The business variant answers
@@ -62,7 +62,7 @@ from fastapi import APIRouter, BackgroundTasks, Header, HTTPException, Request
 from fastapi.responses import JSONResponse, PlainTextResponse
 
 from server.config import settings
-from server.services.channel_bridge import (
+from server.services.channels.bridge import (
     handle_channel_message,
     send_telegram,
     send_discord,

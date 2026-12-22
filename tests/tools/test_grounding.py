@@ -21,7 +21,7 @@ def _session():
 
 class CalculatorTests(unittest.TestCase):
     def test_exact_arithmetic(self) -> None:
-        from server.services.calculator import calculate
+        from server.services.tool_runner.calculator import calculate
         self.assertEqual(calculate("17*23"), "17*23 = 391")
         self.assertEqual(calculate("17 x 23"), "17 x 23 = 391")
         self.assertEqual(calculate("15% of 80"), "15% of 80 = 12")
@@ -29,7 +29,7 @@ class CalculatorTests(unittest.TestCase):
         self.assertEqual(calculate("1,200 / 3"), "1,200 / 3 = 400")
 
     def test_rejects_code_and_bad_input(self) -> None:
-        from server.services.calculator import calculate
+        from server.services.tool_runner.calculator import calculate
         for expr in ("__import__('os').system('dir')", "open('x')", "a + 1", "9**99999", "1/0", ""):
             self.assertTrue(calculate(expr).startswith("Error"), expr)
 
@@ -134,7 +134,7 @@ class ScheduleTests(unittest.TestCase):
 
     def test_tool_spec_lists_the_coming_week(self) -> None:
         from server.services.agent_loop.loop import _live_spec
-        from server.services.tool_registry import model_tool_spec
+        from server.services.tool_runner.tool_registry import model_tool_spec
         description = _live_spec(model_tool_spec("create_event"))["function"]["description"]
         nxt = datetime.now() + timedelta(days=1)
         self.assertIn(f"{nxt:%A} = {nxt:%Y-%m-%d}", description)
@@ -243,7 +243,7 @@ class MemoryTests(unittest.TestCase):
         self.assertNotIn(gone.content, recalled)
 
     def test_fact_quotes_must_come_from_the_user(self) -> None:
-        from server.services.fact_extractor import _quote_is_grounded, _user_text
+        from server.services.memory_manager.fact_extractor import _quote_is_grounded, _user_text
         convo = "User: schedule Quillon sync next Tuesday\nLuna: Your meeting is scheduled for next Tuesday at 3 PM."
         users = _user_text(convo)
         self.assertTrue(_quote_is_grounded("schedule Quillon sync next Tuesday", users))

@@ -17,7 +17,7 @@ from dataclasses import asdict, dataclass
 
 import httpx
 
-from server.services.audit_log import record_audit
+from server.services.access.audit_log import record_audit
 
 TIMEOUT = 6.0
 MAX_IMAGE_BYTES = 12 * 1024 * 1024

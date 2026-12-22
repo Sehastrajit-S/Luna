@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import inspect
 import subprocess
 import unittest
 
@@ -68,7 +69,9 @@ class CliToolTests(unittest.TestCase):
         self.assertIn('content = f"\\n\\n{part}" if ctx.cli and index > 0 else part', source)
 
     def test_cli_prompt_disables_markdown_bold(self) -> None:
-        source = (_bootstrap.ROOT / "server" / "services" / "prompt_builder.py").read_text(encoding="utf-8")
+        from server.services.conversation import prompt_builder
+
+        source = inspect.getsource(prompt_builder)
         self.assertIn("Never output **bold**", source)
 
     def test_cli_visible_response_strips_markdown_bold(self) -> None:

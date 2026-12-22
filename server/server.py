@@ -31,7 +31,7 @@ def _cleanup_pid():
         pass
 
 import uvicorn
-from server.services import eval_clock
+from server.services.training import eval_clock
 
 eval_clock.start_from_env()    # an eval backend (tests/evals/run.py) on a simulated week; no-op otherwise
 

@@ -25,8 +25,10 @@ class _Patched:
     """Freeze the clock and time zone, and stub every external source unless a test overrides it."""
 
     def __init__(self, **overrides):
-        from server.services import messages_brief, slack, jira, widgets
-        from server.services import github
+        from server.services.channels import messages_brief
+        from server.services.work_integrations import slack, jira
+        from server.services.hud import widgets
+        from server.plugins.github import client as github
         self.patches = [
             mock.patch.object(widgets, "_local_now", return_value=NOW),
             mock.patch.object(widgets, "_tz", return_value=TZ),
@@ -35,7 +37,7 @@ class _Patched:
                 return_value=messages_brief.SourceBrief("Gmail", False, note="Gmail isn't connected to Luna."))),
             mock.patch.object(slack, "is_configured", return_value=False),
             mock.patch.object(jira, "is_configured", return_value=False),
-            mock.patch("server.services.work_briefing._github",
+            mock.patch("server.services.work_integrations.work_briefing._github",
                        mock.AsyncMock(side_effect=lambda now: _section("github", "off", note="GitHub isn't connected."))),
         ]
         targets = {"google_events": (widgets, "google_events"), "brief_gmail": (messages_brief, "brief_gmail"),
@@ -48,6 +50,7 @@ class _Patched:
                 self.patches.append(mock.patch.object(jira, "is_configured", return_value=value))
             elif name == "real_github":
                 self.patches = [p for p in self.patches if getattr(p, "attribute", "") != "_github"]
+                self.patches.append(mock.patch.object(github, "is_connected", return_value=True))
             else:
                 obj, attr = targets[name]
                 self.patches.append(mock.patch.object(obj, attr, value))
@@ -63,12 +66,12 @@ class _Patched:
 
 
 def _section(source, status, items=(), note=""):
-    from server.services.work_briefing import Section
+    from server.services.work_integrations.work_briefing import Section
     return Section(source, status, list(items), note)
 
 
 def _run(db=None, **kw):
-    from server.services.work_briefing import work_briefing
+    from server.services.work_integrations.work_briefing import work_briefing
     return asyncio.run(work_briefing(db, **kw))
 
 
@@ -124,8 +127,7 @@ class BriefingTests(unittest.TestCase):
                 return [issue, pr]                                   # the PR again: shown once
             return [mine]
 
-        from server.config import settings
-        with _Patched(real_github=True, github_search=search), mock.patch.object(settings, "github_token", "t"), \
+        with _Patched(real_github=True, github_search=search), \
                 mock.patch("server.config.reload_settings"):
             out = _run(_db(), sources=["github"])
         self.assertEqual(out.count("https://gh/me/app/pull/7"), 2)    # once in "first", once in the section
@@ -135,19 +137,18 @@ class BriefingTests(unittest.TestCase):
         self.assertIn("review requested · PR · updated 3 h ago", out)
 
     def test_github_error_message_is_passed_through(self):
-        from server.config import settings
-        from server.services import github
+        from server.plugins.github import client as github
 
         async def boom(q, limit):
             raise github.GitHubError("suspended", "The GitHub account this token belongs to is suspended.")
 
-        with _Patched(real_github=True, github_search=boom), mock.patch.object(settings, "github_token", "t"), \
+        with _Patched(real_github=True, github_search=boom), \
                 mock.patch("server.config.reload_settings"):
             out = _run(_db(), sources=["github", "tasks"])
         self.assertIn("- GitHub unavailable: The GitHub account this token belongs to is suspended.", out)
 
     def test_one_source_crashing_or_hanging_does_not_sink_the_rest(self):
-        from server.services import work_briefing
+        from server.services.work_integrations import work_briefing
 
         async def hang():
             await asyncio.sleep(5)
@@ -181,7 +182,7 @@ class BriefingTests(unittest.TestCase):
         self.assertIn("OPS-2 Docs", out)
 
     def test_gmail_items(self):
-        from server.services.messages_brief import Item, SourceBrief
+        from server.services.channels.messages_brief import Item, SourceBrief
         brief = SourceBrief("Gmail", True, [Item("Ann", 3, "Invoice"), Item("Bob", 1, "Lunch?")], "Unread in the last 2 days (4).")
         with _Patched(brief_gmail=mock.AsyncMock(return_value=brief)):
             out = _run(_db(), sources=["gmail"])
@@ -197,7 +198,7 @@ class BriefingTests(unittest.TestCase):
 
 class TaigaBriefingTests(unittest.TestCase):
     def test_blocked_and_high_priority_tickets_come_first(self):
-        from server.services import taiga
+        from server.services.work_integrations import taiga
         found = [
             {"ref": 4, "subject": "Docs typo", "status": "New", "priority": "Low", "severity": "Minor",
              "blocked": False, "updated": (NOW - timedelta(hours=2)).isoformat(), "url": "https://t/4"},
@@ -219,7 +220,7 @@ class TaigaBriefingTests(unittest.TestCase):
         self.assertIn("- [#4 Docs typo](https://t/4) — New · updated 2 h ago", out)
 
     def test_lunas_own_problems_that_wait_on_you_come_first(self):
-        from server.services import taiga
+        from server.services.work_integrations import taiga
         work = [{"ref": 4, "subject": "Docs typo", "status": "New", "priority": "Low", "severity": "Minor",
                  "blocked": False, "updated": NOW.isoformat(), "url": "https://t/4"}]
         own = [{"ref": 9, "subject": "[analyze_data] KeyError: 'region'", "status": "Fix ready", "url": "https://t/s9"},
@@ -245,7 +246,7 @@ class TaigaBriefingTests(unittest.TestCase):
         self.assertNotIn("Luna #7", out)
 
     def test_unreachable_taiga_says_so(self):
-        from server.services import taiga
+        from server.services.work_integrations import taiga
         with _Patched(), mock.patch.object(taiga, "is_configured", return_value=True), \
                 mock.patch.object(taiga, "open_items", mock.AsyncMock(
                     side_effect=taiga.TaigaError("Can't reach Taiga at http://127.0.0.1:9000 (ConnectError). Is it running?"))):
@@ -256,7 +257,7 @@ class TaigaBriefingTests(unittest.TestCase):
 class TaigaOpenItemsTests(unittest.TestCase):
     def test_lists_open_items_with_priority_names_and_public_links(self):
         import httpx
-        from server.services import taiga
+        from server.services.work_integrations import taiga
         seen = []
 
         def handler(request):
@@ -291,7 +292,7 @@ class TaigaOpenItemsTests(unittest.TestCase):
 
 class SlackTokenTests(unittest.TestCase):
     def test_search_uses_user_token_and_everything_else_the_bot(self):
-        from server.services import slack
+        from server.services.work_integrations import slack
         with mock.patch.multiple(slack.settings, slack_bot_token="xoxb-bot", slack_user_token="xoxp-user"), \
                 mock.patch.object(slack, "reload_settings"):
             self.assertEqual(slack._headers(search=True)["Authorization"], "Bearer xoxp-user")
@@ -305,7 +306,7 @@ class JiraClientTests(unittest.TestCase):
     def _client(self, handler):
         import httpx
         real = httpx.AsyncClient
-        return mock.patch("server.services.jira.httpx.AsyncClient",
+        return mock.patch("server.services.work_integrations.jira.httpx.AsyncClient",
                           lambda **kw: real(transport=httpx.MockTransport(handler), **kw))
 
     def _configured(self):
@@ -315,7 +316,7 @@ class JiraClientTests(unittest.TestCase):
 
     def test_search_uses_search_jql_endpoint_and_returns_priority(self):
         import httpx
-        from server.services import jira
+        from server.services.work_integrations import jira
         seen = []
 
         def handler(request):
@@ -323,7 +324,7 @@ class JiraClientTests(unittest.TestCase):
             return httpx.Response(200, json={"issues": [{"key": "OPS-1", "fields": {
                 "summary": "DB down", "status": {"name": "Open"}, "priority": {"name": "High"}}}]})
 
-        with self._configured(), mock.patch("server.services.jira.reload_settings"), self._client(handler):
+        with self._configured(), mock.patch("server.services.work_integrations.jira.reload_settings"), self._client(handler):
             out = asyncio.run(jira.search_issues("assignee = currentUser()"))
         self.assertEqual(seen[0].path, "/rest/api/3/search/jql")
         self.assertIn("priority", seen[0].params["fields"])
@@ -332,14 +333,14 @@ class JiraClientTests(unittest.TestCase):
 
     def test_errors_say_what_to_fix(self):
         import httpx
-        from server.services import jira
+        from server.services.work_integrations import jira
         cases = {401: "check jira_email and jira_api_token", 404: "wasn't found in Jira", 429: "rate limit",
                  400: "Jira couldn't run that: bad JQL"}
         for code, expected in cases.items():
             def handler(request, code=code):
                 return httpx.Response(code, json={"errorMessages": ["bad JQL"]})
 
-            with self.subTest(code=code), self._configured(), mock.patch("server.services.jira.reload_settings"), \
+            with self.subTest(code=code), self._configured(), mock.patch("server.services.work_integrations.jira.reload_settings"), \
                     self._client(handler):
                 with self.assertRaises(jira.JiraError) as cm:
                     asyncio.run(jira.search_issues("x"))

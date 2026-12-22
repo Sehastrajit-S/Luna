@@ -16,18 +16,22 @@ let onRetry = null
 function ensureWindow() {
   if (win && !win.isDestroyed()) return win
   win = new BrowserWindow({
-    width: 460,
-    height: 380,
+    width: 500,
+    height: 400,
     frame: false,
     resizable: false,
     show: false,
-    backgroundColor: '#09090f',
+    backgroundColor: '#e4e5e9',
     title: 'Setting up Luna',
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
   })
   win.webContents.on('will-navigate', (event, url) => {
     event.preventDefault()
-    if (url.startsWith('luna-setup://retry') && onRetry) onRetry()
+    if (url !== 'luna-setup://retry' || !onRetry) return
+    const retry = onRetry
+    onRetry = null
+    showProgress({ phase: 'retry', title: 'Trying again', detail: 'Checking the setup before starting Luna.' })
+    retry()
   })
   win.once('ready-to-show', () => win.show())
   win.webContents.once('did-finish-load', () => {
@@ -44,6 +48,7 @@ function push(state) {
 }
 
 function showProgress(state) {
+  onRetry = null
   ensureWindow()
   push({ ...state, error: false })
 }
@@ -58,6 +63,7 @@ function close() {
   if (win && !win.isDestroyed()) win.close()
   win = null
   pending = null
+  onRetry = null
 }
 
 module.exports = { showProgress, showError, close }

@@ -74,7 +74,7 @@ class FakeTaiga:
 
 class TaigaTestCase(unittest.TestCase):
     def setUp(self) -> None:
-        from server.services import taiga
+        from server.services.work_integrations import taiga
 
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -86,11 +86,11 @@ class TaigaTestCase(unittest.TestCase):
             mock.patch.multiple(taiga.settings, taiga_base_url=BASE, taiga_username="luna",
                                 taiga_password="pw", taiga_project="shop"),
             mock.patch.object(taiga, "reload_settings", lambda: None),
-            mock.patch("server.services.jira.reload_settings", lambda: None),
-            mock.patch("server.services.slack.reload_settings", lambda: None),
-            mock.patch("server.services.github.reload_settings", lambda: None),
+            mock.patch("server.services.work_integrations.jira.reload_settings", lambda: None),
+            mock.patch("server.services.work_integrations.slack.reload_settings", lambda: None),
+            mock.patch("server.plugins.github.client.reload_settings", lambda: None),
             mock.patch.multiple(taiga.settings, jira_base_url="", slack_bot_token=""),
-            mock.patch("server.services.audit_log.AUDIT_PATH", self.audit_path),
+            mock.patch("server.services.access.audit_log.AUDIT_PATH", self.audit_path),
             mock.patch("httpx.AsyncClient",
                        side_effect=lambda **kw: real(transport=httpx.MockTransport(self.fake.handler), **kw)),
         ]
@@ -157,7 +157,7 @@ class WriteTests(TaigaTestCase):
         self.assertEqual(post["project"], 7)
 
     def test_writes_ask_for_approval(self) -> None:
-        from server.services.tool_registry import RiskLevel, TOOL_REGISTRY as TOOLS
+        from server.services.tool_runner.tool_registry import RiskLevel, TOOL_REGISTRY as TOOLS
         for name in ("taiga_comment", "taiga_set_status", "taiga_create_issue"):
             self.assertEqual(TOOLS[name].risk, RiskLevel.RISKY, name)
         for name in ("taiga_search", "taiga_get_item"):
@@ -219,7 +219,7 @@ class ErrorTests(TaigaTestCase):
 
 class WorkflowTests(TaigaTestCase):
     def test_workflow_reads_the_ticket_and_reports_back(self) -> None:
-        from server.services import enterprise_workflow as wf
+        from server.services.work_integrations import enterprise_workflow as wf
 
         ctx = asyncio.run(wf._collect_context({"taiga_ref": "#12"}, "discount bug", ""))
         self.assertEqual([s.status for s in ctx["steps"] if s.name.startswith("taiga")], ["ok"], ctx["steps"])

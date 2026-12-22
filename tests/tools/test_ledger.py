@@ -19,7 +19,8 @@ from sqlalchemy.pool import StaticPool
 from server.config import settings
 from server.models.database import (Base, BudgetCategory, BudgetTransaction, LedgerAccount, LedgerEntry,
                                     LedgerPosting)
-from server.services import budget, ledger, ledger_import, ledger_tools
+from server.apps.budget import service as budget
+from server.services import ledger, ledger_import, ledger_tools
 from server.services.ledger import LedgerError
 
 TODAY = date(2026, 12, 20)

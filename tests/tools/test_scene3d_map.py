@@ -1,4 +1,4 @@
-"""The growing 3D map (server/services/scene3d.py): views matched by features, placed by the turn between them."""
+"""The growing 3D map (server/services/perception/scene3d.py): views matched by features, placed by the turn between them."""
 import math
 import tempfile
 import unittest
@@ -10,7 +10,7 @@ import numpy as np
 
 from tests.tools import _bootstrap  # noqa: F401
 
-from server.services import scene3d  # noqa: E402
+from server.services.perception import scene3d  # noqa: E402
 
 
 def room(seed=3, w=3600, h=1100):
@@ -37,11 +37,11 @@ class MapTests(unittest.TestCase):
             p = mock.patch.object(scene3d, value, tmp)
             p.start()
             self.addCleanup(p.stop)
-        p = mock.patch("server.services.dataset_recorder.depth_map", side_effect=lambda f: np.full((364, 644), 0.5, np.float32))
+        p = mock.patch("server.services.training.dataset_recorder.depth_map", side_effect=lambda f: np.full((364, 644), 0.5, np.float32))
         p.start()
         self.addCleanup(p.stop)
         self.mug_x = 0.45                      # where the mug's centre is in the picture (moves as the camera turns)
-        p = mock.patch("server.services.scene_memory.snapshot", side_effect=lambda **_: {"objects": [
+        p = mock.patch("server.services.perception.scene_memory.snapshot", side_effect=lambda **_: {"objects": [
             {"label": "mug", "box": [self.mug_x - 0.05, 0.4, self.mug_x + 0.05, 0.5], "seen": 9, "status": "here", "view": None}]})
         p.start()
         self.addCleanup(p.stop)

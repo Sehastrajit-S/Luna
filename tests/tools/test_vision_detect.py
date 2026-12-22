@@ -1,4 +1,4 @@
-"""Visual Intelligence: live object labels (server/services/vision_detect.py, server/routers/vision.py)."""
+"""Visual Intelligence: live object labels (server/services/perception/vision_detect.py, server/routers/vision.py)."""
 import io
 import unittest
 from unittest import mock
@@ -18,7 +18,7 @@ def jpeg(width: int, height: int) -> bytes:
 
 class PrepareFrameTests(unittest.TestCase):
     def test_resizes_to_patch_multiples_near_target(self) -> None:
-        from server.services.vision_detect import PATCH, TARGET_PIXELS, prepare_frame
+        from server.services.perception.vision_detect import PATCH, TARGET_PIXELS, prepare_frame
 
         for size in ((1920, 1080), (360, 640), (4000, 3000)):
             data, w, h = prepare_frame(jpeg(*size))
@@ -28,7 +28,7 @@ class PrepareFrameTests(unittest.TestCase):
             self.assertTrue(data.startswith(b"\xff\xd8"))
 
     def test_rejects_garbage(self) -> None:
-        from server.services.vision_detect import VisionError, prepare_frame
+        from server.services.perception.vision_detect import VisionError, prepare_frame
 
         with self.assertRaises(VisionError) as ctx:
             prepare_frame(b"not an image")
@@ -37,7 +37,7 @@ class PrepareFrameTests(unittest.TestCase):
 
 class ParseTests(unittest.TestCase):
     def test_normalizes_and_clamps(self) -> None:
-        from server.services.vision_detect import parse_detections
+        from server.services.perception.vision_detect import parse_detections
 
         text = '```json\n[{"bbox_2d": [100, 50, 300, 250], "label": "mug"}, {"bbox_2d": [900, -5, 1100, 400], "label": "lamp"}]\n```'
         found = parse_detections(text, 1000, 500)
@@ -46,7 +46,7 @@ class ParseTests(unittest.TestCase):
         self.assertEqual(found[1].box, (0.9, 0.0, 1.0, 0.8))
 
     def test_skips_malformed_and_tiny_items(self) -> None:
-        from server.services.vision_detect import parse_detections
+        from server.services.perception.vision_detect import parse_detections
 
         text = ('[{"bbox_2d": [1, 2, 3], "label": "x"}, {"bbox_2d": [0, 0, 500, 500], "label": ""}, '
                 '{"bbox_2d": [10, 10, 12, 12], "label": "speck"}, "junk", {"bbox": [300, 400, 100, 200], "label": "book"}]')
@@ -55,19 +55,19 @@ class ParseTests(unittest.TestCase):
         self.assertEqual(found[0].box, (0.1, 0.2, 0.3, 0.4))   # corners given in the wrong order get sorted
 
     def test_drops_prompt_placeholders(self) -> None:
-        from server.services.vision_detect import parse_detections
+        from server.services.perception.vision_detect import parse_detections
 
         text = '[{"bbox_2d": [0, 0, 50, 50], "label": "short name"}, {"bbox_2d": [0, 0, 50, 50], "label": "mug"}]'
         self.assertEqual([d.label for d in parse_detections(text, 100, 100)], ["mug"])
 
     def test_non_json_reply_is_empty(self) -> None:
-        from server.services.vision_detect import parse_detections
+        from server.services.perception.vision_detect import parse_detections
 
         self.assertEqual(parse_detections("I see a cat on a sofa.", 100, 100), [])
         self.assertEqual(parse_detections("[not json]", 100, 100), [])
 
     def test_caps_object_count(self) -> None:
-        from server.services.vision_detect import MAX_OBJECTS, parse_detections
+        from server.services.perception.vision_detect import MAX_OBJECTS, parse_detections
 
         items = ",".join(f'{{"bbox_2d": [0, 0, 50, 50], "label": "o{i}"}}' for i in range(20))
         self.assertEqual(len(parse_detections(f"[{items}]", 100, 100)), MAX_OBJECTS)
@@ -90,9 +90,9 @@ class EndpointTests(unittest.TestCase):
     def test_returns_normalized_objects(self) -> None:
         reply = httpx.Response(200, json={"response": '[{"bbox_2d": [0, 0, 100, 100], "label": "cup"}]'},
                                request=httpx.Request("POST", "http://ollama/api/generate"))
-        with mock.patch("server.services.vision_detect.pick_vision_model", mock.AsyncMock(return_value="qwen2.5vl:7b")), \
-             mock.patch("httpx.AsyncClient.post", mock.AsyncMock(return_value=reply)),              mock.patch("server.services.scene_memory.observe", return_value=[]) as observe:
-            from server.services.object_tracks import tracker
+        with mock.patch("server.services.perception.vision_detect.pick_vision_model", mock.AsyncMock(return_value="qwen2.5vl:7b")), \
+             mock.patch("httpx.AsyncClient.post", mock.AsyncMock(return_value=reply)),              mock.patch("server.services.perception.scene_memory.observe", return_value=[]) as observe:
+            from server.services.perception.object_tracks import tracker
             tracker.reset()
             first = self.post(jpeg(1280, 720))
             r = self.post(jpeg(1280, 720))
@@ -107,9 +107,9 @@ class EndpointTests(unittest.TestCase):
 
     def test_stats_lists_models_memory_and_times_each_step(self) -> None:
         reply = httpx.Response(200, json={"response": "[]"}, request=httpx.Request("POST", "http://ollama/api/generate"))
-        with mock.patch("server.services.vision_detect.pick_vision_model", mock.AsyncMock(return_value="qwen2.5vl:7b")), \
+        with mock.patch("server.services.perception.vision_detect.pick_vision_model", mock.AsyncMock(return_value="qwen2.5vl:7b")), \
              mock.patch("httpx.AsyncClient.post", mock.AsyncMock(return_value=reply)), \
-             mock.patch("server.services.scene_memory.observe", return_value=[]):
+             mock.patch("server.services.perception.scene_memory.observe", return_value=[]):
             self.post(jpeg(640, 480))
         stats = self.client.get("/api/vision/stats").json()
         self.assertEqual({m["id"] for m in stats["models"]}, {"vlm", "faces", "pose", "trackers", "rules", "chat", "stt", "tts"})
@@ -118,21 +118,21 @@ class EndpointTests(unittest.TestCase):
         self.assertIn("last_ms", stats["metrics"]["detect"])
 
     def test_no_vision_model_is_503(self) -> None:
-        with mock.patch("server.services.vision_detect.pick_vision_model", mock.AsyncMock(return_value=None)):
+        with mock.patch("server.services.perception.vision_detect.pick_vision_model", mock.AsyncMock(return_value=None)):
             r = self.post(jpeg(640, 480))
         self.assertEqual(r.status_code, 503)
         self.assertEqual(r.json()["code"], "not_configured")
 
     def test_model_error_is_502(self) -> None:
         failed = httpx.Response(500, request=httpx.Request("POST", "http://ollama/api/generate"))
-        with mock.patch("server.services.vision_detect.pick_vision_model", mock.AsyncMock(return_value="qwen2.5vl:7b")), \
+        with mock.patch("server.services.perception.vision_detect.pick_vision_model", mock.AsyncMock(return_value="qwen2.5vl:7b")), \
              mock.patch("httpx.AsyncClient.post", mock.AsyncMock(return_value=failed)):
             r = self.post(jpeg(640, 480))
         self.assertEqual(r.status_code, 502)
         self.assertEqual(r.json()["code"], "upstream")
 
     def test_unreachable_model_is_502(self) -> None:
-        with mock.patch("server.services.vision_detect.pick_vision_model", mock.AsyncMock(return_value="qwen2.5vl:7b")), \
+        with mock.patch("server.services.perception.vision_detect.pick_vision_model", mock.AsyncMock(return_value="qwen2.5vl:7b")), \
              mock.patch("httpx.AsyncClient.post", mock.AsyncMock(side_effect=httpx.ConnectError("down"))):
             r = self.post(jpeg(640, 480))
         self.assertEqual(r.status_code, 502)
@@ -166,7 +166,7 @@ class PresenceTests(unittest.TestCase):
         return datetime(2026, 11, 29, 9, 0, tzinfo=timezone.utc) + timedelta(minutes=minutes)
 
     def test_tracks_sessions_and_ignores_repeats(self) -> None:
-        from server.services import presence
+        from server.services.perception import presence
 
         presence.record("arrive", self.at(0), self.path)
         presence.record("arrive", self.at(5), self.path)       # still here: no new session
@@ -182,14 +182,14 @@ class PresenceTests(unittest.TestCase):
         self.assertEqual([s["seconds"] for s in away["recent"]], [40 * 60])
 
     def test_leave_without_arrive_and_bad_event(self) -> None:
-        from server.services import presence
+        from server.services.perception import presence
 
         self.assertFalse(presence.record("leave", self.at(0), self.path)["present"])
         with self.assertRaises(ValueError):
             presence.record("dance", self.at(0), self.path)
 
     def test_corrupt_file_starts_fresh(self) -> None:
-        from server.services import presence
+        from server.services.perception import presence
 
         self.path.write_text("{not json", encoding="utf-8")
         self.assertTrue(presence.record("arrive", self.at(0), self.path)["present"])
@@ -220,7 +220,7 @@ class SceneMemoryTests(unittest.TestCase):
         self.path = Path(self.dir.name) / "scene.json"
         # These tests are about places and moves: things join the memory on their first round (no probation).
         for name, value in (("PROBATION_ROUNDS", 1), ("PROBATION_SPAN", timedelta(0))):
-            patcher = mock.patch(f"server.services.scene_memory.{name}", value)
+            patcher = mock.patch(f"server.services.perception.scene_memory.{name}", value)
             patcher.start()
             self.addCleanup(patcher.stop)
 
@@ -233,7 +233,7 @@ class SceneMemoryTests(unittest.TestCase):
         return datetime(2026, 11, 29, 9, 0, tzinfo=timezone.utc) + timedelta(minutes=minutes)
 
     def test_remembers_place_and_notices_moves(self) -> None:
-        from server.services import scene_memory as sm
+        from server.services.perception import scene_memory as sm
 
         sm.observe([{"label": "Desk", "box": [0.0, 0.6, 0.4, 1.0]}, {"label": "keys", "box": [0.1, 0.7, 0.2, 0.8]}],
                    self.at(0), self.path)
@@ -248,7 +248,7 @@ class SceneMemoryTests(unittest.TestCase):
         self.assertEqual(snap["events"][0]["kind"], "moved")
 
     def test_jitter_and_people_are_not_remembered_as_moves(self) -> None:
-        from server.services import scene_memory as sm
+        from server.services.perception import scene_memory as sm
 
         sm.observe([{"label": "shelf", "box": [0.5, 0.0, 1.0, 1.0]}, {"label": "person", "box": [0.2, 0.0, 0.6, 1.0]}],
                    self.at(0), self.path)
@@ -257,7 +257,7 @@ class SceneMemoryTests(unittest.TestCase):
         self.assertEqual([o["label"] for o in sm.snapshot(self.path)["objects"]], ["shelf"])
 
     def test_camera_moving_is_not_everything_moving(self) -> None:
-        from server.services import scene_memory as sm
+        from server.services.perception import scene_memory as sm
 
         things = [("tree", [0.4, 0.2, 0.6, 0.8]), ("chair", [0.7, 0.5, 0.9, 0.9]), ("lamp", [0.1, 0.1, 0.2, 0.4])]
         sm.observe([{"label": l, "box": b} for l, b in things], self.at(0), self.path)
@@ -268,14 +268,14 @@ class SceneMemoryTests(unittest.TestCase):
         self.assertEqual([e["label"] for e in sm.observe(one, self.at(2), self.path)], ["lamp"])
 
     def test_body_parts_are_not_things_in_the_room(self) -> None:
-        from server.services import scene_memory as sm
+        from server.services.perception import scene_memory as sm
 
         sm.observe([{"label": "hand holding paper", "box": [0.1, 0.1, 0.2, 0.2]}, {"label": "mug", "box": [0.5, 0.5, 0.6, 0.6]}],
                    self.at(0), self.path)
         self.assertEqual([o["label"] for o in sm.snapshot(self.path)["objects"]], ["mug"])
 
     def test_relabel_fixes_memory_and_past_events(self) -> None:
-        from server.services import scene_memory as sm
+        from server.services.perception import scene_memory as sm
 
         sm.observe([{"label": "hat", "box": [0.1, 0.2, 0.3, 0.5]}], self.at(0), self.path)
         sm.interaction("touch", "hat", self.at(1), self.path)
@@ -288,7 +288,7 @@ class SceneMemoryTests(unittest.TestCase):
         self.assertFalse(sm.relabel("hat", "black bag", self.at(4), self.path))   # nothing left to fix
 
     def test_relabel_merges_into_an_existing_entry(self) -> None:
-        from server.services import scene_memory as sm
+        from server.services.perception import scene_memory as sm
 
         sm.observe([{"label": "black bag", "box": [0.1, 0.2, 0.3, 0.5]}], self.at(0), self.path)
         sm.observe([{"label": "hat", "box": [0.1, 0.2, 0.3, 0.5]}], self.at(1), self.path)
@@ -297,7 +297,7 @@ class SceneMemoryTests(unittest.TestCase):
         self.assertEqual([(o["label"], o["seen"]) for o in objs], [("black bag", 2)])
 
     def test_interactions_and_validation(self) -> None:
-        from server.services import scene_memory as sm
+        from server.services.perception import scene_memory as sm
 
         sm.observe([{"label": "jacket", "box": [0.7, 0.2, 0.9, 0.6]}], self.at(0), self.path)
         event = sm.interaction("touch", "jacket", self.at(1), self.path)
@@ -308,7 +308,7 @@ class SceneMemoryTests(unittest.TestCase):
             sm.interaction("touch", "  ", self.at(1), self.path)
 
     def test_old_things_are_forgotten(self) -> None:
-        from server.services import scene_memory as sm
+        from server.services.perception import scene_memory as sm
 
         sm.observe([{"label": "mug", "box": [0.4, 0.4, 0.5, 0.5]}], self.at(0), self.path)
         sm.observe([{"label": "lamp", "box": [0.1, 0.1, 0.2, 0.2]}], self.at(60 * 24 * (sm.FORGET_DAYS + 1)), self.path)
@@ -317,7 +317,7 @@ class SceneMemoryTests(unittest.TestCase):
         self.assertEqual(sm.snapshot(self.path)["objects"], [])
 
     def test_where_in_words(self) -> None:
-        from server.services.scene_memory import where
+        from server.services.perception.scene_memory import where
 
         self.assertEqual(where([0.4, 0.4, 0.6, 0.6]), "the center of the view")
         self.assertEqual(where([0.0, 0.4, 0.2, 0.6]), "the left side of the view")
