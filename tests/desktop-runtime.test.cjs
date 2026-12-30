@@ -55,7 +55,7 @@ test('fresh packaged setup installs Python, libraries and browser with hidden pr
   assert.equal(await r.ensure(), r.python)
   assert.equal(r.calls.length, 3)
   assert.equal(r.calls[0].args[0], 'venv')
-  assert.equal(r.calls[0].args[2], process.platform === 'win32' ? '3.11' : '3.12')
+  assert.equal(r.calls[0].args[2], process.platform === 'win32' ? '3.11.18' : '3.12')
   assert.equal(r.calls[1].args[0], 'pip')
   assert.equal(r.calls[2].bin, r.python)
   assert.equal(r.calls[2].args.join(' '), '-m playwright install chromium')

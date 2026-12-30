@@ -1,0 +1,22 @@
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Share a skill, app, integration or setup you made with Luna. Remove personal data from screenshots before posting.
+  - type: textarea
+    id: made
+    attributes:
+      label: What did you make?
+      description: Screenshots and example prompts help.
+    validations:
+      required: true
+  - type: textarea
+    id: how
+    attributes:
+      label: How does it work?
+      description: Mention the model and hardware if they matter.
+  - type: input
+    id: link
+    attributes:
+      label: Link
+      description: A repo, gist or pull request, if you have one.
