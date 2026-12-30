@@ -222,7 +222,7 @@
   .apps-view-controls select { max-width: 96px; }
 }
 
-/* App tiles in the sehas-server apps-page look: flat charcoal, light-grey dots, no per-app colour. */
+/* App tiles: flat charcoal, light-grey dots, no per-app colour. */
 .app-tile-icon, .sidebar-app-launcher .app-tile-icon, .voice-app-launcher .app-tile-icon {
   background: #2a2a2a; color: #e2e0da;
 }

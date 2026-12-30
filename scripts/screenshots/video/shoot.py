@@ -3,10 +3,11 @@
 python shoot.py <work folder> [clip...]     frames go to <work folder>/clips/<clip>/<milliseconds>.jpg
 """
 
-import base64, os, re, shutil, sys, time
+import base64, json, os, re, shutil, sys, time
 from concurrent.futures import ProcessPoolExecutor
 from playwright.sync_api import sync_playwright
 
+APPS = ["Tasks", "Notes", "Budget", "Meeting notes", "Knowledge base", "News", "Recipes", "Clock", "Scan & compare", "Missions"]
 PRETEND = r"\\n\\nThis is the demo.s pretend mailbox, so no real email went out\."
 U = "http://localhost:3111/demo-app/luna/index.html?view="
 CURSOR = """(()=>{const go=()=>{if(window!==top||document.getElementById('fc'))return;const c=document.createElement('div');c.id='fc';c.style.cssText='position:fixed;left:0;top:0;z-index:2147483647;pointer-events:none;width:26px;height:26px;transition:scale .12s;transform:translate(900px,560px)';c.innerHTML='<svg width="26" height="26" viewBox="0 0 24 24"><path d="M5 2.500v17l4.600-4.300 2.900 6.500 3-1.300-2.900-6.400H19z" fill="#111" stroke="#fff" stroke-width="1.600" stroke-linejoin="round"/></svg>';document.documentElement.append(c);window.__c=(x,y,s)=>{c.style.transform=`translate(${x-5}px,${y-2}px)`;c.style.scale=s}};document.readyState=='loading'?addEventListener('DOMContentLoaded',go):go()})()"""
@@ -159,6 +160,23 @@ def theme(c):
     c.pg.screenshot(path="still-dark.png")
 
 
+def apps(c):
+    # Meeting notes and the knowledge base have no tile of their own, so theirs are drawn from Luna's icons for them.
+    icons = c.pg.evaluate("""() => {
+        const own = { 'Meeting notes': '#mic-btn svg', 'Knowledge base': '.vo-rail-item[aria-label="KBase"] svg, .vo-rail-item[title="KBase"] svg' }
+        for (const [name, where] of Object.entries(own)) {
+            const svg = (document.querySelector(where) || [...document.querySelectorAll('.vo-rail-item')].find(b => b.textContent.trim() === 'KBase').querySelector('svg')).cloneNode(true)
+            svg.setAttribute('xmlns', 'http://www.w3.org/2000/svg')
+            svg.setAttribute('fill', 'none'); svg.setAttribute('stroke', 'currentColor'); svg.setAttribute('stroke-width', '1.8')
+            lunaApps.register({ id: 'film-' + name.toLowerCase().replace(' ', '-'), name, icon: new XMLSerializer().serializeToString(svg) })
+        }
+        return Object.fromEntries(lunaApps.entries().map(a => [a.name, a.icon]))
+    }""")
+    assert not (missing := [name for name in APPS if name not in icons]), f"not in Luna: {missing}"
+    with open("apps.json", "w", encoding="utf8") as f:
+        json.dump([[name, icons[name]] for name in APPS], f)
+
+
 def phone(c):
     c.wait(0.5)
     c.pg.screenshot(path="still-phone.png")
@@ -171,6 +189,7 @@ C = {
     "plan": ("tasks", plan),
     "theme": ("budget", theme),
     "phone": ("budget", phone),
+    "apps": ("apps", apps),
 }
 
 
@@ -181,7 +200,7 @@ def plain(route):  # the live demo adds that nothing was really sent; the film s
 
 def go(n):
     v, f = C[n]
-    still = n in ("theme", "phone")
+    still = n in ("theme", "phone", "apps")
     with sync_playwright() as p:
         b = p.chromium.launch(
             args=["--use-angle=d3d11", "--enable-gpu"] + ([] if still else ["--force-device-scale-factor=1.6", "--window-size=1120,630"])

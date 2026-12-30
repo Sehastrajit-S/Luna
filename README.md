@@ -26,13 +26,14 @@
 </div>
 
 <p align="center">
-  <img src="docs/media/luna-demo.webp" width="100%" alt="Luna 0.5 demo: any model, voice, asking for an app and using it, approving an email before it is sent, projects and roadmaps, the dark theme, and Luna on desktop and phone" />
+  <img src="docs/media/luna-demo.webp" width="100%" alt="Luna 0.5 demo: ten apps that come with Luna, any model, voice, asking for an app and using it, approving an email before it is sent, projects and roadmaps, the dark theme, and Luna on desktop and phone" />
   <br />
   <sub><a href="docs/media/luna-demo.mp4">Watch with sound</a> · <a href="https://www.luna-ai-engine.com/demo">Try it in your browser</a></sub>
 </p>
 
 Luna is an open-source, self-hosted AI assistant and agent engine, a private alternative to hosted chatbots. Chat with it or talk to it, hand it your files, let it take meeting notes, search the web and write documents, and keep everything on hardware you own. It runs local LLMs through Ollama out of the box, or any cloud model you choose: Claude, Gemini, OpenAI, Groq, Mistral and more.
 
+- **Stop paying for 10 apps.** Tasks, notes, budget, meeting notes, news, recipes and more come with Luna, free and open source. Need another? Ask her to make it.
 - **Private by default.** Inference runs locally through Ollama. Memory, chats and files stay in your own SQLite database.
 - **Any model.** Choose your provider in Settings → AI model: Ollama, Claude, Gemini, Groq, Mistral, Cohere, NVIDIA NIM or any OpenAI-compatible endpoint.
 - **Remembers you.** Facts and preferences carry over between conversations.

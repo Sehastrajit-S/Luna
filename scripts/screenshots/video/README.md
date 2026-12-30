@@ -11,7 +11,7 @@ python scripts/screenshots/video/shoot.py /tmp/luna-film
 python scripts/screenshots/video/render.py /tmp/luna-film
 ```
 
-- `shoot.py` clicks through the app and saves what it shows. Add a clip's name to film only that one.
+- `shoot.py` clicks through the app and saves what it shows. Add a clip's name to film only that one. `apps` saves the names and icons of the built-in apps.
 - `film.html` holds the scenes, captions, timing and camera moves.
 - `render.py /tmp/luna-film 3 14.5` saves only those seconds as pictures, to check a change quickly.
 

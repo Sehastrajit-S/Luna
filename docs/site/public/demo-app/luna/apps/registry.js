@@ -4,7 +4,7 @@
   const apps = new Map()
   const defaultIcon = '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/></svg>'
 
-  // App icons in the sehas-server apps-page style: the outline icon traced onto a dot grid
+  // App icons: the outline icon traced onto a dot grid
   // (bright dots on the shape, dim dots on its edges, faint dots elsewhere, one focal dot).
   // Done once per app, synchronously; any failure keeps the original icon.
   const DOT_N = 18, DOT_SPAN = 13, DOT_SS = 6

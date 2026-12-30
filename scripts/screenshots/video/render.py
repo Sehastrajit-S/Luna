@@ -5,6 +5,7 @@ python render.py <work folder> 3 14.5     only saves those seconds as pictures, 
 """
 
 import base64
+import json
 import os
 import re
 import shutil
@@ -27,6 +28,7 @@ def draw(job):
     clips = {d.name: [[int(f.stem), f.as_uri()] for f in sorted(d.glob("*.jpg"))] for d in (work / "clips").iterdir()}
     stills = {n: (work / f"still-{n}.png").as_uri() for n in ("light", "dark", "phone")}
     stills["font"] = "data:font/woff2;base64," + base64.b64encode((work / "inter.woff2").read_bytes()).decode()
+    stills["apps"] = json.loads((work / "apps.json").read_text("utf8"))
     with sync_playwright() as p:
         browser = p.chromium.launch()
         page = browser.new_page(viewport={"width": 1920, "height": 1080})
