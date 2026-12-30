@@ -486,7 +486,7 @@ Body: file=<wav blob>`}</code></pre>
 
         <Callout type="note" title="OAuth required">
           <p>Spotify routes require completing the OAuth flow at
-          <code>GET /api/spotify/login</code> first. See the <a href="/environment#spotify" style={{color:'#7c3aed'}}>Environment</a> page
+          <code>GET /api/spotify/login</code> first. See the <a href="/environment#spotify">Environment</a> page
           for setup instructions.</p>
         </Callout>
 

@@ -253,9 +253,9 @@ class ActivityTracker:
         live: list[Activity] = []
         room = _room_state(now) if candidates else {}
         try:
-            from server.services.training import dataset_recorder
+            from server.services.perception import pc_report
 
-            reporter_on = dataset_recorder.pc_state() is not None
+            reporter_on = pc_report.pc_state() is not None
         except Exception:
             reporter_on = False
 

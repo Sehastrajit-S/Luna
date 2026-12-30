@@ -3,7 +3,7 @@
 const path = require('path')
 const { BrowserWindow, shell } = require('electron')
 
-function createMainWindow() {
+function createMainWindow({ hidden = false } = {}) {
   const win = new BrowserWindow({
     width: 1280,
     height: 800,
@@ -25,7 +25,7 @@ function createMainWindow() {
   // The app menu still exists for its shortcuts (copy, paste, reload, zoom); it just isn't drawn.
   if (process.platform !== 'darwin') win.setMenuBarVisibility(false)
 
-  win.once('ready-to-show', () => win.show())
+  win.once('ready-to-show', () => { if (!hidden) win.show() })
 
   // Links in chat replies belong in the system browser; the app window must
   // never navigate away from its own UI or spawn child windows.

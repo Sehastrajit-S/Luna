@@ -1,17 +1,15 @@
-import { motion, AnimatePresence } from 'framer-motion'
+import { motion } from 'framer-motion'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { useState } from 'react'
-import { Copy, Check, ThumbsUp, ThumbsDown, Loader2, RotateCcw } from 'lucide-react'
+import { Copy, Check } from 'lucide-react'
 import { Message } from '../../types'
 import { format } from 'date-fns'
-import { authHeaders } from '../../api/client'
 
 interface Props {
   message: Message
   streaming?: boolean
   userMessage?: string   // the user's message that prompted this response
-  trainMode?: boolean    // show RLHF controls
 }
 
 const MOOD_COLORS: Record<string, string> = {
@@ -35,15 +33,9 @@ function LunaAvatar({ mood }: { mood?: string }) {
   )
 }
 
-export function MessageBubble({ message, streaming, userMessage, trainMode }: Props) {
+export function MessageBubble({ message, streaming }: Props) {
   const [copied, setCopied] = useState(false)
-  const [feedback, setFeedback] = useState<'up' | 'down' | null>(null)
-  const [regenerating, setRegenerating] = useState(false)
-  const [alternatives, setAlternatives] = useState<string[]>([])
-  const [picked, setPicked] = useState<number | null>(null)
-  const [saved, setSaved] = useState(false)
   const isLuna = message.role === 'assistant'
-  const base = window.electronAPI?.apiBase ?? ''
 
   const copy = async () => {
     const text = message.content
@@ -66,52 +58,6 @@ export function MessageBubble({ message, streaming, userMessage, trainMode }: Pr
     }
     setCopied(true)
     setTimeout(() => setCopied(false), 2000)
-  }
-
-  const handleLike = async () => {
-    setFeedback('up')
-    setAlternatives([])
-    // Save as positive example
-    await fetch(`${base}/api/train/save`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...authHeaders() },
-      body: JSON.stringify({ message: userMessage ?? '', chosen: message.content, rejected: [], mode: 'response' }),
-    }).catch(() => {})
-  }
-
-  const handleDislike = async () => {
-    if (regenerating) return
-    setFeedback('down')
-    setAlternatives([])
-    setPicked(null)
-    setSaved(false)
-    setRegenerating(true)
-    try {
-      const r = await fetch(`${base}/api/train/regenerate`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...authHeaders() },
-        body: JSON.stringify({ message: userMessage ?? '', current: message.content }),
-      })
-      const d = await r.json()
-      setAlternatives(d.options ?? [])
-    } catch {}
-    setRegenerating(false)
-  }
-
-  const pickAlternative = async (idx: number) => {
-    setPicked(idx)
-  }
-
-  const savePreference = async () => {
-    if (picked === null) return
-    const chosen = alternatives[picked]
-    const rejected = alternatives.filter((_, i) => i !== picked)
-    await fetch(`${base}/api/train/save`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...authHeaders() },
-      body: JSON.stringify({ message: userMessage ?? '', chosen, rejected, mode: 'response' }),
-    }).catch(() => {})
-    setSaved(true)
   }
 
   const parseTimestamp = (timestamp: string) => {
@@ -238,88 +184,6 @@ export function MessageBubble({ message, streaming, userMessage, trainMode }: Pr
               {copied ? <Check size={12} className="text-green-400" /> : <Copy size={12} />}
             </button>
 
-            {/* RLHF feedback — thumb buttons, always visible after streaming */}
-            {!streaming && (
-              <div className={`flex items-center gap-0.5 mt-1.5 pl-0.5 ${!trainMode ? 'opacity-0 group-hover:opacity-100 transition-opacity' : ''}`}>
-                <button
-                  onClick={handleLike}
-                  title="Good response"
-                  className={`p-1.5 rounded-lg border transition-colors ${
-                    feedback === 'up'
-                      ? 'bg-green-500/20 border-green-500/30 text-green-400'
-                      : 'border-transparent text-luna-dim/40 hover:text-green-400 hover:bg-green-500/10'
-                  }`}
-                >
-                  <ThumbsUp size={11} />
-                </button>
-                <button
-                  onClick={handleDislike}
-                  disabled={regenerating}
-                  title="Show alternatives"
-                  className={`p-1.5 rounded-lg border transition-colors ${
-                    feedback === 'down'
-                      ? 'bg-red-500/15 border-red-500/20 text-red-400'
-                      : 'border-transparent text-luna-dim/40 hover:text-red-400 hover:bg-red-500/10'
-                  }`}
-                >
-                  {regenerating
-                    ? <Loader2 size={11} className="animate-spin" />
-                    : <ThumbsDown size={11} />}
-                </button>
-                {feedback === 'up' && <span className="text-[10px] text-green-400/50 ml-0.5">saved</span>}
-              </div>
-            )}
-
-            {/* Alternatives */}
-            <AnimatePresence>
-              {alternatives.length > 0 && (
-                <motion.div
-                  initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0 }}
-                  className="mt-3 space-y-2"
-                >
-                  <p className="text-[10px] uppercase tracking-wider text-luna-dim pl-0.5">
-                    Pick a better response
-                  </p>
-                  {alternatives.map((alt, i) => (
-                    <button
-                      key={i}
-                      onClick={() => pickAlternative(i)}
-                      className={`w-full text-left rounded-xl border px-4 py-3 text-sm transition-all ${
-                        picked === i
-                          ? 'border-violet-500/60 bg-violet-500/10 text-luna-text'
-                          : 'border-luna-border bg-luna-surface text-luna-dim hover:text-luna-text'
-                      }`}
-                    >
-                      <div className="flex items-start gap-2.5">
-                        <span className={`font-mono text-[10px] font-bold mt-0.5 shrink-0 ${picked === i ? 'text-violet-400' : 'text-luna-dim'}`}>
-                          {['A','B','C'][i]}
-                        </span>
-                        <span className="leading-relaxed">{alt}</span>
-                      </div>
-                    </button>
-                  ))}
-                  {picked !== null && !saved && (
-                    <motion.button
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      onClick={savePreference}
-                      className="flex items-center gap-1.5 text-xs text-violet-400 hover:text-violet-300 transition-colors pl-0.5 pt-1"
-                    >
-                      <Check size={11} /> Save preference
-                    </motion.button>
-                  )}
-                  {saved && <p className="text-[11px] text-green-400/70 pl-0.5">Preference saved.</p>}
-                </motion.div>
-              )}
-            </AnimatePresence>
-
-            {regenerating && (
-              <div className="flex items-center gap-2 mt-2 pl-0.5 text-[11px] text-luna-dim">
-                <Loader2 size={11} className="animate-spin" /> Generating alternatives...
-              </div>
-            )}
           </div>
         ) : (
           <div className="bg-luna-primary/20 border border-luna-primary/30 rounded-2xl rounded-tr-sm px-4 py-3">

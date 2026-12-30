@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion'
-import { MessageCircle, Brain, Calendar, Activity, Plus, Trash2, Clock, Dna, Moon, FlaskConical, ShieldCheck, Target, LayoutGrid } from 'lucide-react'
+import { MessageCircle, Brain, Calendar, Activity, Plus, Trash2, Clock, Moon, ShieldCheck, Target, LayoutGrid } from 'lucide-react'
 import { useStore } from '../../store'
 import { useChat } from '../../hooks/useChat'
 import { View } from '../../types'
@@ -21,8 +21,6 @@ const NAV: { id: View; icon: typeof MessageCircle; label: string }[] = [
   { id: 'activities', icon: Activity,      label: 'Activities' },
   { id: 'agent',      icon: ShieldCheck,   label: 'Agent' },
   { id: 'sleep',      icon: Moon,          label: 'Sleep' },
-  { id: 'train',      icon: Dna,           label: 'Train' },
-  { id: 'extract',    icon: FlaskConical,  label: 'Extract' },
 ]
 
 export function Sidebar() {

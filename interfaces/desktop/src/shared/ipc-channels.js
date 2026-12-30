@@ -26,6 +26,9 @@ module.exports = Object.freeze({
   updater: {
     check: 'update:check',
     install: 'update:install',
+    info: 'update:info',
+    automatic: 'update:automatic',
+    download: 'update:download',
     status: 'update:status',
   },
   system: {
@@ -43,5 +46,10 @@ module.exports = Object.freeze({
     test: 'server:test',
     save: 'server:save',
     discover: 'server:discover',
+  },
+  pc: {
+    get: 'pc:get',
+    save: 'pc:save',
+    show: 'pc:show',
   },
 })

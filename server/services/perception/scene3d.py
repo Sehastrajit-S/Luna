@@ -171,7 +171,7 @@ def _depth_grid(frame: bytes, aspect: float):
     import numpy as np
     from PIL import Image, ImageOps
 
-    from server.services.training.dataset_recorder import depth_map
+    from server.services.perception.depth import depth_map
 
     img = ImageOps.exif_transpose(Image.open(io.BytesIO(frame))).convert("RGB")
     d = depth_map(frame).astype(np.float32)

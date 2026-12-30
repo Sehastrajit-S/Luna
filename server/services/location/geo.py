@@ -145,9 +145,9 @@ def current(now: datetime | None = None) -> dict | None:
 
 def _at_pc(now: datetime) -> bool:
     try:
-        from server.services.training import dataset_recorder
+        from server.services.perception import pc_report
 
-        state = dataset_recorder.pc_state()
+        state = pc_report.pc_state()
         return bool(state) and int(state.get("idle_seconds") or 0) < 600
     except Exception:
         return False

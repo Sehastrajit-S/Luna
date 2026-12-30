@@ -53,6 +53,17 @@ def _configured_token(provider: str) -> str:
     return ""
 
 
+# The refresh token Google last rejected (invalid_grant). While it is still the saved one, the
+# Google connection is reported as not connected, so Settings doesn't claim "Connected" for a
+# sign-in that no longer works. Signing in again saves a new token, which clears this.
+_GOOGLE_REJECTED_REFRESH = ""
+
+
+def google_signin_expired() -> bool:
+    token = settings.google_workspace_refresh_token
+    return bool(token and token == _GOOGLE_REJECTED_REFRESH)
+
+
 async def _refresh_google_token() -> str:
     if not (
         settings.google_workspace_client_id
@@ -72,6 +83,8 @@ async def _refresh_google_token() -> str:
         )
     if response.is_error:
         if "invalid_grant" in response.text:
+            global _GOOGLE_REJECTED_REFRESH
+            _GOOGLE_REJECTED_REFRESH = settings.google_workspace_refresh_token
             raise WorkspaceIntegrationError(
                 "Google sign-in has expired or was revoked. Reconnect Google: open "
                 f"http://127.0.0.1:{settings.port}/api/integrations/workspace/google/oauth/start on this computer.")
@@ -213,6 +226,7 @@ def integration_status() -> dict[str, Any]:
             "configured": bool(
                 settings.google_workspace_access_token or settings.google_workspace_refresh_token
             ),
+            "signin_expired": google_signin_expired(),
             "services": sorted(GOOGLE_BASES),
         },
         "microsoft": {

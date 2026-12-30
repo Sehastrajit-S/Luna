@@ -22,6 +22,31 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
+	<key>NSCameraUsageDescription</key>
+	<string>Luna uses the camera when you open Vision, scan a barcode or take a photo to send.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Luna connects to your Luna server if it is on this network.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Luna uses the microphone when you talk to it or record a meeting.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Luna opens the photos you choose to send.</string>
+	<key>LunaServer</key>
+	<string>$(LUNA_SERVER)</string>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>Luna uses Bluetooth to connect to your Luna display.</string>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>Shows your next event on your display and reminds you 10 minutes before.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>bluetooth-central</string>
+	</array>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UILaunchStoryboardName</key>
@@ -30,7 +55,7 @@
 	<string>Main</string>
 	<key>UIRequiredDeviceCapabilities</key>
 	<array>
-		<string>armv7</string>
+		<string>arm64</string>
 	</array>
 	<key>UISupportedInterfaceOrientations</key>
 	<array>

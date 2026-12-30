@@ -1,10 +1,13 @@
 import urllib.parse
 
 import httpx
-from fastapi import APIRouter, Body, Header
+from fastapi import APIRouter, Body, Header, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 
+from pydantic import BaseModel
+
 from server.config import settings
+from server.core.access import may_change_settings
 from server.plugins import manager as plugin_manager, oauth as plugin_oauth
 from server.plugins.definition import PluginError
 from server.services.access.audit_log import record_audit
@@ -46,14 +49,16 @@ def google_oauth_start():
     return RedirectResponse(f"https://accounts.google.com/o/oauth2/v2/auth?{qs}")
 
 
-@router.get("/google/oauth/callback")
-async def google_oauth_callback(code: str = "", state: str = "", error: str = ""):
+async def _finish_google_signin(code: str, state: str, error: str) -> tuple[bool, str]:
+    """Exchange Google's one-time code for tokens and save them. Used by the redirect itself and,
+    when the browser can't reach this server at 127.0.0.1 (a phone, another computer), by the
+    address the user pastes back into Luna."""
     if error or not code:
-        return HTMLResponse("<h2>Google sign-in was not completed. Try again from Luna.</h2>", status_code=400)
+        return False, "Google sign-in was not completed. Try again from Luna."
     try:
         revision = plugin_oauth.consume("gmail", state)
     except PluginError:
-        return HTMLResponse("<h2>This sign-in expired. Start again from Luna.</h2>", status_code=400)
+        return False, "This sign-in expired. Start again from Luna."
     async with httpx.AsyncClient(timeout=20) as client:
         resp = await client.post("https://oauth2.googleapis.com/token", data={
             "code":          code,
@@ -63,12 +68,12 @@ async def google_oauth_callback(code: str = "", state: str = "", error: str = ""
             "grant_type":    "authorization_code",
         })
     if resp.is_error:
-        return HTMLResponse("<h2>Google could not complete sign-in. Try again from Luna.</h2>", status_code=400)
+        return False, "Google could not complete sign-in (the code may have expired). Try again from Luna."
     tokens = resp.json()
     refresh = tokens.get("refresh_token", "")
     access  = tokens.get("access_token", "")
     if not (access and refresh):
-        return HTMLResponse("<h2>Google did not return a renewable connection. Start sign-in again from Luna.</h2>", status_code=400)
+        return False, "Google did not return a renewable connection. Start sign-in again from Luna."
     from server.config import reload_settings, save_runtime_secret
     from server.services.workspace_integrations import base as integration_base
 
@@ -81,13 +86,39 @@ async def google_oauth_callback(code: str = "", state: str = "", error: str = ""
     try:
         plugin_manager.complete_oauth("gmail", revision, save_connection)
     except PluginError:
-        return HTMLResponse("<h2>The connection changed. Start sign-in again from Luna.</h2>", status_code=400)
+        return False, "The connection changed. Start sign-in again from Luna."
+    return True, "Google connected."
+
+
+@router.get("/google/oauth/callback")
+async def google_oauth_callback(code: str = "", state: str = "", error: str = ""):
+    ok, message = await _finish_google_signin(code, state, error)
+    if not ok:
+        return HTMLResponse(f"<h2>{message}</h2>", status_code=400)
     return HTMLResponse("""
         <html><body style="font-family:sans-serif;padding:40px;background:#09090f;color:#eef2ff">
         <h2 style="color:#a78bfa">Google Workspace connected!</h2>
         <p>Tokens saved. You can close this window and return to Luna.</p>
         </body></html>
     """)
+
+
+class _PastedAddress(BaseModel):
+    url: str
+
+
+@router.post("/google/oauth/complete")
+async def google_oauth_complete(body: _PastedAddress, request: Request):
+    """Finish a Google sign-in from any device: the browser lands on an unreachable
+    127.0.0.1 address, and the user pastes that address into Luna."""
+    if not await may_change_settings(request.scope, request.headers.get("x-luna-token")):
+        raise HTTPException(403, "Luna needs its local access token to change connections.")
+    query = urllib.parse.parse_qs(urllib.parse.urlsplit(body.url.strip()[:4096]).query)
+    first = lambda key: (query.get(key) or [""])[0]
+    ok, message = await _finish_google_signin(first("code"), first("state"), first("error"))
+    if not ok:
+        raise HTTPException(400, message)
+    return {"ok": True, "message": message}
 
 
 _MICROSOFT_REDIRECT_URI = "http://127.0.0.1:8899/api/integrations/workspace/microsoft/oauth/callback"

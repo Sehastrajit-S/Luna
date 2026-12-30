@@ -37,7 +37,7 @@ class MapTests(unittest.TestCase):
             p = mock.patch.object(scene3d, value, tmp)
             p.start()
             self.addCleanup(p.stop)
-        p = mock.patch("server.services.training.dataset_recorder.depth_map", side_effect=lambda f: np.full((364, 644), 0.5, np.float32))
+        p = mock.patch("server.services.perception.depth.depth_map", side_effect=lambda f: np.full((364, 644), 0.5, np.float32))
         p.start()
         self.addCleanup(p.stop)
         self.mug_x = 0.45                      # where the mug's centre is in the picture (moves as the camera turns)

@@ -85,7 +85,7 @@ ollama pull nomic-embed-text`}</code></pre>
 
         <Callout type="info" title="OpenAI-compatible APIs">
           <p>If you're using OpenRouter, LM Studio, or another OpenAI-compatible API instead of Ollama,
-          see the <a href="/environment" style={{color:'#7c3aed'}}>Environment</a> page — the config
+          see the <a href="/environment">Environment</a> page — the config
           keys are different.</p>
         </Callout>
       </section>
@@ -145,7 +145,7 @@ npm run luna -- dev`}</code></pre>
 
         <h3>Option B — Patch the backend code</h3>
         <p>If you're adding new code that logs output, avoid non-ASCII characters in log messages.
-        See the <a href="/contributing#code-style" style={{color:'#7c3aed'}}>Contributing</a> page —
+        See the <a href="/contributing#code-style">Contributing</a> page —
         this is an enforced code standard.</p>
 
         <CodeFile label="backend">
@@ -176,7 +176,7 @@ logger.info("Memory loaded successfully")`}</code></pre>
           <pre><code>{`whisper_model=small    # or medium for best accuracy`}</code></pre>
         </CodeFile>
         <p>Larger models use more RAM but transcribe more accurately. See the
-        <a href="/voice#stt" style={{color:'#7c3aed'}}>Voice</a> page for the full tradeoff table.</p>
+        <a href="/voice#stt">Voice</a> page for the full tradeoff table.</p>
 
         <h3>TTS not speaking</h3>
         <ul>
@@ -294,7 +294,7 @@ curl http://localhost:8899/api/spotify/login`}</code></pre>
 
         <h3>Missing credentials</h3>
         <p>Ensure both <code>spotify_client_id</code> and <code>spotify_client_secret</code> are set
-        in <code>.env</code>. See the <a href="/environment#spotify" style={{color:'#7c3aed'}}>Environment</a> page.</p>
+        in <code>.env</code>. See the <a href="/environment#spotify">Environment</a> page.</p>
       </section>
 
       <section>

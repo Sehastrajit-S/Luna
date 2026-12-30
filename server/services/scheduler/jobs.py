@@ -174,12 +174,10 @@ def vision_aware_checkin():
         )
 
         try:
-            loop = asyncio.new_event_loop()
             from server.services.llm import ollama as _ollama
-            reply = loop.run_until_complete(
+            reply = asyncio.run(
                 _ollama.complete(prompt, system=_VISION_CHECKIN_SYSTEM, temperature=0.72)
             )
-            loop.close()
             reply = reply.strip().strip('"').strip("'")
         except Exception as e:
             print(f"[vision_checkin] LLM call failed: {e}")
@@ -285,11 +283,7 @@ def learn_quiet_conversations():
     db: Session = SessionLocal()
     try:
         from server.services.conversation.chat_background import learn_from_quiet_conversations
-        loop = asyncio.new_event_loop()
-        try:
-            loop.run_until_complete(learn_from_quiet_conversations(db))
-        finally:
-            loop.close()
+        asyncio.run(learn_from_quiet_conversations(db))
     except Exception as e:                       # noqa: BLE001 — a background job must never crash the scheduler
         print(f"[memory] Learning from quiet conversations failed: {e}")
     finally:
@@ -326,9 +320,7 @@ def daily_memory_compaction():
     try:
         from server.services.memory_manager import MemoryManager
         manager = MemoryManager(db)
-        loop = asyncio.new_event_loop()
-        report = loop.run_until_complete(manager.consolidate())
-        loop.close()
+        report = asyncio.run(manager.consolidate())
         print(f"[memory] Consolidated: {len(report['habits'])} new habit(s), "
               f"day episode {'kept' if report['day'] else 'none'}, {report['merged']} redundant facts removed.")
     except Exception as e:
@@ -532,16 +524,14 @@ def companion_check_in():
         )
 
         try:
-            loop = asyncio.new_event_loop()
             from server.services.llm import ollama as _ollama
-            msg = loop.run_until_complete(
+            msg = asyncio.run(
                 _ollama.complete(
                     prompt,
                     system="You are Luna. Be brief. No emojis. No terms of endearment.",
                     temperature=0.85,
                 )
             )
-            loop.close()
             msg = msg.strip().strip('"')[:240]
         except Exception:
             return
@@ -620,7 +610,6 @@ def mine_behavioral_patterns():
             from server.models.database import Fact
             from server.services.memory_manager import MemoryManager
             manager = MemoryManager(mem_db)
-            loop = asyncio.new_event_loop()
             saved = 0
             # Each run sees the last 30 days, so its patterns are the current truth: earlier mined patterns that
             # no longer hold are retired (they piled up before: "most active around 3pm", "... 5pm", "... 11pm").
@@ -632,7 +621,7 @@ def mine_behavioral_patterns():
             for pattern in patterns:
                 already = any(old.content == pattern for old in active)
                 if not already:
-                    loop.run_until_complete(
+                    asyncio.run(
                         manager.store_fact(
                             pattern, "behavior",
                             memory_type="long",
@@ -641,7 +630,6 @@ def mine_behavioral_patterns():
                         )
                     )
                     saved += 1
-            loop.close()
             if saved:
                 print(f"[patterns] Stored {saved} new behavioral pattern(s).")
         finally:
@@ -701,16 +689,14 @@ def proactive_commitment_followup():
             )
 
             try:
-                loop = asyncio.new_event_loop()
                 from server.services.llm import ollama as _ollama
-                followup = loop.run_until_complete(
+                followup = asyncio.run(
                     _ollama.complete(
                         prompt,
                         system="You are Luna. One sentence. No emojis. No terms of endearment.",
                         temperature=0.6,
                     )
                 )
-                loop.close()
                 followup = followup.strip().strip('"')
             except Exception:
                 continue

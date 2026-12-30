@@ -1,10 +1,17 @@
+import { useRef, useState } from 'react';
 import Link from 'next/link';
 
+const calloutIcons = {
+  info: <><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 7.6v.1" /></>,
+  warn: <path d="M12 4L2.8 20h18.4zM12 10v4.5M12 17.4v.1" />,
+  tip: <path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.6.5.9 1.1.9 1.7h5.4c0-.6.3-1.2.9-1.7A6 6 0 0 0 12 3z" />,
+  note: <path d="M6 3h12v18l-6-4-6 4z" />,
+};
+
 export function Callout({ type = 'info', title, children }) {
-  const icons = { info: 'ℹ️', warn: '⚠️', tip: '💡', note: '📌' };
   return (
     <div className={`callout callout-${type}`}>
-      <span className="callout-icon">{icons[type]}</span>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{calloutIcons[type]}</svg>
       <div className="callout-body">
         {title && <strong>{title}</strong>}
         {children}
@@ -14,11 +21,18 @@ export function Callout({ type = 'info', title, children }) {
 }
 
 export function CodeFile({ label, children }) {
+  const box = useRef(null);
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(box.current.querySelector('pre').textContent); } catch { return; }
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1600);
+  };
   return (
-    <div className="code-file">
+    <div className="code-file" ref={box}>
       <div className="code-file-label">
-        <span className="code-file-dot" />
-        {label}
+        <span>{label}</span>
+        <button type="button" onClick={copy}>{copied ? 'Copied' : 'Copy'}</button>
       </div>
       {children}
     </div>

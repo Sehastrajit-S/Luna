@@ -1,0 +1,11 @@
+/* Dark theme corrections. Loaded after dark.css, which is generated. */
+/* Light fills need dark text, and the other way round. */
+html[data-theme="dark"] :is(.capability-filter.is-active, .app-form-action.is-primary) { background: #e6e5e4; color: #282725; }
+html[data-theme="dark"] .empty-conversation .empty-conversation-mark, html[data-theme="dark"] .msg-row .avatar-luna { background: none; box-shadow: none; }
+html[data-theme="dark"] .settings-nav-item.is-active .settings-icon.is-brand { background: none; color: inherit; }
+/* Plugins: line icons need a dark tile (brand logos keep the light one), and the status needs lighter text. */
+html[data-theme="dark"] .pl-logo.is-line { background: #45433f; color: #e6e5e4; }
+html[data-theme="dark"] .pl-status[data-tone="ok"] { color: #7fdcb4; }
+html[data-theme="dark"] .pl-status[data-tone="warn"] { color: #f5c97a; box-shadow: 0 0 0 1px #7a6a2c; }
+/* The page behind a pop-up form gets darker, not lighter. */
+html[data-theme="dark"] .app-form-sheet { background: rgba(0, 0, 0, .55); }

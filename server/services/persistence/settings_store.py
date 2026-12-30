@@ -31,10 +31,23 @@ SCHEMA: list[dict] = [
     {"key": "weather_timezone", "label": "Time zone", "section": "General", "type": "text",
      "help": "IANA name, e.g. America/Phoenix."},
 
+    {"key": "access_mode", "label": "Use Luna on", "section": "General", "type": "select",
+     "options": ["local", "tailscale"],
+     "option_labels": {"local": "This device only", "tailscale": "All my devices (Tailscale)"},
+     "help": "With Tailscale, links to Luna and her add-ons (SearXNG, Langfuse) use your tailnet address, "
+             "so they open on your phone and other computers too."},
+    {"key": "public_url", "label": "Tailscale address", "section": "General", "type": "text",
+     "show_when": {"access_mode": "tailscale"},
+     "help": "Where your devices reach Luna, e.g. https://my-server.my-tailnet.ts.net:8899 "
+             "(printed by `luna serve --tailscale`)."},
     {"key": "browser_profile", "label": "Browser profile", "section": "General", "type": "text",
      "help": "Chrome profile Luna opens websites in, so it skips Chrome's “Who's using Chrome?” screen. A profile name, "
              "account name or email domain (e.g. Work, acme). Empty: the profile you used last."},
 
+    {"key": "ui_theme", "label": "Theme", "section": "Appearance", "type": "select",
+     "options": ["light", "dark", "system"],
+     "option_labels": {"light": "Light", "dark": "Dark", "system": "Match this device"},
+     "help": "Dark is calm charcoal with serif titles. “Match this device” follows your system setting."},
     {"key": "show_personality_panel", "label": "Luna's mood", "section": "Appearance", "type": "toggle",
      "help": "Show Luna's mood at the bottom of the side bar. It opens the mood page."},
 
@@ -91,10 +104,19 @@ SCHEMA: list[dict] = [
     {"key": "spotify_client_secret", "label": "Spotify client secret", "section": "Integrations", "type": "secret"},
     {"key": "google_workspace_client_id", "label": "Google Workspace OAuth client ID", "section": "Integrations", "type": "text"},
     {"key": "google_workspace_client_secret", "label": "Google Workspace OAuth client secret", "section": "Integrations", "type": "secret"},
+    {"key": "searxng_url", "label": "SearXNG URL", "section": "Integrations", "type": "text", "open_link": True,
+     "help": "Your own SearXNG for every web search, as Luna reaches it, e.g. http://127.0.0.1:8888. "
+             "Empty: DuckDuckGo (also the fallback). Set up: deploy/searxng."},
     {"key": "serpapi_api_key", "label": "SerpApi key (store prices)", "section": "Integrations", "type": "secret",
      "help": "Compares prices at Walmart, Costco, Target, Sam's Club and Safeway. Free key at serpapi.com (100 searches a month)."},
     {"key": "shopping_location", "label": "Shopping location", "section": "Integrations", "type": "text",
      "help": "City for local prices, e.g. Phoenix, Colorado, United States. Leave empty for online prices."},
+    {"key": "langfuse_url", "label": "Langfuse URL", "section": "Monitoring", "type": "text", "open_link": True,
+     "help": "Your Langfuse server as Luna reaches it, e.g. http://127.0.0.1:3100. Set up: deploy/langfuse. "
+             "Luna sends model, memory and tool timings and token counts, never message text."},
+    {"key": "langfuse_public_key", "label": "Langfuse public key", "section": "Monitoring", "type": "text",
+     "pattern": r"^$|^pk-lf-\S+$", "help": "pk-lf-…"},
+    {"key": "langfuse_secret_key", "label": "Langfuse secret key", "section": "Monitoring", "type": "secret"},
 ]
 _BY_KEY = {field["key"]: field for field in SCHEMA}
 TOKEN_PATH = DATA_DIR / "local_api_token"
@@ -145,6 +167,9 @@ async def read_settings() -> dict:
             field["is_set"] = bool(value)
         else:
             field["value"] = value
+        if spec.get("open_link"):
+            # Where a person opens it: the tailnet address when Luna is used over Tailscale.
+            field["link"] = settings.link_for(str(value or ""))
         if spec.get("options_from"):
             options = list(dynamic.get(spec["options_from"], []))
             if value and value not in options:

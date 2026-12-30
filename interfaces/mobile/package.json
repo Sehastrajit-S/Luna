@@ -7,6 +7,7 @@
   "scripts": {
     "build": "npm --prefix ../.. run build && cap sync",
     "sync": "cap sync",
+    "build:ios": "node scripts/prepare-ui.mjs && cap sync ios",
     "open:android": "cap open android",
     "open:ios": "cap open ios"
   },

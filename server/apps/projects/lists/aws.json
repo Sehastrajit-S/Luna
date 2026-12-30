@@ -1,0 +1,2427 @@
+{
+ "id": "aws",
+ "title": "AWS Services",
+ "icon": "globe",
+ "noun": "service",
+ "tags": [
+  "Core",
+  "Common",
+  "Specialist"
+ ],
+ "topics": [
+  {
+   "id": "console",
+   "title": "Console & Billing",
+   "x": 0,
+   "y": 0,
+   "col": 1,
+   "row": 0,
+   "parents": [],
+   "items": [
+    {
+     "id": "aws-management-console",
+     "title": "AWS Management Console",
+     "tag": "Core",
+     "url": "https://docs.aws.amazon.com/awsconsolehelpdocs/latest/gsg/what-is.html",
+     "desc": "Web-based user interface comprising multiple AWS service consoles"
+    },
+    {
+     "id": "aws-billing-and-cost-management",
+     "title": "AWS Billing and Cost Management",
+     "tag": "Core",
+     "url": "https://docs.aws.amazon.com/account-billing/",
+     "desc": "Find features that help you pay your bills and optimize your costs"
+    },
+    {
+     "id": "amazon-q",
+     "title": "Amazon Q",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/amazonq/",
+     "desc": "Generative AI-powered assistants"
+    },
+    {
+     "id": "aws-pricing-calculator",
+     "title": "AWS Pricing Calculator",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/pricing-calculator/",
+     "desc": "Create cost estimates that match your AWS use case"
+    },
+    {
+     "id": "savings-plans",
+     "title": "Savings Plans",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/savingsplans/",
+     "desc": "Save on compute usage with flexible pricing"
+    },
+    {
+     "id": "aws-console-mobile-application",
+     "title": "AWS Console Mobile Application",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/consolemobileapp/",
+     "desc": "View and manage resources to support incident response while on the go"
+    },
+    {
+     "id": "aws-sign-in",
+     "title": "AWS Sign-In",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/signin/latest/userguide/what-is-sign-in.html",
+     "desc": "Find help signing in and out of your account"
+    },
+    {
+     "id": "aws-flat-rate-plans",
+     "title": "AWS Flat-Rate Plans",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/PricingPlanManager/latest/UserGuide/overview.html",
+     "desc": "Provides simplified billing for integrated AWS service packages"
+    }
+   ]
+  },
+  {
+   "id": "security",
+   "title": "Security & Identity",
+   "x": 0,
+   "y": 150,
+   "col": 1,
+   "row": 1,
+   "parents": [
+    "console"
+   ],
+   "items": [
+    {
+     "id": "aws-key-management-service",
+     "title": "AWS Key Management Service (KMS)",
+     "tag": "Core",
+     "url": "https://docs.aws.amazon.com/kms/",
+     "desc": "Managed creation and control of encryption keys"
+    },
+    {
+     "id": "aws-identity-and-access-management",
+     "title": "AWS Identity and Access Management (IAM)",
+     "tag": "Core",
+     "url": "https://docs.aws.amazon.com/iam/",
+     "desc": "Securely manage access to services and resources with IAM"
+    },
+    {
+     "id": "aws-iam-identity-center",
+     "title": "AWS IAM Identity Center",
+     "tag": "Core",
+     "url": "https://docs.aws.amazon.com/singlesignon/",
+     "desc": "Manage single sign-on access to AWS accounts and apps"
+    },
+    {
+     "id": "aws-secrets-manager",
+     "title": "AWS Secrets Manager",
+     "tag": "Core",
+     "url": "https://docs.aws.amazon.com/secretsmanager/",
+     "desc": "Rotate, manage, and retrieve secrets"
+    },
+    {
+     "id": "aws-certificate-manager",
+     "title": "AWS Certificate Manager (ACM)",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/acm/",
+     "desc": "Provision, manage, and deploy SSL/TLS certificates"
+    },
+    {
+     "id": "aws-artifact",
+     "title": "AWS Artifact",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/artifact/",
+     "desc": "On-demand access to AWS compliance reports"
+    },
+    {
+     "id": "amazon-cognito",
+     "title": "Amazon Cognito",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/cognito/",
+     "desc": "Identity management for your apps"
+    },
+    {
+     "id": "aws-directory-service",
+     "title": "AWS Directory Service",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/directory-service/",
+     "desc": "Set up and run Microsoft Active Directory with AWS services"
+    },
+    {
+     "id": "aws-audit-manager",
+     "title": "AWS Audit Manager",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/audit-manager/",
+     "desc": "Audit your AWS usage to simplify how you assess risk and compliance"
+    },
+    {
+     "id": "amazon-detective",
+     "title": "Amazon Detective",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/detective/",
+     "desc": "Investigate potential security issues"
+    },
+    {
+     "id": "aws-firewall-manager",
+     "title": "AWS Firewall Manager",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/firewall-manager/",
+     "desc": "Deploy network security across your VPCs with just a few clicks"
+    },
+    {
+     "id": "amazon-guardduty",
+     "title": "Amazon GuardDuty",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/guardduty/",
+     "desc": "Managed threat detection service"
+    },
+    {
+     "id": "amazon-inspector",
+     "title": "Amazon Inspector",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/inspector/",
+     "desc": "Automated and continual vulnerability management at scale"
+    },
+    {
+     "id": "amazon-macie",
+     "title": "Amazon Macie",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/macie/",
+     "desc": "Discover and protect your sensitive data at scale"
+    },
+    {
+     "id": "aws-network-firewall",
+     "title": "AWS Network Firewall",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/network-firewall/",
+     "desc": "Deploy network security across your Amazon VPCs with just a few clicks"
+    },
+    {
+     "id": "aws-resource-access-manager",
+     "title": "AWS Resource Access Manager (RAM)",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/ARG/",
+     "desc": "Simple, secure service to share AWS resources"
+    },
+    {
+     "id": "aws-security-hub",
+     "title": "AWS Security Hub",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/securityhub/",
+     "desc": "Unified security and compliance center"
+    },
+    {
+     "id": "aws-shield",
+     "title": "AWS Shield",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/shield/",
+     "desc": "DDoS protection"
+    },
+    {
+     "id": "aws-waf",
+     "title": "AWS WAF",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/waf/",
+     "desc": "Filter malicious web traffic"
+    },
+    {
+     "id": "aws-cloudhsm",
+     "title": "AWS CloudHSM",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/cloudhsm/",
+     "desc": "Hardware-based key storage for regulatory compliance"
+    },
+    {
+     "id": "aws-crypto-tools",
+     "title": "AWS Crypto Tools",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/aws-crypto-tools/",
+     "desc": "Helping you do cryptography right, even without special expertise"
+    },
+    {
+     "id": "aws-private-certificate-authority",
+     "title": "AWS Private Certificate Authority",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/privateca/",
+     "desc": "Create private certificates to identify resources and protect data"
+    },
+    {
+     "id": "aws-signer",
+     "title": "AWS Signer",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/signer/",
+     "desc": "Validate AWS Lambda and IoT device code against a digital signature"
+    },
+    {
+     "id": "amazon-cloud-directory",
+     "title": "Amazon Cloud Directory",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/clouddirectory/",
+     "desc": "Store hundreds of millions of application-specific objects"
+    },
+    {
+     "id": "aws-govcloud-us",
+     "title": "AWS GovCloud (US)",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/govcloud-us/",
+     "desc": "Move sensitive workloads into the cloud"
+    },
+    {
+     "id": "aws-payment-cryptography",
+     "title": "AWS Payment Cryptography",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/payment-cryptography/",
+     "desc": "Fully managed payment cryptography service"
+    },
+    {
+     "id": "aws-continuum",
+     "title": "AWS Continuum",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/continuum/",
+     "desc": "Discovers, prioritizes, validates, and remediates security risks across the software lifecycle"
+    },
+    {
+     "id": "aws-network-security-manager",
+     "title": "AWS Network Security Manager",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/network-security-manager/",
+     "desc": "Define and deploy network security protections"
+    },
+    {
+     "id": "aws-security-incident-response",
+     "title": "AWS Security Incident Response",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/security-ir/",
+     "desc": "Helps you respond to and receive 24/7 assistance for security events"
+    },
+    {
+     "id": "amazon-security-lake",
+     "title": "Amazon Security Lake",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/security-lake/",
+     "desc": "Automatically centralize your security data with a few clicks"
+    },
+    {
+     "id": "amazon-verified-permissions",
+     "title": "Amazon Verified Permissions",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/verifiedpermissions/",
+     "desc": "Permissions management and authorization for custom applications"
+    }
+   ]
+  },
+  {
+   "id": "network",
+   "title": "Networking & Content Delivery",
+   "x": -400,
+   "y": 300,
+   "col": 0,
+   "row": 2,
+   "parents": [
+    "security"
+   ],
+   "items": [
+    {
+     "id": "amazon-api-gateway",
+     "title": "Amazon API Gateway",
+     "tag": "Core",
+     "url": "https://docs.aws.amazon.com/apigateway/",
+     "desc": "Build, deploy, and manage APIs"
+    },
+    {
+     "id": "amazon-cloudfront",
+     "title": "Amazon CloudFront",
+     "tag": "Core",
+     "url": "https://docs.aws.amazon.com/cloudfront/",
+     "desc": "Global content delivery network"
+    },
+    {
+     "id": "elastic-load-balancing",
+     "title": "Elastic Load Balancing (ELB)",
+     "tag": "Core",
+     "url": "https://docs.aws.amazon.com/elasticloadbalancing/",
+     "desc": "Distribute incoming traffic across multiple targets"
+    },
+    {
+     "id": "amazon-route-53",
+     "title": "Amazon Route 53",
+     "tag": "Core",
+     "url": "https://docs.aws.amazon.com/route53/",
+     "desc": "Highly available and scalable Domain Name System (DNS) web service"
+    },
+    {
+     "id": "amazon-virtual-private-cloud",
+     "title": "Amazon Virtual Private Cloud (VPC)",
+     "tag": "Core",
+     "url": "https://docs.aws.amazon.com/vpc/",
+     "desc": "Isolated cloud resources"
+    },
+    {
+     "id": "aws-direct-connect",
+     "title": "AWS Direct Connect",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/directconnect/",
+     "desc": "Dedicated network connection to AWS"
+    },
+    {
+     "id": "aws-global-accelerator",
+     "title": "AWS Global Accelerator",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/global-accelerator/",
+     "desc": "Improve global application availability and performance"
+    },
+    {
+     "id": "aws-virtual-private-network",
+     "title": "AWS Virtual Private Network (VPN)",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/vpn/",
+     "desc": "Securely access your network resources"
+    },
+    {
+     "id": "aws-app-mesh",
+     "title": "AWS App Mesh",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/app-mesh/",
+     "desc": "Monitor and control microservices"
+    },
+    {
+     "id": "aws-cloud-map",
+     "title": "AWS Cloud Map",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/cloud-map/",
+     "desc": "Service discovery for cloud resources"
+    },
+    {
+     "id": "amazon-application-recovery-controller-arc",
+     "title": "Amazon Application Recovery Controller (ARC)",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/amazonarc/",
+     "desc": "Move traffic for application disaster recovery"
+    },
+    {
+     "id": "aws-interconnect",
+     "title": "AWS Interconnect",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/interconnect/",
+     "desc": "Configure private connections to other cloud service providers"
+    },
+    {
+     "id": "aws-rtb-fabric",
+     "title": "AWS RTB Fabric",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/rtb-fabric/",
+     "desc": "Co-locate your real-time bidding applications on AWS"
+    },
+    {
+     "id": "aws-verified-access",
+     "title": "AWS Verified Access",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/verified-access/",
+     "desc": "Provide secure access to corporate applications without a VPN"
+    },
+    {
+     "id": "amazon-vpc-lattice",
+     "title": "Amazon VPC Lattice",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/vpc-lattice/",
+     "desc": "Simplify service-to-service connectivity, security, and monitoring"
+    }
+   ]
+  },
+  {
+   "id": "compute",
+   "title": "Compute",
+   "x": 0,
+   "y": 300,
+   "col": 1,
+   "row": 2,
+   "parents": [
+    "security"
+   ],
+   "items": [
+    {
+     "id": "amazon-elastic-compute-cloud",
+     "title": "Amazon Elastic Compute Cloud (EC2)",
+     "tag": "Core",
+     "url": "https://docs.aws.amazon.com/ec2/",
+     "desc": "Create and run virtual servers in the cloud with Amazon EC2"
+    },
+    {
+     "id": "aws-lambda",
+     "title": "AWS Lambda",
+     "tag": "Core",
+     "url": "https://docs.aws.amazon.com/lambda/",
+     "desc": "Run code without thinking about servers"
+    },
+    {
+     "id": "amazon-lightsail",
+     "title": "Amazon Lightsail",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/lightsail/",
+     "desc": "Launch and manage virtual private servers"
+    },
+    {
+     "id": "aws-batch",
+     "title": "AWS Batch",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/batch/",
+     "desc": "Run batch jobs at any scale"
+    },
+    {
+     "id": "aws-elastic-beanstalk",
+     "title": "AWS Elastic Beanstalk",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/elastic-beanstalk/",
+     "desc": "Run and manage web apps"
+    },
+    {
+     "id": "aws-outposts",
+     "title": "AWS Outposts",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/outposts/",
+     "desc": "Run AWS infrastructure on-premises"
+    },
+    {
+     "id": "aws-serverless-application-model",
+     "title": "AWS Serverless Application Model (SAM)",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/serverless-application-model/",
+     "desc": "Build serverless applications on AWS"
+    },
+    {
+     "id": "aws-app-runner",
+     "title": "AWS App Runner",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/apprunner/",
+     "desc": "Production web applications at scale made easy for developers"
+    },
+    {
+     "id": "amazon-linux",
+     "title": "Amazon Linux",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/linux/",
+     "desc": "Portfolio of modern Linux-based high performance operating systems"
+    },
+    {
+     "id": "ec2-image-builder",
+     "title": "EC2 Image Builder",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/imagebuilder/",
+     "desc": "Automate lifecycle management of \"golden\" server images"
+    },
+    {
+     "id": "aws-local-zones",
+     "title": "AWS Local Zones",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/local-zones/",
+     "desc": "Run latency sensitive applications closer to end users"
+    },
+    {
+     "id": "aws-parallel-computing-service",
+     "title": "AWS Parallel Computing Service",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/pcs/",
+     "desc": "Easily run HPC workloads at virtually any scale"
+    },
+    {
+     "id": "aws-parallelcluster",
+     "title": "AWS ParallelCluster",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/parallelcluster/",
+     "desc": "Deploy and manage high performance computing clusters in the AWS Cloud"
+    },
+    {
+     "id": "aws-serverless-application-repository",
+     "title": "AWS Serverless Application Repository",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/serverlessrepo/",
+     "desc": "Discover, deploy, and publish serverless applications"
+    },
+    {
+     "id": "aws-wavelength",
+     "title": "AWS Wavelength",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/wavelength/",
+     "desc": "Deliver ultra-low latency applications for 5G devices"
+    },
+    {
+     "id": "research-and-engineering-studio-on-aws",
+     "title": "Research and Engineering Studio on AWS",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/res/",
+     "desc": "Create and manage portals for research collaboration"
+    }
+   ]
+  },
+  {
+   "id": "storage",
+   "title": "Storage",
+   "x": 400,
+   "y": 300,
+   "col": 2,
+   "row": 2,
+   "parents": [
+    "security"
+   ],
+   "items": [
+    {
+     "id": "amazon-elastic-block-store",
+     "title": "Amazon Elastic Block Store (EBS)",
+     "tag": "Core",
+     "url": "https://docs.aws.amazon.com/ebs/",
+     "desc": "Amazon EC2 block storage volumes"
+    },
+    {
+     "id": "amazon-simple-storage-service",
+     "title": "Amazon Simple Storage Service (S3)",
+     "tag": "Core",
+     "url": "https://docs.aws.amazon.com/s3/",
+     "desc": "Object storage built to retrieve any amount of data from anywhere"
+    },
+    {
+     "id": "aws-backup",
+     "title": "AWS Backup",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/aws-backup/",
+     "desc": "Centralized backup across AWS services"
+    },
+    {
+     "id": "aws-elastic-disaster-recovery",
+     "title": "AWS Elastic Disaster Recovery",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/drs/",
+     "desc": "Scalable, cost-effective application recovery to AWS"
+    },
+    {
+     "id": "amazon-elastic-file-system",
+     "title": "Amazon Elastic File System (EFS)",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/efs/",
+     "desc": "Fully managed file system for Amazon EC2"
+    },
+    {
+     "id": "amazon-fsx",
+     "title": "Amazon FSx",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/fsx/",
+     "desc": "Launch, run, and scale feature-rich and high-performing file systems"
+    },
+    {
+     "id": "amazon-glacier",
+     "title": "Amazon Glacier",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/s3/",
+     "desc": "Low-cost archive storage in the AWS Cloud"
+    },
+    {
+     "id": "aws-storage-gateway",
+     "title": "AWS Storage Gateway",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/storagegateway/",
+     "desc": "Hybrid storage integration"
+    },
+    {
+     "id": "aws-snowball-edge",
+     "title": "AWS Snowball Edge",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/snowball/",
+     "desc": "Move petabytes of data to and from AWS, or process data at the edge"
+    }
+   ]
+  },
+  {
+   "id": "manage",
+   "title": "Management & Governance",
+   "x": -400,
+   "y": 450,
+   "col": 0,
+   "row": 3,
+   "parents": [
+    "network",
+    "compute"
+   ],
+   "items": [
+    {
+     "id": "aws-cloudformation",
+     "title": "AWS CloudFormation",
+     "tag": "Core",
+     "url": "https://docs.aws.amazon.com/cloudformation/",
+     "desc": "Create and manage resources with templates"
+    },
+    {
+     "id": "aws-cloudtrail",
+     "title": "AWS CloudTrail",
+     "tag": "Core",
+     "url": "https://docs.aws.amazon.com/cloudtrail/",
+     "desc": "Track and monitor activities by users, roles, or AWS services"
+    },
+    {
+     "id": "amazon-cloudwatch",
+     "title": "Amazon CloudWatch",
+     "tag": "Core",
+     "url": "https://docs.aws.amazon.com/cloudwatch/",
+     "desc": "Monitor resources and applications"
+    },
+    {
+     "id": "amazon-ec2-auto-scaling",
+     "title": "Amazon EC2 Auto Scaling",
+     "tag": "Core",
+     "url": "https://docs.aws.amazon.com/autoscaling/",
+     "desc": "Scale multiple resources to meet demand"
+    },
+    {
+     "id": "aws-command-line-interface",
+     "title": "AWS Command Line Interface (CLI)",
+     "tag": "Core",
+     "url": "https://docs.aws.amazon.com/cli/",
+     "desc": "Command line interface tool to manage AWS services"
+    },
+    {
+     "id": "aws-organizations",
+     "title": "AWS Organizations",
+     "tag": "Core",
+     "url": "https://docs.aws.amazon.com/organizations/",
+     "desc": "Central governance and management across AWS accounts"
+    },
+    {
+     "id": "aws-well-architected-tool",
+     "title": "AWS Well-Architected Tool",
+     "tag": "Core",
+     "url": "https://docs.aws.amazon.com/wellarchitected/",
+     "desc": "Review and improve your workloads"
+    },
+    {
+     "id": "aws-appconfig",
+     "title": "AWS AppConfig",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/appconfig/",
+     "desc": "Quickly deploy application configurations to applications of any size"
+    },
+    {
+     "id": "aws-compute-optimizer",
+     "title": "AWS Compute Optimizer",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/compute-optimizer/",
+     "desc": "Identify optimal AWS compute resources"
+    },
+    {
+     "id": "aws-config",
+     "title": "AWS Config",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/config/",
+     "desc": "Track and evaluate configuration changes"
+    },
+    {
+     "id": "aws-control-tower",
+     "title": "AWS Control Tower",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/controltower/",
+     "desc": "Set up and govern a secure, compliant multi-account environment"
+    },
+    {
+     "id": "aws-health",
+     "title": "AWS Health",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/health/",
+     "desc": "Find information about events that can affect your AWS resources"
+    },
+    {
+     "id": "amazon-managed-grafana",
+     "title": "Amazon Managed Grafana",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/grafana/",
+     "desc": "Visualize and analyze your operational data at scale"
+    },
+    {
+     "id": "amazon-managed-service-for-prometheus",
+     "title": "Amazon Managed Service for Prometheus",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/prometheus/",
+     "desc": "Highly available, secure, and managed monitoring for your containers"
+    },
+    {
+     "id": "aws-service-catalog",
+     "title": "AWS Service Catalog",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/servicecatalog/",
+     "desc": "Create and use standardized products"
+    },
+    {
+     "id": "service-quotas",
+     "title": "Service Quotas",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/servicequotas/",
+     "desc": "View and manage your AWS workload quotas easily and at scale"
+    },
+    {
+     "id": "aws-systems-manager",
+     "title": "AWS Systems Manager",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/systems-manager/",
+     "desc": "Gain operational insights and take action"
+    },
+    {
+     "id": "aws-trusted-advisor",
+     "title": "AWS Trusted Advisor",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/aws-support/",
+     "desc": "Optimize performance and security"
+    },
+    {
+     "id": "aws-account-management",
+     "title": "AWS Account Management",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/organizations/",
+     "desc": "Manage your AWS accounts as a group"
+    },
+    {
+     "id": "amazon-q-developer-in-chat-applications",
+     "title": "Amazon Q Developer in chat applications",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/chatbot/",
+     "desc": "ChatOps for AWS"
+    },
+    {
+     "id": "aws-security-agent",
+     "title": "AWS Security Agent",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/securityagent/",
+     "desc": "AI-powered agent that proactively secures your applications"
+    },
+    {
+     "id": "aws-assurance",
+     "title": "AWS Assurance",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/assurance/",
+     "desc": "Automated compliance readiness assessment for AWS workloads"
+    },
+    {
+     "id": "amazon-data-lifecycle-manager",
+     "title": "Amazon Data Lifecycle Manager",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/dlm/",
+     "desc": "Automate management of Amazon EBS snapshots and Amazon EBS-backed AMIs"
+    },
+    {
+     "id": "aws-devops-agent",
+     "title": "AWS DevOps Agent",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/devopsagent/",
+     "desc": "AI agent that resolves and proactively prevents AWS incidents"
+    },
+    {
+     "id": "aws-launch-wizard",
+     "title": "AWS Launch Wizard",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/launchwizard/",
+     "desc": "Easily size, configure, and deploy third-party applications on AWS"
+    },
+    {
+     "id": "aws-license-manager",
+     "title": "AWS License Manager",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/license-manager/",
+     "desc": "Track and manage software licenses across multiple AWS Regions"
+    },
+    {
+     "id": "aws-payments-manager",
+     "title": "AWS Payments Manager",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/payments-manager/",
+     "desc": "Pay AWS more efficiently with less manual work and lower risk"
+    },
+    {
+     "id": "aws-resilience-hub",
+     "title": "AWS Resilience Hub",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/resilience-hub/",
+     "desc": "Prepare and protect your applications from disruptions"
+    },
+    {
+     "id": "aws-resource-explorer",
+     "title": "AWS Resource Explorer",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/ARG/",
+     "desc": "Search for and discover relevant resources across AWS"
+    },
+    {
+     "id": "aws-resource-groups",
+     "title": "AWS Resource Groups",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/ARG/",
+     "desc": "See your resources across the AWS Regions in your AWS account"
+    },
+    {
+     "id": "aws-service-management-connector",
+     "title": "AWS Service Management Connector",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/smc/",
+     "desc": "Provision, manage, and operate AWS resources within ITSM tools"
+    },
+    {
+     "id": "aws-sustainability",
+     "title": "AWS Sustainability",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/sustainability/",
+     "desc": "Provides a suite of features to help you understand your environmental impact from using AWS services"
+    },
+    {
+     "id": "aws-systems-manager-incident-manager",
+     "title": "AWS Systems Manager Incident Manager",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/systems-manager/",
+     "desc": "Mitigate and recover from incidents affecting your applications hosted on AWS"
+    },
+    {
+     "id": "tag-editor",
+     "title": "Tag Editor",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/ARG/",
+     "desc": "Add, edit, or delete tags on multiple AWS resources"
+    },
+    {
+     "id": "aws-telco-network-builder",
+     "title": "AWS Telco Network Builder",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/tnb/",
+     "desc": "Automate the deployment and management of your telco networks on AWS"
+    },
+    {
+     "id": "aws-user-notifications",
+     "title": "AWS User Notifications",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/notifications/",
+     "desc": "Unifies the notification experience across AWS services"
+    },
+    {
+     "id": "well-architected-optimization",
+     "title": "Well-Architected optimization",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/wellarchitected/",
+     "desc": "AI-powered cloud optimization service"
+    }
+   ]
+  },
+  {
+   "id": "containers",
+   "title": "Containers",
+   "x": 0,
+   "y": 450,
+   "col": 1,
+   "row": 3,
+   "parents": [
+    "compute"
+   ],
+   "items": [
+    {
+     "id": "amazon-elastic-container-service",
+     "title": "Amazon Elastic Container Service (ECS)",
+     "tag": "Core",
+     "url": "https://docs.aws.amazon.com/ecs/",
+     "desc": "Highly secure, reliable, and scalable way to run containers"
+    },
+    {
+     "id": "aws-fargate",
+     "title": "AWS Fargate",
+     "tag": "Core",
+     "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/AWS_Fargate.html",
+     "desc": "Serverless compute for containers"
+    },
+    {
+     "id": "amazon-elastic-container-registry",
+     "title": "Amazon Elastic Container Registry (ECR)",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/ecr/",
+     "desc": "Easily store, manage, and deploy container images"
+    },
+    {
+     "id": "amazon-elastic-kubernetes-service",
+     "title": "Amazon Elastic Kubernetes Service (EKS)",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/eks/",
+     "desc": "Run Kubernetes on AWS without operating your own Kubernetes clusters"
+    },
+    {
+     "id": "aws-app2container",
+     "title": "AWS App2Container",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/app2container/",
+     "desc": "Containerize and migrate existing applications"
+    },
+    {
+     "id": "red-hat-openshift-service-on-aws",
+     "title": "Red Hat OpenShift Service on AWS (ROSA)",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/rosa/",
+     "desc": "Managed OpenShift in the cloud"
+    }
+   ]
+  },
+  {
+   "id": "database",
+   "title": "Databases",
+   "x": 400,
+   "y": 450,
+   "col": 2,
+   "row": 3,
+   "parents": [
+    "storage"
+   ],
+   "items": [
+    {
+     "id": "amazon-aurora",
+     "title": "Amazon Aurora",
+     "tag": "Core",
+     "url": "https://docs.aws.amazon.com/rds/",
+     "desc": "High performance managed relational database engine"
+    },
+    {
+     "id": "amazon-dynamodb",
+     "title": "Amazon DynamoDB",
+     "tag": "Core",
+     "url": "https://docs.aws.amazon.com/dynamodb/",
+     "desc": "Managed NoSQL database"
+    },
+    {
+     "id": "amazon-relational-database-service",
+     "title": "Amazon Relational Database Service (RDS)",
+     "tag": "Core",
+     "url": "https://docs.aws.amazon.com/rds/",
+     "desc": "Set up, operate, and scale a relational database in the cloud"
+    },
+    {
+     "id": "amazon-documentdb-with-mongodb-compatibility",
+     "title": "Amazon DocumentDB (with MongoDB compatibility)",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/documentdb/",
+     "desc": "Fully managed document database"
+    },
+    {
+     "id": "amazon-elasticache",
+     "title": "Amazon ElastiCache",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/elasticache/",
+     "desc": "In-memory caching service"
+    },
+    {
+     "id": "amazon-neptune",
+     "title": "Amazon Neptune",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/neptune/",
+     "desc": "Fully managed graph database service"
+    },
+    {
+     "id": "amazon-aurora-dsql",
+     "title": "Amazon Aurora DSQL",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/aurora-dsql/",
+     "desc": "Fastest serverless distributed SQL database for always available applications"
+    },
+    {
+     "id": "amazon-keyspaces-for-apache-cassandra",
+     "title": "Amazon Keyspaces (for Apache Cassandra)",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/keyspaces/",
+     "desc": "Managed Cassandra-compatible database"
+    },
+    {
+     "id": "amazon-memorydb",
+     "title": "Amazon MemoryDB",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/memorydb/",
+     "desc": "Redis-compatible, durable, in-memory database service"
+    },
+    {
+     "id": "oracle-database-aws",
+     "title": "Oracle Database@AWS",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/odb/",
+     "desc": "Access Oracle Exadata infrastructure managed by OCI inside AWS data centers"
+    },
+    {
+     "id": "amazon-timestream",
+     "title": "Amazon Timestream",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/timestream/",
+     "desc": "Fully managed time series database"
+    }
+   ]
+  },
+  {
+   "id": "dev",
+   "title": "Developer Tools",
+   "x": -400,
+   "y": 600,
+   "col": 0,
+   "row": 4,
+   "parents": [
+    "manage",
+    "containers"
+   ],
+   "items": [
+    {
+     "id": "aws-cloudshell",
+     "title": "AWS CloudShell",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/cloudshell/",
+     "desc": "Command line access to AWS resources and tools directly from a browser"
+    },
+    {
+     "id": "aws-codeartifact",
+     "title": "AWS CodeArtifact",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/codeartifact/",
+     "desc": "Artifact management for software development"
+    },
+    {
+     "id": "aws-codebuild",
+     "title": "AWS CodeBuild",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/codebuild/",
+     "desc": "Build and test code"
+    },
+    {
+     "id": "aws-codedeploy",
+     "title": "AWS CodeDeploy",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/codedeploy/",
+     "desc": "Automate code deployments"
+    },
+    {
+     "id": "aws-codepipeline",
+     "title": "AWS CodePipeline",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/codepipeline/",
+     "desc": "Release software using continuous delivery"
+    },
+    {
+     "id": "aws-x-ray",
+     "title": "AWS X-Ray",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/xray/",
+     "desc": "Analyze and debug your applications"
+    },
+    {
+     "id": "aws-cloud-development-kit-aws-cdk",
+     "title": "AWS Cloud Development Kit (AWS CDK)",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/cdk/",
+     "desc": "Define cloud infrastructure using familiar programming languages"
+    },
+    {
+     "id": "aws-cloud-control-api",
+     "title": "AWS Cloud Control API",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/cloudcontrolapi/",
+     "desc": "Manage AWS and third-party cloud infrastructure with consistent APIs"
+    },
+    {
+     "id": "aws-cloud9",
+     "title": "AWS Cloud9",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/cloud9/",
+     "desc": "Write, run, and debug code on a cloud IDE"
+    },
+    {
+     "id": "amazon-codecatalyst",
+     "title": "Amazon CodeCatalyst",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/codecatalyst",
+     "desc": "Unified software development service to develop and deliver on AWS"
+    },
+    {
+     "id": "aws-fault-injection-service",
+     "title": "AWS Fault Injection Service (FIS)",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/fis/",
+     "desc": "Improve resiliency and performance with controlled experiments"
+    },
+    {
+     "id": "aws-infrastructure-composer",
+     "title": "AWS Infrastructure Composer",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/infrastructure-composer/",
+     "desc": "Design and build your modern infrastructure through a visual builder"
+    },
+    {
+     "id": "kiro",
+     "title": "Kiro",
+     "tag": "Specialist",
+     "url": "https://kiro.dev/docs/",
+     "desc": "AI coding with spec-driven development"
+    }
+   ]
+  },
+  {
+   "id": "integration",
+   "title": "Application Integration",
+   "x": 0,
+   "y": 600,
+   "col": 1,
+   "row": 4,
+   "parents": [
+    "containers"
+   ],
+   "items": [
+    {
+     "id": "amazon-eventbridge",
+     "title": "Amazon EventBridge",
+     "tag": "Core",
+     "url": "https://docs.aws.amazon.com/eventbridge/",
+     "desc": "Serverless event bus for SaaS apps and AWS services"
+    },
+    {
+     "id": "amazon-simple-notification-service",
+     "title": "Amazon Simple Notification Service (SNS)",
+     "tag": "Core",
+     "url": "https://docs.aws.amazon.com/sns/",
+     "desc": "Pub/sub, SMS, email, and mobile push notifications"
+    },
+    {
+     "id": "amazon-simple-queue-service",
+     "title": "Amazon Simple Queue Service (SQS)",
+     "tag": "Core",
+     "url": "https://docs.aws.amazon.com/sqs/",
+     "desc": "Managed message queues"
+    },
+    {
+     "id": "aws-step-functions",
+     "title": "AWS Step Functions",
+     "tag": "Core",
+     "url": "https://docs.aws.amazon.com/step-functions/",
+     "desc": "Coordination for distributed applications"
+    },
+    {
+     "id": "amazon-mq",
+     "title": "Amazon MQ",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/amazon-mq/",
+     "desc": "Managed message broker service"
+    },
+    {
+     "id": "aws-b2b-data-interchange",
+     "title": "AWS B2B Data Interchange",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/b2bi/",
+     "desc": "Enables automated exchange of EDI-based transactions"
+    },
+    {
+     "id": "amazon-mwaa",
+     "title": "Amazon MWAA (Managed Airflow)",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/mwaa/",
+     "desc": "Managed orchestration service for Apache Airflow"
+    },
+    {
+     "id": "amazon-simple-workflow-service",
+     "title": "Amazon Simple Workflow Service (SWF)",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/swf/",
+     "desc": "Build applications that coordinate work across distributed components"
+    }
+   ]
+  },
+  {
+   "id": "analytics",
+   "title": "Analytics",
+   "x": 400,
+   "y": 600,
+   "col": 2,
+   "row": 4,
+   "parents": [
+    "database"
+   ],
+   "items": [
+    {
+     "id": "amazon-athena",
+     "title": "Amazon Athena",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/athena/",
+     "desc": "Query data in Amazon S3 using SQL"
+    },
+    {
+     "id": "amazon-data-firehose",
+     "title": "Amazon Data Firehose",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/firehose/",
+     "desc": "Fully managed real-time streaming data delivery service"
+    },
+    {
+     "id": "amazon-emr",
+     "title": "Amazon EMR",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/emr/",
+     "desc": "Hosted Hadoop framework"
+    },
+    {
+     "id": "aws-glue",
+     "title": "AWS Glue",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/glue/",
+     "desc": "Simple, scalable, and serverless data integration"
+    },
+    {
+     "id": "amazon-kinesis",
+     "title": "Amazon Kinesis",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/kinesis/",
+     "desc": "Analyze real-time video and data streams"
+    },
+    {
+     "id": "aws-lake-formation",
+     "title": "AWS Lake Formation",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/lake-formation/",
+     "desc": "Build a secure data lake in days"
+    },
+    {
+     "id": "amazon-managed-streaming-for-apache-kafka",
+     "title": "Amazon Managed Streaming for Apache Kafka (MSK)",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/msk/",
+     "desc": "Fully managed Apache Kafka service"
+    },
+    {
+     "id": "amazon-opensearch-service",
+     "title": "Amazon OpenSearch Service",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/opensearch-service/",
+     "desc": "Deploy, operate, and scale OpenSearch clusters in the AWS Cloud"
+    },
+    {
+     "id": "aws-quick",
+     "title": "AWS Quick",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/quick/",
+     "desc": "Fast business analytics service"
+    },
+    {
+     "id": "amazon-redshift",
+     "title": "Amazon Redshift",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/redshift/",
+     "desc": "Fast, simple, cost-effective data warehouse service"
+    },
+    {
+     "id": "amazon-sagemaker",
+     "title": "Amazon SageMaker",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/next-generation-sagemaker/",
+     "desc": "The center for all data, analytics, and AI"
+    },
+    {
+     "id": "amazon-appflow",
+     "title": "Amazon AppFlow",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/appflow/",
+     "desc": "No-code integration for SaaS apps and AWS services"
+    },
+    {
+     "id": "aws-clean-rooms",
+     "title": "AWS Clean Rooms",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/clean-rooms/",
+     "desc": "Collaborate and analyze collective datasets without sharing raw data"
+    },
+    {
+     "id": "amazon-cloudsearch",
+     "title": "Amazon CloudSearch",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/cloudsearch/",
+     "desc": "Managed search service"
+    },
+    {
+     "id": "aws-data-exchange",
+     "title": "AWS Data Exchange",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/data-exchange/",
+     "desc": "Find, subscribe to, and use third-party data in the cloud"
+    },
+    {
+     "id": "aws-data-pipeline",
+     "title": "AWS Data Pipeline",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/data-pipeline/",
+     "desc": "Orchestration service for periodic, data-driven workflows"
+    },
+    {
+     "id": "amazon-datazone",
+     "title": "Amazon DataZone",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/datazone/",
+     "desc": "Unlock data across organizational boundaries with built-in governance"
+    },
+    {
+     "id": "aws-entity-resolution",
+     "title": "AWS Entity Resolution",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/entityresolution/",
+     "desc": "Link records stored across multiple applications, channels, and data stores"
+    },
+    {
+     "id": "amazon-managed-service-for-apache-flink",
+     "title": "Amazon Managed Service for Apache Flink",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/managed-flink/",
+     "desc": "Process and analyze streaming data using Apache Flink"
+    }
+   ]
+  },
+  {
+   "id": "sdk",
+   "title": "SDKs & Toolkits",
+   "x": -400,
+   "y": 750,
+   "col": 0,
+   "row": 5,
+   "parents": [
+    "dev"
+   ],
+   "items": [
+    {
+     "id": "aws-sdk-for-javascript",
+     "title": "AWS SDK for JavaScript",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/sdk-for-javascript/",
+     "desc": "Develop applications with JavaScript-specific APIs and libraries"
+    },
+    {
+     "id": "aws-sdk-for-python-boto3",
+     "title": "AWS SDK for Python (Boto3)",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/sdk-for-python/",
+     "desc": "Develop applications with Python-specific APIs and libraries"
+    },
+    {
+     "id": "aws-microservice-extractor-for-net",
+     "title": "AWS Microservice Extractor for .NET",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/microservice-extractor/",
+     "desc": "Reduce time and effort to convert large applications to microservices"
+    },
+    {
+     "id": "porting-assistant-for-net",
+     "title": "Porting Assistant for .NET",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/portingassistant/",
+     "desc": "Port Microsoft .NET Framework applications to .NET Core"
+    },
+    {
+     "id": "aws-coding-plugin-for-sap-abap",
+     "title": "AWS Coding Plugin for SAP ABAP",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/coding-plugin-for-sap-abap/latest/devguide/",
+     "desc": "Agentic development for the SAP ABAP language, powered by Kiro"
+    },
+    {
+     "id": "amazon-corretto",
+     "title": "Amazon Corretto",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/corretto/",
+     "desc": "A no-cost, multiplatform, production-ready distribution of OpenJDK"
+    },
+    {
+     "id": "aws-emulator",
+     "title": "AWS Emulator",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/emulator/",
+     "desc": "Test your code against the AWS APIs locally with no AWS account"
+    },
+    {
+     "id": "aws-sdk-for-net",
+     "title": "AWS SDK for .NET",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/sdk-for-net/",
+     "desc": "Develop applications with .NET-specific APIs and libraries"
+    },
+    {
+     "id": "aws-sdk-for-c",
+     "title": "AWS SDK for C++",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/sdk-for-cpp/",
+     "desc": "Develop applications with C++-specific APIs"
+    },
+    {
+     "id": "aws-sdk-for-go",
+     "title": "AWS SDK for Go",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/sdk-for-go/",
+     "desc": "Develop applications with Go-specific APIs and libraries"
+    },
+    {
+     "id": "aws-sdk-for-java",
+     "title": "AWS SDK for Java",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/sdk-for-java/",
+     "desc": "Develop applications with Java-specific APIs and libraries"
+    },
+    {
+     "id": "aws-sdk-for-kotlin",
+     "title": "AWS SDK for Kotlin",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/sdk-for-kotlin/",
+     "desc": "Develop applications with Kotlin-specific APIs"
+    },
+    {
+     "id": "aws-sdk-for-php",
+     "title": "AWS SDK for PHP",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/sdk-for-php/",
+     "desc": "Develop applications with PHP-specific APIs and libraries"
+    },
+    {
+     "id": "aws-sdk-for-ruby",
+     "title": "AWS SDK for Ruby",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/sdk-for-ruby/",
+     "desc": "Develop applications with Ruby-specific APIs and libraries"
+    },
+    {
+     "id": "sdk-for-rust",
+     "title": "SDK for Rust",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/sdk-for-rust/",
+     "desc": "Develop applications with Rust-specific APIs and libraries"
+    },
+    {
+     "id": "sdk-for-sap-abap",
+     "title": "SDK for SAP ABAP",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/sdk-for-sapabap/",
+     "desc": "Develop applications with a client library of modules"
+    },
+    {
+     "id": "sdk-for-swift",
+     "title": "SDK for Swift",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/sdk-for-swift/",
+     "desc": "Develop applications with Swift-specific APIs and libraries"
+    },
+    {
+     "id": "toolkit-for-net-refactoring",
+     "title": "Toolkit for .NET Refactoring",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/tk-dotnet-refactoring/",
+     "desc": "Reduce time and effort to refactor legacy .NET apps for AWS Cloud"
+    },
+    {
+     "id": "aws-toolkit-for-jetbrains",
+     "title": "AWS Toolkit for JetBrains",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/toolkit-for-jetbrains/",
+     "desc": "Open-source plugin for the integrated development environments (IDEs) for JetBrains"
+    },
+    {
+     "id": "aws-toolkit-for-microsoft-azure-devops",
+     "title": "AWS Toolkit for Microsoft Azure DevOps",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/vsts/",
+     "desc": "Extension for hosted and on-premises Microsoft Azure DevOps"
+    },
+    {
+     "id": "toolkit-for-visual-studio",
+     "title": "Toolkit for Visual Studio",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/aws-toolkit-visual-studio/",
+     "desc": "Plugin for the Visual Studio integrated development environment (IDE)"
+    },
+    {
+     "id": "aws-toolkit-for-visual-studio-code",
+     "title": "AWS Toolkit for Visual Studio Code",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/toolkit-for-vscode/",
+     "desc": "Open-source extension for the Visual Studio Code editor"
+    },
+    {
+     "id": "aws-tools-for-powershell",
+     "title": "AWS Tools for PowerShell",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/powershell/",
+     "desc": "PowerShell modules built on the functionality exposed by the SDK for .NET"
+    },
+    {
+     "id": "aws-amplify-aws-mobile-sdk-for-android",
+     "title": "AWS Amplify (AWS Mobile SDK for Android)",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/sdk-for-android/",
+     "desc": "Build native Android applications powered by AWS"
+    },
+    {
+     "id": "aws-amplifyios-aws-mobile-sdk-for-ios",
+     "title": "AWS AmplifyiOS (AWS Mobile SDK for iOS)",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/sdk-for-ios/",
+     "desc": "Build native iOS applications powered by AWS"
+    },
+    {
+     "id": "aws-mobile-sdk-for-unity",
+     "title": "AWS Mobile SDK for Unity",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/sdk-for-unity/",
+     "desc": "Find .NET classes that enable games written with Unity to utilize AWS"
+    }
+   ]
+  },
+  {
+   "id": "frontend",
+   "title": "Front-End & Mobile",
+   "x": 0,
+   "y": 750,
+   "col": 1,
+   "row": 5,
+   "parents": [
+    "integration"
+   ],
+   "items": [
+    {
+     "id": "aws-amplify",
+     "title": "AWS Amplify",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/amplify/",
+     "desc": "Build, deploy, host, and manage scalable web and mobile apps"
+    },
+    {
+     "id": "aws-appsync",
+     "title": "AWS AppSync",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/appsync/",
+     "desc": "Accelerate app development with fully-managed, scalable GraphQL APIs"
+    },
+    {
+     "id": "aws-device-farm",
+     "title": "AWS Device Farm",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/devicefarm/",
+     "desc": "Test Android, iOS, and web apps on real devices in the AWS Cloud"
+    },
+    {
+     "id": "aws-events-api",
+     "title": "AWS Events API",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/events/",
+     "desc": "Browse and reserve AWS event sessions and manage your schedule"
+    },
+    {
+     "id": "amazon-location-service",
+     "title": "Amazon Location Service",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/location/",
+     "desc": "Securely and easily add location data to applications"
+    },
+    {
+     "id": "amazon-silk",
+     "title": "Amazon Silk",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/silk/",
+     "desc": "Create a faster, more responsive mobile browsing experience"
+    }
+   ]
+  },
+  {
+   "id": "ml",
+   "title": "Machine Learning & AI",
+   "x": 400,
+   "y": 750,
+   "col": 2,
+   "row": 5,
+   "parents": [
+    "analytics"
+   ],
+   "items": [
+    {
+     "id": "amazon-bedrock",
+     "title": "Amazon Bedrock",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/bedrock/",
+     "desc": "Access best-in-class foundation models to build generative AI applications"
+    },
+    {
+     "id": "amazon-bedrock-agentcore",
+     "title": "Amazon Bedrock AgentCore",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/bedrock-agentcore/",
+     "desc": "Deploy and operate agents at scale using any framework and model"
+    },
+    {
+     "id": "amazon-comprehend",
+     "title": "Amazon Comprehend",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/comprehend/",
+     "desc": "Discover insights and relationships in text"
+    },
+    {
+     "id": "amazon-lex",
+     "title": "Amazon Lex",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/lex/",
+     "desc": "Build voice and text chatbots"
+    },
+    {
+     "id": "amazon-polly",
+     "title": "Amazon Polly",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/polly/",
+     "desc": "Turn text into life-like speech"
+    },
+    {
+     "id": "amazon-rekognition",
+     "title": "Amazon Rekognition",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/rekognition/",
+     "desc": "Analyze image and video"
+    },
+    {
+     "id": "amazon-sagemaker-ai",
+     "title": "Amazon SageMaker AI",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/sagemaker/",
+     "desc": "Build, train, and deploy machine learning models at scale"
+    },
+    {
+     "id": "amazon-textract",
+     "title": "Amazon Textract",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/textract/",
+     "desc": "Extract text and data from documents"
+    },
+    {
+     "id": "amazon-transcribe",
+     "title": "Amazon Transcribe",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/transcribe/",
+     "desc": "Automatic speech recognition"
+    },
+    {
+     "id": "amazon-translate",
+     "title": "Amazon Translate",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/translate/",
+     "desc": "Natural and fluent language translation"
+    },
+    {
+     "id": "aws-mcp-server",
+     "title": "AWS MCP Server",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/agent-toolkit/latest/userguide/mcp-server.html",
+     "desc": "Managed, authenticated access to AWS APIs for AI agents"
+    },
+    {
+     "id": "amazon-a2i",
+     "title": "Amazon A2I",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/augmented-ai/",
+     "desc": "Easily implement human review of ML predictions"
+    },
+    {
+     "id": "agent-toolkit-for-aws",
+     "title": "Agent Toolkit for AWS",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/agent-toolkit/",
+     "desc": "Tools, knowledge, and guardrails AI coding agents need to build, deploy, and manage applications on AWS"
+    },
+    {
+     "id": "apache-mxnet-on-aws",
+     "title": "Apache MXNet on AWS",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/mxnet/",
+     "desc": "Scalable, open-source deep learning framework"
+    },
+    {
+     "id": "aws-assistant",
+     "title": "AWS assistant",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/assistant/",
+     "desc": "Get answers about your AWS resources, costs, and errors as you work"
+    },
+    {
+     "id": "claude-platform-on-aws",
+     "title": "Claude Platform on AWS",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/claude-platform/",
+     "desc": "Access the native Anthropic platform with AWS billing and security"
+    },
+    {
+     "id": "amazon-codeguru",
+     "title": "Amazon CodeGuru",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/codeguru/",
+     "desc": "Find your most expensive lines of code"
+    },
+    {
+     "id": "amazon-comprehend-medical",
+     "title": "Amazon Comprehend Medical",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/comprehend-medical/",
+     "desc": "Detect and return useful information in unstructured clinical text"
+    },
+    {
+     "id": "aws-deep-learning-amis",
+     "title": "AWS Deep Learning AMIs",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/dlami/",
+     "desc": "Deep learning on Amazon EC2"
+    },
+    {
+     "id": "aws-deep-learning-containers",
+     "title": "AWS Deep Learning Containers",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/deep-learning-containers/",
+     "desc": "Docker images for deep learning"
+    },
+    {
+     "id": "amazon-devops-guru",
+     "title": "Amazon DevOps Guru",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/devops-guru/",
+     "desc": "Improve application availability with ML-powered cloud operations"
+    },
+    {
+     "id": "amazon-forecast",
+     "title": "Amazon Forecast",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/forecast/",
+     "desc": "Increase forecast accuracy using machine learning"
+    },
+    {
+     "id": "amazon-fraud-detector",
+     "title": "Amazon Fraud Detector",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/frauddetector/",
+     "desc": "Detect more online fraud faster"
+    },
+    {
+     "id": "aws-greenlight",
+     "title": "AWS Greenlight",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/greenlight/",
+     "desc": "Control and prove what AI agents can do with automated reasoning"
+    },
+    {
+     "id": "aws-healthimaging",
+     "title": "AWS HealthImaging",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/healthimaging/",
+     "desc": "Manage medical imaging data"
+    },
+    {
+     "id": "aws-healthlake",
+     "title": "AWS HealthLake",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/healthlake/",
+     "desc": "Securely store, transform, query, and analyze health data in minutes"
+    },
+    {
+     "id": "aws-healthomics",
+     "title": "AWS HealthOmics",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/omics/",
+     "desc": "Transform omics data into insights"
+    },
+    {
+     "id": "amazon-kendra",
+     "title": "Amazon Kendra",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/kendra/",
+     "desc": "Reinvent enterprise search with ML"
+    },
+    {
+     "id": "amazon-machine-learning",
+     "title": "Amazon Machine Learning",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/machine-learning/",
+     "desc": "Learn about Amazon machine learning services"
+    },
+    {
+     "id": "amazon-monitron",
+     "title": "Amazon Monitron",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/Monitron/",
+     "desc": "Reduce unplanned equipment downtime with predictive maintenance and ML"
+    },
+    {
+     "id": "amazon-nova",
+     "title": "Amazon Nova",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/nova/",
+     "desc": "A family of foundation models for Amazon Bedrock"
+    },
+    {
+     "id": "amazon-nova-act",
+     "title": "Amazon Nova Act",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/nova-act/",
+     "desc": "Build and manage fleets of reliable AI agents to automate UI workflows"
+    },
+    {
+     "id": "amazon-personalize",
+     "title": "Amazon Personalize",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/personalize/",
+     "desc": "Build real-time recommendations into your applications"
+    }
+   ]
+  },
+  {
+   "id": "migration",
+   "title": "Migration & Transfer",
+   "x": -400,
+   "y": 900,
+   "col": 0,
+   "row": 6,
+   "parents": [
+    "sdk"
+   ],
+   "items": [
+    {
+     "id": "aws-database-migration-service",
+     "title": "AWS Database Migration Service (DMS)",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/dms/",
+     "desc": "Migrate databases with minimal downtime"
+    },
+    {
+     "id": "aws-datasync",
+     "title": "AWS DataSync",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/datasync/",
+     "desc": "Simple, fast, online data transfer"
+    },
+    {
+     "id": "aws-migration-hub",
+     "title": "AWS Migration Hub",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/migrationhub/",
+     "desc": "Track migrations from a single place"
+    },
+    {
+     "id": "aws-transfer-family",
+     "title": "AWS Transfer Family",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/transfer/",
+     "desc": "Fully managed SFTP, FTPS, and FTP service"
+    },
+    {
+     "id": "aws-transform-mgn",
+     "title": "AWS Transform MGN",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/mgn/",
+     "desc": "Automate application migration and modernization"
+    },
+    {
+     "id": "aws-application-discovery-service",
+     "title": "AWS Application Discovery Service",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/application-discovery/",
+     "desc": "Discover on-premises applications to streamline migration"
+    },
+    {
+     "id": "aws-data-transfer-terminal",
+     "title": "AWS Data Transfer Terminal",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/datatransferterminal/",
+     "desc": "Secure, physical locations for quick transfer of data to AWS"
+    },
+    {
+     "id": "amazon-elastic-vmware-service",
+     "title": "Amazon Elastic VMware Service",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/evs/",
+     "desc": "Migrate and operate a VCF environment on Amazon EC2 within your VPC"
+    },
+    {
+     "id": "aws-mainframe-modernization",
+     "title": "AWS Mainframe Modernization",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/m2/",
+     "desc": "Migrate, modernize, operate, and run mainframe workloads"
+    },
+    {
+     "id": "aws-schema-conversion-tool",
+     "title": "AWS Schema Conversion Tool",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/SchemaConversionTool/",
+     "desc": "Convert source schema and most code to target-compatible format"
+    },
+    {
+     "id": "aws-transform",
+     "title": "AWS Transform",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/transform/",
+     "desc": "Use agentic AI to accelerate the transformation of infrastructure, applications, and code"
+    }
+   ]
+  },
+  {
+   "id": "business",
+   "title": "Business Applications",
+   "x": 0,
+   "y": 900,
+   "col": 1,
+   "row": 6,
+   "parents": [
+    "frontend"
+   ],
+   "items": [
+    {
+     "id": "amazon-simple-email-service",
+     "title": "Amazon Simple Email Service (SES)",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/ses/",
+     "desc": "High-scale inbound and outbound email"
+    },
+    {
+     "id": "aws-app-monetization",
+     "title": "AWS App Monetization",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/appmonetization/",
+     "desc": "Set up pricing, meter usage, bill customers, and collect payments for applications"
+    },
+    {
+     "id": "amazon-connect-customer",
+     "title": "Amazon Connect Customer",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/connect/",
+     "desc": "Omnichannel cloud contact center"
+    },
+    {
+     "id": "aws-app-studio",
+     "title": "AWS App Studio",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/appstudio/",
+     "desc": "Build internal applications to automate processes and simplify organization activities"
+    },
+    {
+     "id": "aws-appfabric",
+     "title": "AWS AppFabric",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/appfabric/",
+     "desc": "Aggregate and analyze data across SaaS applications"
+    },
+    {
+     "id": "amazon-chime",
+     "title": "Amazon Chime",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/chime/",
+     "desc": "Frustration-free meetings, video calls, and chat"
+    },
+    {
+     "id": "amazon-chime-sdk",
+     "title": "Amazon Chime SDK",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/chime-sdk/",
+     "desc": "Real-time messaging, audio, video, and screen sharing"
+    },
+    {
+     "id": "amazon-connect-decisions",
+     "title": "Amazon Connect Decisions",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/connect-decisions/",
+     "desc": "Adaptive intelligence solution for supply chain planning and decision making"
+    },
+    {
+     "id": "amazon-connect-health",
+     "title": "Amazon Connect Health",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/connecthealth/",
+     "desc": "Agentic AI for healthcare that's built around the people that deliver it"
+    },
+    {
+     "id": "amazon-connect-talent",
+     "title": "Amazon Connect Talent",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/talent/",
+     "desc": "AI-powered hiring and candidate evaluation for recruiters"
+    },
+    {
+     "id": "aws-end-user-messaging-push",
+     "title": "AWS End User Messaging Push",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/end-user-messaging/",
+     "desc": "Application-to-person push notification service"
+    },
+    {
+     "id": "aws-end-user-messaging-sms",
+     "title": "AWS End User Messaging SMS",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/sms-voice/",
+     "desc": "Application-to-person SMS messaging service"
+    },
+    {
+     "id": "aws-end-user-messaging-social",
+     "title": "AWS End User Messaging Social",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/end-user-messaging/",
+     "desc": "Application-to-person WhatsApp messaging service"
+    },
+    {
+     "id": "amazon-pinpoint",
+     "title": "Amazon Pinpoint",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/pinpoint/",
+     "desc": "Multichannel marketing communications"
+    },
+    {
+     "id": "aws-supply-chain",
+     "title": "AWS Supply Chain",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/connect-decisions/",
+     "desc": "Reduce risks and lower costs with ML-powered supply chain application"
+    },
+    {
+     "id": "aws-wickr",
+     "title": "AWS Wickr",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/wickr/",
+     "desc": "Protect enterprise communications with end-to-end encryption"
+    },
+    {
+     "id": "amazon-workmail",
+     "title": "Amazon WorkMail",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/workmail/",
+     "desc": "Secure email and calendaring"
+    }
+   ]
+  },
+  {
+   "id": "iot",
+   "title": "Internet of Things",
+   "x": 400,
+   "y": 900,
+   "col": 2,
+   "row": 6,
+   "parents": [
+    "ml"
+   ],
+   "items": [
+    {
+     "id": "aws-iot-core",
+     "title": "AWS IoT Core",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/iot/",
+     "desc": "Connect devices to the cloud"
+    },
+    {
+     "id": "freertos",
+     "title": "FreeRTOS",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/freertos/",
+     "desc": "Real-time operating system for microcontrollers"
+    },
+    {
+     "id": "aws-iot-device-defender",
+     "title": "AWS IoT Device Defender",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/iot-device-defender/",
+     "desc": "Security management for IoT devices"
+    },
+    {
+     "id": "aws-iot-device-management",
+     "title": "AWS IoT Device Management",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/iot-device-management/",
+     "desc": "Onboard, organize, and remotely manage IoT devices"
+    },
+    {
+     "id": "aws-iot-expresslink",
+     "title": "AWS IoT ExpressLink",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/iot-expresslink/",
+     "desc": "Quickly and easily develop secure IoT devices"
+    },
+    {
+     "id": "aws-iot-fleetwise",
+     "title": "AWS IoT FleetWise",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/iot-fleetwise/",
+     "desc": "Unlock the value of vehicle data"
+    },
+    {
+     "id": "aws-iot-greengrass",
+     "title": "AWS IoT Greengrass",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/greengrass/",
+     "desc": "Local compute, messaging, and sync for devices"
+    },
+    {
+     "id": "aws-iot-sitewise",
+     "title": "AWS IoT SiteWise",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/iot-sitewise/",
+     "desc": "IoT data collector and interpreter"
+    },
+    {
+     "id": "aws-iot-twinmaker",
+     "title": "AWS IoT TwinMaker",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/iot-twinmaker/",
+     "desc": "Optimize operations by creating digital twins of real-world systems"
+    },
+    {
+     "id": "aws-iot-wireless",
+     "title": "AWS IoT Wireless",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/iot-wireless/",
+     "desc": "Secure bi-directional communication for LoRaWAN and Sidewalk end devices"
+    }
+   ]
+  },
+  {
+   "id": "support",
+   "title": "Support & Training",
+   "x": -400,
+   "y": 1050,
+   "col": 0,
+   "row": 7,
+   "parents": [
+    "migration"
+   ],
+   "items": [
+    {
+     "id": "aws-incident-detection-and-response",
+     "title": "AWS Incident Detection and Response",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/aws-support/",
+     "desc": "Proactive monitoring and incident management for production workloads"
+    },
+    {
+     "id": "aws-managed-services",
+     "title": "AWS Managed Services",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/managedservices/",
+     "desc": "Infrastructure operations management for AWS"
+    },
+    {
+     "id": "aws-professional-services",
+     "title": "AWS Professional Services",
+     "tag": "Specialist",
+     "url": "https://aws.amazon.com/professional-services/",
+     "desc": "Get help executing your enterprise cloud computing initiatives"
+    },
+    {
+     "id": "aws-re-post-private",
+     "title": "AWS re:Post Private",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/repostprivate/",
+     "desc": "Build an organization-specific knowledge resource for your cloud community"
+    },
+    {
+     "id": "aws-training-and-certification",
+     "title": "AWS Training and Certification",
+     "tag": "Specialist",
+     "url": "https://aws.amazon.com/training/",
+     "desc": "Explore AWS learning opportunities"
+    }
+   ]
+  },
+  {
+   "id": "media",
+   "title": "Media Services",
+   "x": 0,
+   "y": 1050,
+   "col": 1,
+   "row": 7,
+   "parents": [
+    "business"
+   ],
+   "items": [
+    {
+     "id": "aws-cloud-digital-interface-sdk",
+     "title": "AWS Cloud Digital Interface SDK",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/CDI-SDK/",
+     "desc": "Migrate timing-critical uncompressed video workflows to the cloud"
+    },
+    {
+     "id": "aws-deadline-cloud",
+     "title": "AWS Deadline Cloud",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/deadline-cloud/",
+     "desc": "Simplified render management and scalable infrastructure for rendering projects"
+    },
+    {
+     "id": "aws-elemental-inference",
+     "title": "AWS Elemental Inference",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/elemental-inference/",
+     "desc": "Apply machine learning models to video"
+    },
+    {
+     "id": "aws-elemental-mediaconnect",
+     "title": "AWS Elemental MediaConnect",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/mediaconnect/",
+     "desc": "Reliable and secure live video transport"
+    },
+    {
+     "id": "aws-elemental-mediaconvert",
+     "title": "AWS Elemental MediaConvert",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/mediaconvert/",
+     "desc": "Convert file-based video content"
+    },
+    {
+     "id": "aws-elemental-medialive",
+     "title": "AWS Elemental MediaLive",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/medialive/",
+     "desc": "Convert live video content"
+    },
+    {
+     "id": "aws-elemental-mediapackage",
+     "title": "AWS Elemental MediaPackage",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/mediapackage/",
+     "desc": "Video origination and packaging"
+    },
+    {
+     "id": "aws-elemental-mediatailor",
+     "title": "AWS Elemental MediaTailor",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/mediatailor/",
+     "desc": "Video personalization and monetization"
+    },
+    {
+     "id": "aws-elemental-on-premises",
+     "title": "AWS Elemental On-Premises",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/elemental-on-premises/",
+     "desc": "Encode and package video assets with on-premises software"
+    },
+    {
+     "id": "amazon-interactive-video-service",
+     "title": "Amazon Interactive Video Service",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/ivs/",
+     "desc": "Build engaging live stream experiences using IVS"
+    }
+   ]
+  },
+  {
+   "id": "frontier",
+   "title": "Blockchain, Quantum & Space",
+   "x": 400,
+   "y": 1050,
+   "col": 2,
+   "row": 7,
+   "parents": [
+    "iot"
+   ],
+   "items": [
+    {
+     "id": "aws-blockchain-templates",
+     "title": "AWS Blockchain Templates",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/blockchain-templates/",
+     "desc": "Quickly create and deploy open-source blockchain frameworks on AWS"
+    },
+    {
+     "id": "amazon-managed-blockchain",
+     "title": "Amazon Managed Blockchain",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/managed-blockchain/",
+     "desc": "Create and manage scalable blockchain networks"
+    },
+    {
+     "id": "amazon-braket",
+     "title": "Amazon Braket",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/braket/",
+     "desc": "Accelerate quantum computing research"
+    },
+    {
+     "id": "aws-ground-station",
+     "title": "AWS Ground Station",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/ground-station/",
+     "desc": "Fully managed ground station as a service"
+    }
+   ]
+  },
+  {
+   "id": "desktop",
+   "title": "End User Computing",
+   "x": -400,
+   "y": 1200,
+   "col": 0,
+   "row": 8,
+   "parents": [
+    "support"
+   ],
+   "items": [
+    {
+     "id": "amazon-workspaces",
+     "title": "Amazon WorkSpaces",
+     "tag": "Common",
+     "url": "https://docs.aws.amazon.com/workspaces/",
+     "desc": "Virtual desktops in the cloud"
+    },
+    {
+     "id": "amazon-workspaces-applications",
+     "title": "Amazon WorkSpaces Applications",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/appstream2/",
+     "desc": "Stream desktop applications securely to a browser"
+    },
+    {
+     "id": "amazon-workspaces-core",
+     "title": "Amazon WorkSpaces Core",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/workspaces-core/",
+     "desc": "Virtual desktop infrastructure that works with third-party solutions"
+    },
+    {
+     "id": "amazon-workspaces-thin-client",
+     "title": "Amazon WorkSpaces Thin Client",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/workspaces-thin-client/",
+     "desc": "Affordable, easy-to-manage device to securely access virtual desktops"
+    },
+    {
+     "id": "amazon-dcv",
+     "title": "Amazon DCV",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/dcv/",
+     "desc": "Connect securely to graphic-intensive 3D apps on remote servers"
+    },
+    {
+     "id": "amazon-workspaces-secure-browser",
+     "title": "Amazon WorkSpaces Secure Browser",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/workspaces-web/",
+     "desc": "Provide secure access to internal websites and SaaS applications"
+    }
+   ]
+  },
+  {
+   "id": "games",
+   "title": "Game Development",
+   "x": 0,
+   "y": 1200,
+   "col": 1,
+   "row": 8,
+   "parents": [
+    "media"
+   ],
+   "items": [
+    {
+     "id": "amazon-gamelift-servers",
+     "title": "Amazon GameLift Servers",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/gameliftservers/",
+     "desc": "Simple, fast, cost-effective dedicated game server hosting"
+    },
+    {
+     "id": "amazon-gamelift-streams",
+     "title": "Amazon GameLift Streams",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/gameliftstreams/",
+     "desc": "High frame rate, low-latency game streaming to devices at global scale"
+    },
+    {
+     "id": "amazon-lumberyard",
+     "title": "Amazon Lumberyard",
+     "tag": "Specialist",
+     "url": "https://docs.aws.amazon.com/lumberyard/",
+     "desc": "A free cross-platform 3D game engine (binaries no longer offered)"
+    }
+   ]
+  }
+ ]
+}

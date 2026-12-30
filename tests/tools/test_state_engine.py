@@ -88,7 +88,7 @@ class StateEngineTests(unittest.TestCase):
         self.pc.stop()
         self.app.stop()
         try:
-            with mock.patch("server.services.training.dataset_recorder.pc_state",
+            with mock.patch("server.services.perception.pc_report.pc_state",
                             return_value={"app": "Code.exe", "idle_seconds": 12}):
                 self.assertEqual((pc.get_pc_idle_seconds(), pc.get_active_app()), (12, "code.exe"))
         finally:

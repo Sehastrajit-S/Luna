@@ -57,6 +57,8 @@ def _public(plugin: Plugin, state):
         "connected": bool(state["installed"] and state["connected"]),
         "account": state["account"], "permission": state["permission"],
         "oauth_start": plugin.oauth_start,
+        "oauth_complete": plugin.oauth_complete,
+        "credential_fields": list(plugin.credential_fields), "card": plugin.card is not None,
     }
 
 

@@ -16,9 +16,8 @@ const Badge = ({ label, color = 'purple' }) => (
   <span className={`int-badge int-badge-${color}`}>{label}</span>
 );
 
-const Card = ({ icon, title, subtitle, badges = [], note }) => (
+const Card = ({ title, subtitle, badges = [], note }) => (
   <div className="int-card">
-    <div className="int-icon">{icon}</div>
     <div className="int-card-body">
       <div className="int-card-head">
         <span className="int-title">{title}</span>
@@ -34,45 +33,19 @@ const MetricRow = ({ type, unit, platforms, description }) => (
   <tr>
     <td><code>{type}</code></td>
     <td>{unit}</td>
-    <td style={{ fontSize: 12, color: '#6b7280' }}>{platforms}</td>
-    <td style={{ fontSize: 12, color: '#9ca3af' }}>{description}</td>
+    <td>{platforms}</td>
+    <td>{description}</td>
   </tr>
 );
 
-const DeviceCard = ({ icon, platform, color, devices, authType, metrics }) => (
-  <div style={{
-    background: '#0a0d18',
-    border: `1px solid ${color}33`,
-    borderRadius: 10,
-    padding: '16px 18px',
-    display: 'flex',
-    flexDirection: 'column',
-    gap: 8,
-  }}>
-    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-      <span style={{ fontSize: 20 }}>{icon}</span>
-      <span style={{ fontWeight: 700, fontSize: 14, color }}>{platform}</span>
-      <span style={{
-        marginLeft: 'auto',
-        fontSize: 9,
-        fontWeight: 600,
-        padding: '2px 7px',
-        borderRadius: 4,
-        background: `${color}18`,
-        color,
-        border: `1px solid ${color}33`,
-      }}>{authType}</span>
+const DeviceCard = ({ platform, devices, authType, metrics }) => (
+  <div className="docs-tile">
+    <div className="int-card-head">
+      <span className="int-title">{platform}</span>
+      <Badge label={authType} />
     </div>
-    <div style={{ fontSize: 12, color: '#9ca3af', lineHeight: 1.7 }}>
-      {devices.map(d => <div key={d}>• {d}</div>)}
-    </div>
-    <div style={{
-      marginTop: 4,
-      fontSize: 11,
-      color: '#6b7280',
-      borderTop: `1px solid #ffffff08`,
-      paddingTop: 8,
-    }}>{metrics}</div>
+    <ul>{devices.map((d) => <li key={d}>{d}</li>)}</ul>
+    <p className="int-note">{metrics}</p>
   </div>
 );
 
@@ -89,7 +62,7 @@ export default function Health() {
         <img
           src="/images/health-platforms.svg"
           alt="Health platform integrations — Fitbit, Google Fit, Oura, Withings, Garmin, Apple Health, Samsung Health flowing into Luna"
-          style={{ width: '100%', borderRadius: 12, marginBottom: 24, border: '1px solid #1e1b4b' }}
+          style={{ width: '100%', borderRadius: 12, marginBottom: 24 }}
         />
 
         <p>
@@ -117,49 +90,42 @@ export default function Health() {
         <h2>Platforms</h2>
 
         <Card
-          icon="⌚"
           title="Fitbit"
           subtitle="The most comprehensive health API. Covers steps, distance, calories, heart rate, HRV, all sleep stages, SpO2, breathing rate, skin temperature, and weight. Uses OAuth2 — create a free app at app.fitbit.com."
           badges={[{ label: 'OAuth2', color: 'blue' }, { label: 'Full coverage', color: 'green' }]}
           note="fitbit_client_id= · fitbit_client_secret= · then: GET /api/health/oauth/authorize/fitbit"
         />
         <Card
-          icon="🏃"
           title="Google Fit"
           subtitle="Google's fitness aggregation platform. Supports activity (steps, distance, calories), heart rate, weight, body fat, SpO2, and sleep sessions from any Android wearable synced to Google Fit. Uses Google OAuth2 — create credentials in Google Cloud Console."
           badges={[{ label: 'OAuth2', color: 'blue' }]}
           note="google_fit_client_id= · google_fit_client_secret= · then: GET /api/health/oauth/authorize/google_fit"
         />
         <Card
-          icon="💍"
           title="Oura Ring"
           subtitle="Oura's v2 API gives richly detailed sleep stages, HRV, resting heart rate, respiratory rate, readiness scores, stress levels, and daily activity. Auth is a simple personal access token — no OAuth flow needed."
           badges={[{ label: 'API key', color: 'purple' }, { label: 'Best sleep data', color: 'green' }]}
           note="oura_api_key=  — get it at cloud.ouraring.com/user/api-tokens"
         />
         <Card
-          icon="⚖️"
           title="Withings"
           subtitle="Specialises in medical-grade smart scales (weight, BMI, body fat), blood pressure monitors, and sleep mats. The best source for blood pressure and body composition data. Uses OAuth2."
           badges={[{ label: 'OAuth2', color: 'blue' }, { label: 'Blood pressure', color: 'purple' }]}
           note="withings_client_id= · withings_client_secret= · then: GET /api/health/oauth/authorize/withings"
         />
         <Card
-          icon="🏔"
           title="Garmin Connect"
           subtitle="Detailed GPS workout data, Body Battery (readiness), stress tracking, VO2 Max, sleep stages, and SpO2. Uses the garth library to authenticate with Garmin Connect — requires your Garmin account credentials."
           badges={[{ label: 'Credentials', color: 'gray' }, { label: 'pip install garth', color: 'blue' }]}
           note="garmin_email= · garmin_password= — requires: pip install garth"
         />
         <Card
-          icon="🍎"
           title="Apple Health"
           subtitle="iPhone and Apple Watch generate the richest per-minute health data of any consumer platform, but Apple provides no public REST API. Luna uses a webhook receiver — the free 'Health Auto Export' iOS app pushes data to Luna on a schedule."
           badges={[{ label: 'Webhook', color: 'gray' }, { label: 'iOS app needed', color: 'blue' }]}
           note="Endpoint: POST /api/health/webhook/apple  ·  See setup section below"
         />
         <Card
-          icon="📱"
           title="Samsung Health"
           subtitle="Galaxy Watch and Galaxy Fit data through compatible Android exporter apps. Samsung Health has no public REST API, so Luna uses the same webhook approach as Apple Health — point a compatible exporter at /api/health/webhook/samsung."
           badges={[{ label: 'Webhook', color: 'gray' }, { label: 'Android app needed', color: 'blue' }]}
@@ -175,7 +141,7 @@ export default function Health() {
         <img
           src="/images/health-devices.svg"
           alt="Supported smartwatches and wearables"
-          style={{ width: '100%', borderRadius: 12, margin: '20px 0', border: '1px solid #1e1b4b' }}
+          style={{ width: '100%', borderRadius: 12, margin: '20px 0' }}
         />
 
         <div style={{
@@ -185,9 +151,7 @@ export default function Health() {
           marginTop: 8,
         }}>
           <DeviceCard
-            icon="⌚"
             platform="Fitbit"
-            color="#00b0b9"
             authType="OAuth2 API"
             devices={[
               'Charge 5 / 6',
@@ -201,9 +165,7 @@ export default function Health() {
             metrics="Steps · HR · HRV · Sleep stages · SpO2 · Skin temp · Calories · Breathing · Weight"
           />
           <DeviceCard
-            icon="🏔"
             platform="Garmin"
-            color="#cf0a2c"
             authType="garth library"
             devices={[
               'Forerunner 255 / 265 / 965',
@@ -217,9 +179,7 @@ export default function Health() {
             metrics="Steps · HR · HRV · Sleep · VO2 Max · Body Battery · Stress · SpO2 · Calories"
           />
           <DeviceCard
-            icon="💍"
             platform="Oura Ring"
-            color="#d4a017"
             authType="Personal Token"
             devices={[
               'Oura Ring Gen 3',
@@ -229,9 +189,7 @@ export default function Health() {
             metrics="Sleep stages · HRV · Resting HR · Readiness · Stress · Respiratory rate · Steps · SpO2"
           />
           <DeviceCard
-            icon="⚖️"
             platform="Withings"
-            color="#00c851"
             authType="OAuth2 API"
             devices={[
               'ScanWatch 2',
@@ -244,9 +202,7 @@ export default function Health() {
             metrics="Weight · BMI · Body fat · Blood pressure · HR · Sleep · ECG"
           />
           <DeviceCard
-            icon="🍎"
             platform="Apple Watch"
-            color="#aeaeb2"
             authType="Webhook"
             devices={[
               'Apple Watch Series 4 through 10',
@@ -256,9 +212,7 @@ export default function Health() {
             metrics="All HealthKit metrics via Health Auto Export iOS app — full coverage of every sensor"
           />
           <DeviceCard
-            icon="📱"
             platform="Samsung Galaxy Watch"
-            color="#748ffc"
             authType="Webhook"
             devices={[
               'Galaxy Watch 4 / 5 / 6 / 7',
@@ -285,7 +239,7 @@ export default function Health() {
         <img
           src="/images/health-metrics.svg"
           alt="Health metrics dashboard — showing all 16 metric types with live values"
-          style={{ width: '100%', borderRadius: 12, margin: '8px 0 20px', border: '1px solid #1e1b4b' }}
+          style={{ width: '100%', borderRadius: 12, margin: '8px 0 20px' }}
         />
 
         <table>

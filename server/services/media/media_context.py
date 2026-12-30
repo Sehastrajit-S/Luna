@@ -109,9 +109,9 @@ def is_media_title(title: str) -> bool:
 def get_watching_context() -> WatchingContext:
     # The PC reporter's window title first: Luna's server usually isn't the PC (on Linux there is no window to
     # read at all). The local window only when no PC has reported recently.
-    from server.services.training import dataset_recorder
+    from server.services.perception import pc_report
 
-    pc = dataset_recorder.pc_state()
+    pc = pc_report.pc_state()
     title = (pc or {}).get("title") or ("" if pc else get_foreground_window_title())
     if not title:
         return WatchingContext("", "", "", 0.0)

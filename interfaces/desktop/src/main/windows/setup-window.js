@@ -7,7 +7,7 @@
 'use strict'
 
 const path = require('path')
-const { BrowserWindow } = require('electron')
+const { BrowserWindow, nativeTheme } = require('electron')
 
 let win = null
 let pending = null
@@ -21,7 +21,7 @@ function ensureWindow() {
     frame: false,
     resizable: false,
     show: false,
-    backgroundColor: '#e4e5e9',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#0f0f11' : '#e4e5e9',
     title: 'Setting up Luna',
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
   })

@@ -1,14 +1,15 @@
 name: Build & Release
 
-# Publishing a GitHub Release builds every app and attaches it to the release:
+# Publishing a GitHub Release builds every app and attaches one file per platform:
 #
-#   Luna-Setup-<v>.exe, Luna-<v>-windows-x64.zip       Windows desktop app
-#   Luna-<v>-macos-arm64.dmg / -macos-x64.dmg (+ zip)   macOS desktop app (unsigned)
-#   Luna-<v>-linux-x86_64.AppImage / -linux-arm64.AppImage Linux desktop app
-#   Luna-<v>-android.apk                                Android app (debug-signed)
-#   Luna-<v>-ios-simulator.zip                          iOS simulator build
-#   Luna-<v>-server.zip                                 Server + web UI, any OS with Python
-#   SHA256SUMS-<v>.txt, Luna-<v>.intoto.jsonl           Checksums and build provenance
+#   Luna-Setup.exe                  Windows
+#   Luna-macos.dmg                  macOS, Apple silicon and Intel (unsigned)
+#   Luna-linux-x86_64.AppImage      Linux
+#   Luna-android.apk                Android (debug-signed)
+#   latest*.yml                     what the in-app updater reads
+#
+# The server is the container image (docker.yml). Checksums: GitHub shows a SHA-256 next to each file,
+# and `gh attestation verify <file> --repo <repo>` checks where it was built.
 #
 # "Run workflow" (manual) builds them as downloadable artifacts only.
 # The version is interfaces/desktop/package.json's "version"; see docs/RELEASING.md.
@@ -39,6 +40,11 @@ jobs:
           npm ci
           npm ci --prefix interfaces/desktop
 
+      # Builds Luna's Windows features (interfaces/desktop/native).
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
       # Code-signed when the WIN_CSC_* secrets exist (a .pfx as base64 + its password); unsigned otherwise.
       - name: Build web UI and installer
         run: npm run build:desktop
@@ -51,9 +57,7 @@ jobs:
         with:
           name: windows
           path: |
-            dist/desktop/Luna-Setup-*.exe
-            dist/desktop/Luna-Setup-*.exe.blockmap
-            dist/desktop/Luna-*-windows-x64.zip
+            dist/desktop/Luna-Setup.exe
             dist/desktop/latest.yml
           if-no-files-found: error
           retention-days: 14
@@ -76,7 +80,7 @@ jobs:
           npm ci --prefix interfaces/desktop
 
       # Signed and notarized when the MAC_* and APPLE_* secrets exist; unsigned otherwise.
-      - name: Build web UI and app (arm64 + x64)
+      - name: Build web UI and app (Apple silicon and Intel in one)
         run: |
           npm run build
           if [ -n "$CSC_LINK" ]; then
@@ -97,9 +101,7 @@ jobs:
         with:
           name: macos
           path: |
-            dist/desktop/Luna-*-macos-*.dmg
-            dist/desktop/Luna-*-macos-*.zip
-            dist/desktop/Luna-*-macos-*.blockmap
+            dist/desktop/Luna-macos.dmg
             dist/desktop/latest-mac.yml
           if-no-files-found: error
           retention-days: 14
@@ -121,7 +123,7 @@ jobs:
           npm ci
           npm ci --prefix interfaces/desktop
 
-      - name: Build web UI and AppImages (x64 + arm64)
+      - name: Build web UI and AppImage
         run: |
           npm run build
           npm --prefix interfaces/desktop run build:linux
@@ -130,8 +132,8 @@ jobs:
         with:
           name: linux
           path: |
-            dist/desktop/Luna-*-linux-*.AppImage
-            dist/desktop/latest-linux*.yml
+            dist/desktop/Luna-linux-x86_64.AppImage
+            dist/desktop/latest-linux.yml
           if-no-files-found: error
           retention-days: 14
 
@@ -167,18 +169,17 @@ jobs:
 
       - name: Collect into dist/android
         run: |
-          VERSION=$(node -p "require('./interfaces/desktop/package.json').version")
           mkdir -p dist/android
-          cp interfaces/mobile/android/app/build/outputs/apk/debug/app-debug.apk "dist/android/Luna-${VERSION}-android.apk"
+          cp interfaces/mobile/android/app/build/outputs/apk/debug/app-debug.apk dist/android/Luna-android.apk
 
       - uses: actions/upload-artifact@v4
         with:
           name: android
-          path: dist/android/Luna-*-android.apk
+          path: dist/android/Luna-android.apk
           if-no-files-found: error
           retention-days: 14
 
-  # ── iOS (simulator build; App Store builds need signing) ─────────────────────
+  # ── iOS (checks that it builds; not attached, since iPhones need a signed app) ─
   ios:
     name: iOS simulator build
     runs-on: macos-latest
@@ -220,48 +221,10 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-  # ── Server + web UI bundle (web local / web remote without Docker) ──────────
-  server:
-    name: Server bundle
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Bundle the server and web UI
-        run: |
-          VERSION=$(node -p "require('./interfaces/desktop/package.json').version")
-          NAME="Luna-${VERSION}-server"
-          STAGE="dist/server/stage/${NAME}"
-          mkdir -p "$STAGE/interfaces/desktop/src" "$STAGE/external_apps"
-          cp -r server alembic.ini LICENSE README.md .env.example "$STAGE/"
-          cp -r interfaces/desktop/src/renderer "$STAGE/interfaces/desktop/src/"
-          cp -r interfaces/desktop/resources "$STAGE/interfaces/desktop/"
-          cp -r external_apps/office "$STAGE/external_apps/"
-          mkdir -p "$STAGE/docs" && cp docs/SETUP.md docs/REMOTE.md "$STAGE/docs/"
-          find "$STAGE" -name "__pycache__" -type d -prune -exec rm -rf {} +
-          cat > "$STAGE/START.txt" <<EOF
-          Luna ${VERSION} server: the API plus the web UI, for any OS with Python 3.10+.
-
-            python -m venv .venv
-            .venv/bin/pip install -r server/requirements.txt        (Windows: .venv\Scripts\pip)
-            .venv/bin/python server/server.py                       (Windows: .venv\Scripts\python)
-
-          Then open http://localhost:8899 and pick a model in Settings.
-          To use it from your other devices, see docs/REMOTE.md (Tailscale).
-          EOF
-          (cd dist/server/stage && zip -qr "../${NAME}.zip" "$NAME")
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: server
-          path: dist/server/Luna-*-server.zip
-          if-no-files-found: error
-          retention-days: 14
-
   # ── Checksums, provenance, and attach everything to the release ─────────────
   publish:
     name: Checksums and release assets
-    needs: [windows, macos, linux, android, ios, server]
+    needs: [windows, macos, linux, android, ios]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -272,40 +235,26 @@ jobs:
 
       - uses: actions/download-artifact@v4
         with:
+          pattern: '{windows,macos,linux,android}'
           path: dist/release
           merge-multiple: true
 
-      # Copies without the version in the name, so these links always fetch the newest release:
-      #   https://github.com/<repo>/releases/latest/download/Luna-Setup.exe
-      - name: Fixed-name download links
-        run: |
-          VERSION=$(node -p "require('./interfaces/desktop/package.json').version")
-          cd dist/release
-          cp "Luna-Setup-${VERSION}.exe"                 Luna-Setup.exe
-          cp "Luna-${VERSION}-macos-arm64.dmg"           Luna-macos-arm64.dmg
-          cp "Luna-${VERSION}-macos-x64.dmg"             Luna-macos-x64.dmg
-          cp "Luna-${VERSION}-linux-x86_64.AppImage"     Luna-linux-x86_64.AppImage
-          cp "Luna-${VERSION}-linux-arm64.AppImage"      Luna-linux-arm64.AppImage
-          cp "Luna-${VERSION}-android.apk"               Luna-android.apk
-          cp "Luna-${VERSION}-server.zip"                Luna-server.zip
-
+      # For the winget and Homebrew manifests below.
       - name: Write SHA256SUMS
-        id: sums
         run: |
-          VERSION=$(node -p "require('./interfaces/desktop/package.json').version")
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          cd dist/release
-          sha256sum Luna-* latest*.yml | sort -k2 > "SHA256SUMS-${VERSION}.txt"
-          cat "SHA256SUMS-${VERSION}.txt"
+          mkdir -p dist/sums
+          (cd dist/release && sha256sum Luna-*) | tee dist/sums/SHA256SUMS.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: checksums
+          path: dist/sums/SHA256SUMS.txt
+          retention-days: 14
 
       - name: Attest build provenance
-        id: attest
         uses: actions/attest-build-provenance@v2
         with:
           subject-path: dist/release/Luna-*
-
-      - name: Save the provenance bundle
-        run: cp "${{ steps.attest.outputs.bundle-path }}" "dist/release/Luna-${{ steps.sums.outputs.version }}.intoto.jsonl"
 
       - name: Attach to release
         if: github.event_name == 'release'
@@ -313,9 +262,8 @@ jobs:
         with:
           files: dist/release/*
 
-      # The release page lists ~30 files (update feeds, blockmaps, provenance). Put a short
-      # "Download" table at the top of the notes so people find the right one.
-      - name: Add a download table to the release notes
+      # The banner and one download link per platform go above the notes.
+      - name: Add the banner and downloads to the release notes
         if: github.event_name == 'release'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -326,30 +274,15 @@ jobs:
           if printf '%s' "$BODY" | grep -q '<!-- luna-downloads -->'; then exit 0; fi
           {
             echo '<!-- luna-downloads -->'
-            echo '## Download'
+            echo "![Luna](https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${TAG}/docs/site/public/images/banner.png)"
             echo
-            echo '| Platform | Download |'
-            echo '|---|---|'
-            echo "| **Windows** | [Luna-Setup.exe](${BASE}/Luna-Setup.exe) |"
-            echo "| **macOS** | [Apple silicon](${BASE}/Luna-macos-arm64.dmg) · [Intel](${BASE}/Luna-macos-x64.dmg) |"
-            echo "| **Linux** | [x86_64 AppImage](${BASE}/Luna-linux-x86_64.AppImage) · [arm64 AppImage](${BASE}/Luna-linux-arm64.AppImage) |"
-            echo "| **Android** | [Luna-android.apk](${BASE}/Luna-android.apk) |"
-            echo "| **Server / web UI** | \`docker run -d -p 127.0.0.1:8899:8899 -v luna_data:/app/data ghcr.io/sehastrajit-s/luna\` or [Luna-server.zip](${BASE}/Luna-server.zip) |"
-            echo
-            echo 'The desktop apps set everything up on first launch; no Python install needed. Other files below are for the in-app updater and for verifying downloads (`SHA256SUMS`, provenance).'
+            echo '| Windows | macOS | Linux | Android |'
+            echo '|---|---|---|---|'
+            echo "| [Luna-Setup.exe](${BASE}/Luna-Setup.exe) | [Luna-macos.dmg](${BASE}/Luna-macos.dmg) | [Luna-linux-x86_64.AppImage](${BASE}/Luna-linux-x86_64.AppImage) | [Luna-android.apk](${BASE}/Luna-android.apk) |"
             echo
             printf '%s\n' "$BODY"
           } > notes.md
           gh release edit "$TAG" --notes-file notes.md
-
-      - uses: actions/upload-artifact@v4
-        if: github.event_name != 'release'
-        with:
-          name: checksums
-          path: |
-            dist/release/SHA256SUMS-*.txt
-            dist/release/*.intoto.jsonl
-          retention-days: 14
 
   # ── Package managers: winget and Homebrew ───────────────────────────────────
   # Always generates the manifests (uploaded as an artifact). Publishing is opt-in:
@@ -364,14 +297,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - uses: actions/download-artifact@v4
+        with:
+          name: checksums
+          path: dist/sums
+
       - name: Generate manifests
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ github.event.release.tag_name }}
         run: |
-          VERSION="${TAG#v}"
-          gh release download "$TAG" --pattern "SHA256SUMS-${VERSION}.txt" --dir dist/sums
-          node scripts/package-manifests.mjs "$VERSION" "dist/sums/SHA256SUMS-${VERSION}.txt"
+          node scripts/package-manifests.mjs "${TAG#v}" dist/sums/SHA256SUMS.txt
 
       - uses: actions/upload-artifact@v4
         with:
@@ -407,5 +342,5 @@ jobs:
         uses: vedantmgoyal9/winget-releaser@v2
         with:
           identifier: Sehastrajit.Luna
-          installers-regex: 'Luna-Setup-[0-9.]+\.exe$'
+          installers-regex: 'Luna-Setup\.exe$'
           token: ${{ secrets.WINGET_TOKEN }}

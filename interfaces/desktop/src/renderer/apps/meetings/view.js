@@ -6,7 +6,7 @@ document.currentScript.insertAdjacentHTML('beforebegin', `
     <button class="meeting-orb" id="meeting-orb" type="button" aria-label="Start recording the meeting">
       <span class="meeting-orb-halo" aria-hidden="true"></span>
       <span class="meeting-orb-ring" aria-hidden="true"></span>
-      <span class="meeting-orb-core" aria-hidden="true"><img src="../../resources/logo_icon.png" alt="" /></span>
+      <span class="meeting-orb-core" aria-hidden="true"><span class="luna-mark" aria-hidden="true"></span></span>
     </button>
     <p class="meeting-time" id="meeting-time" aria-live="off"></p>
     <p class="meeting-status" id="meeting-status" role="status">Tap the orb to start recording</p>

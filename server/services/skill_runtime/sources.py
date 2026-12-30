@@ -51,17 +51,10 @@ class Result:
 # ── Searching ────────────────────────────────────────────────────────────────
 
 def _ddg(query: str, max_results: int, timelimit: str | None, backend: str) -> list[dict]:
-    from ddgs import DDGS
+    """One search (SearXNG if configured, else DuckDuckGo; see research/search_backend.py)."""
+    from server.services.research.search_backend import search
 
-    kwargs = {"max_results": max_results}
-    if timelimit:
-        kwargs["timelimit"] = timelimit
-    try:
-        ddgs = DDGS()
-        return list(ddgs.news(query, **kwargs) if backend == "news" else ddgs.text(query, **kwargs))
-    except Exception as e:  # ddgs raises on "no results" as well as real failures
-        logger.info("Search %r (timelimit=%s) returned nothing: %s", query, timelimit, e)
-        return []
+    return search(query, max_results, timelimit, backend)
 
 
 async def run_searches(queries: list[str], per_query: int = 6, recency: str | None = None,

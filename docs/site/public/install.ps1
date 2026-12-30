@@ -2,11 +2,10 @@
 #
 #   irm https://www.luna-ai-engine.com/install.ps1 | iex
 #
-# Downloads, installs and opens Luna without a separate setup wizard.
-# Use -Interactive to show the installer, or -Docker for the server instead:
+# Downloads the latest installer and runs it. To run the server in Docker instead:
 #   & ([scriptblock]::Create((irm https://www.luna-ai-engine.com/install.ps1))) -Docker
 
-param([switch]$Docker, [switch]$Interactive)
+param([switch]$Docker)
 
 $ErrorActionPreference = 'Stop'
 # Windows PowerShell 5.1 may default to TLS 1.0/1.1, which GitHub rejects
@@ -59,14 +58,6 @@ if ($signature.Status -ne 'Valid') {
 }
 
 Say 'Running the installer'
-if ($Interactive) {
-  $installerProcess = Start-Process -FilePath $installer -Wait -PassThru
-} else {
-  # electron-builder's NSIS flags: install for this user and launch afterward.
-  $installerProcess = Start-Process -FilePath $installer -ArgumentList '/S', '/currentuser', '--force-run' -WindowStyle Hidden -Wait -PassThru
-}
-if ($installerProcess.ExitCode -ne 0) {
-  throw "Luna installation did not finish (exit code $($installerProcess.ExitCode)). Run the installer again to retry."
-}
+Start-Process -FilePath $installer -Wait
 Remove-Item $installer -ErrorAction SilentlyContinue
 Say 'Done. Luna sets up everything else on first launch.'

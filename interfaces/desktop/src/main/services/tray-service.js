@@ -12,6 +12,7 @@ const logger = require('./logger')
 let tray = null
 
 function createTray(getMainWindow) {
+  if (tray && !tray.isDestroyed()) return tray
   const iconPath = path.join(__dirname, '..', '..', '..', 'resources', 'tray-icon.png')
 
   // A missing or unreadable icon must never take the whole app down with it —

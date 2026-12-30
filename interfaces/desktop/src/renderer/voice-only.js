@@ -642,7 +642,7 @@
 
   // Whether starting the microphone would go through without the browser asking.
   async function micAllowed() {
-    if (window.electronAPI?.isElectron !== false || /; wv\)/.test(navigator.userAgent)) return true    // the desktop and phone apps
+    if (window.electronAPI?.isElectron !== false || window.electronAPI.isPhoneApp || /; wv\)/.test(navigator.userAgent)) return true    // the desktop and phone apps
     try { return (await navigator.permissions.query({ name: 'microphone' })).state === 'granted' } catch { return false }
   }
 
@@ -745,7 +745,8 @@
 
   // Voice is the landing page: on screen from the first moment, listening once Luna has loaded. A refresh in
   // Visual intelligence goes back there instead (vision.js), and closing it comes here.
-if (!sessionStorage.getItem('luna.vision.open') && new URLSearchParams(location.search).get('view') !== 'apps') {
+  const reopening = (() => { try { const p = sessionStorage.getItem('luna.page'); return !!p && p !== 'voice' && p !== 'vision' } catch { return false } })()
+if (!sessionStorage.getItem('luna.vision.open') && !reopening && new URLSearchParams(location.search).get('view') !== 'apps') {
     root.hidden = true
     const before = opening
     // A new installation needs a model before it can answer. Let setup decide

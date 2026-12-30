@@ -14,7 +14,6 @@ const suites = [
   {
     name: 'baseline',
     label: 'Baseline (Raw LLM)',
-    color: '#3b82f6',
     badge: 'Before Luna Engine',
     metrics: ['TTFT p50 / p95 / p99', 'Sustained tok/s', 'Cold vs warm latency', 'End-to-end latency'],
     description:
@@ -25,7 +24,6 @@ const suites = [
   {
     name: 'engine',
     label: 'Luna Engine (Full Pipeline)',
-    color: '#8b5cf6',
     badge: 'After Luna Engine',
     metrics: ['Engine TTFT (retrieval + LLM)', 'Memory retrieval cost', 'Context injection overhead', 'tok/s (decode unchanged)'],
     description:
@@ -36,7 +34,6 @@ const suites = [
   {
     name: 'memory',
     label: 'Memory System',
-    color: '#06b6d4',
     badge: 'Retrieval quality',
     metrics: ['Retrieval latency p50 / p95', 'Hit rate (facts returned)', 'Category precision', 'Scaling as DB grows'],
     description:
@@ -48,7 +45,6 @@ const suites = [
   {
     name: 'tools',
     label: 'Tool Execution',
-    color: '#10b981',
     badge: 'Reliability',
     metrics: ['Per-tool success rate', 'Latency p50 / p95', 'Overall success rate', 'Error classification'],
     description:
@@ -59,7 +55,6 @@ const suites = [
   {
     name: 'agent',
     label: 'Agent Routing',
-    color: '#f59e0b',
     badge: 'Agentic accuracy',
     metrics: ['Tool selection accuracy', 'Planning latency p50 / p95', 'Per-request pass rate', 'Hallucinated tool calls'],
     description:
@@ -70,7 +65,6 @@ const suites = [
   {
     name: 'voice',
     label: 'Voice Pipeline',
-    color: '#ec4899',
     badge: 'Conversational feel',
     metrics: ['TTS latency p50 / p95', 'Audio KB per sample', 'STT engine availability', 'Chars-per-second throughput'],
     description:
@@ -81,7 +75,6 @@ const suites = [
   {
     name: 'quality',
     label: 'Instruction Quality',
-    color: '#a78bfa',
     badge: 'Output correctness',
     metrics: ['Overall instruction score', 'Exact-output compliance', 'Persona consistency', 'Long-context retention', 'Negation following', 'JSON format compliance'],
     description:
@@ -92,7 +85,6 @@ const suites = [
   {
     name: 'system',
     label: 'System Resources',
-    color: '#22d3ee',
     badge: 'Hardware footprint',
     metrics: ['Idle RAM (MB)', 'Peak RAM during inference', 'RAM delta', 'CPU % at idle vs peak', 'VRAM idle + peak (NVIDIA)', 'Average CPU during generation'],
     description:
@@ -105,83 +97,26 @@ const suites = [
 
 function SuiteCard({ suite }) {
   return (
-    <div style={{
-      background: 'rgba(255,255,255,0.02)',
-      border: `1px solid ${suite.color}33`,
-      borderRadius: 10,
-      padding: '20px 24px',
-      marginBottom: 16,
-    }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 8 }}>
-        <span style={{
-          fontFamily: 'monospace',
-          fontSize: 13,
-          fontWeight: 700,
-          color: suite.color,
-          background: `${suite.color}18`,
-          padding: '2px 8px',
-          borderRadius: 4,
-        }}>{suite.name}</span>
-        <span style={{ fontWeight: 700, fontSize: 15 }}>{suite.label}</span>
-        <span style={{
-          marginLeft: 'auto',
-          fontSize: 11,
-          color: suite.color,
-          background: `${suite.color}15`,
-          padding: '2px 8px',
-          borderRadius: 12,
-          border: `1px solid ${suite.color}30`,
-        }}>{suite.badge}</span>
+    <div className="docs-tile" style={{ marginBottom: 12 }}>
+      <div className="int-card-head">
+        <span className="int-title">{suite.label}</span>
+        <span className="int-badge int-badge-purple">{suite.name}</span>
+        <span className="int-badge int-badge-gray">{suite.badge}</span>
       </div>
-      <p style={{ color: 'var(--text-secondary)', fontSize: 14, marginBottom: 12, lineHeight: 1.6 }}>
-        {suite.description}
-      </p>
+      <p>{suite.description}</p>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-        {suite.metrics.map(m => (
-          <span key={m} style={{
-            fontSize: 11,
-            color: 'var(--text-secondary)',
-            background: 'rgba(255,255,255,0.04)',
-            padding: '2px 8px',
-            borderRadius: 4,
-            border: '1px solid rgba(255,255,255,0.08)',
-          }}>{m}</span>
-        ))}
+        {suite.metrics.map(m => <span key={m} className="int-badge int-badge-gray">{m}</span>)}
       </div>
     </div>
   );
 }
 
 function CodeBlock({ children }) {
-  return (
-    <pre style={{
-      background: 'rgba(0,0,0,0.35)',
-      border: '1px solid rgba(255,255,255,0.08)',
-      borderRadius: 8,
-      padding: '16px 20px',
-      overflowX: 'auto',
-      fontSize: 13,
-      lineHeight: 1.6,
-      color: '#c9d1d9',
-      margin: '12px 0',
-    }}><code>{children}</code></pre>
-  );
+  return <pre><code>{children}</code></pre>;
 }
 
-function Callout({ color = '#3b82f6', children }) {
-  return (
-    <div style={{
-      background: `${color}10`,
-      border: `1px solid ${color}30`,
-      borderLeft: `3px solid ${color}`,
-      borderRadius: '0 8px 8px 0',
-      padding: '12px 16px',
-      margin: '16px 0',
-      fontSize: 14,
-      lineHeight: 1.6,
-      color: 'var(--text-secondary)',
-    }}>{children}</div>
-  );
+function Callout({ children }) {
+  return <div className="callout callout-note"><div className="callout-body">{children}</div></div>;
 }
 
 function DeltaTable() {
@@ -195,23 +130,23 @@ function DeltaTable() {
     { metric: 'Persona', base: 'none', engine: 'L.U.N.A. identity', delta: '✓ consistent', note: 'system prompt injection' },
   ];
   return (
-    <div style={{ overflowX: 'auto', margin: '16px 0' }}>
-      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+    <div>
+      <table>
         <thead>
-          <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.1)' }}>
+          <tr>
             {['Metric', 'Raw LLM (Baseline)', 'Luna Engine', 'Delta', 'Notes'].map(h => (
-              <th key={h} style={{ padding: '8px 12px', textAlign: 'left', color: 'var(--text-secondary)', fontWeight: 600 }}>{h}</th>
+              <th key={h}>{h}</th>
             ))}
           </tr>
         </thead>
         <tbody>
           {rows.map((r, i) => (
-            <tr key={i} style={{ borderBottom: '1px solid rgba(255,255,255,0.04)' }}>
-              <td style={{ padding: '8px 12px', fontWeight: 600, fontFamily: 'monospace', fontSize: 12 }}>{r.metric}</td>
-              <td style={{ padding: '8px 12px', color: '#60a5fa' }}>{r.base}</td>
-              <td style={{ padding: '8px 12px', color: '#a78bfa' }}>{r.engine}</td>
-              <td style={{ padding: '8px 12px', color: r.delta.startsWith('✓') ? '#34d399' : r.delta === '≈ 0' ? '#9ca3af' : '#fbbf24' }}>{r.delta}</td>
-              <td style={{ padding: '8px 12px', color: 'var(--text-secondary)', fontSize: 11 }}>{r.note}</td>
+            <tr key={i}>
+              <td>{r.metric}</td>
+              <td>{r.base}</td>
+              <td>{r.engine}</td>
+              <td>{r.delta}</td>
+              <td>{r.note}</td>
             </tr>
           ))}
         </tbody>
@@ -231,23 +166,23 @@ function ProviderTable() {
     { name: 'Cohere',         ttft: '200–500 ms', tps: '80–150',  quality: '★★★★', note: 'RAG-optimised Command-R' },
   ];
   return (
-    <div style={{ overflowX: 'auto', margin: '16px 0' }}>
-      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+    <div>
+      <table>
         <thead>
-          <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.1)' }}>
+          <tr>
             {['Provider', 'TTFT (typical)', 'tok/s (typical)', 'Quality', 'Notes'].map(h => (
-              <th key={h} style={{ padding: '8px 12px', textAlign: 'left', color: 'var(--text-secondary)', fontWeight: 600 }}>{h}</th>
+              <th key={h}>{h}</th>
             ))}
           </tr>
         </thead>
         <tbody>
           {providers.map((p, i) => (
-            <tr key={i} style={{ borderBottom: '1px solid rgba(255,255,255,0.04)' }}>
-              <td style={{ padding: '8px 12px', fontWeight: 600 }}>{p.name}</td>
-              <td style={{ padding: '8px 12px', color: '#60a5fa' }}>{p.ttft}</td>
-              <td style={{ padding: '8px 12px', color: '#34d399' }}>{p.tps}</td>
-              <td style={{ padding: '8px 12px', color: '#fbbf24', fontFamily: 'monospace' }}>{p.quality}</td>
-              <td style={{ padding: '8px 12px', color: 'var(--text-secondary)', fontSize: 11 }}>{p.note}</td>
+            <tr key={i}>
+              <td>{p.name}</td>
+              <td>{p.ttft}</td>
+              <td>{p.tps}</td>
+              <td>{p.quality}</td>
+              <td>{p.note}</td>
             </tr>
           ))}
         </tbody>
@@ -264,7 +199,7 @@ export default function BenchmarksPage() {
       toc={toc}
     >
       <h1>Benchmarks</h1>
-      <p style={{ fontSize: 16, lineHeight: 1.7, color: 'var(--text-secondary)', marginBottom: 24 }}>
+      <p>
         Luna's benchmark suite measures eight dimensions of AI engine performance — from raw inference speed
         to instruction quality to hardware footprint. The key output is a <strong>Before vs After Luna Engine</strong> comparison
         that shows exactly what the pipeline costs in latency and what it buys in contextual quality.
@@ -273,7 +208,7 @@ export default function BenchmarksPage() {
       <img
         src="/images/benchmark-overview.svg"
         alt="Luna benchmark suite overview"
-        style={{ width: '100%', borderRadius: 12, marginBottom: 32 }}
+        style={{ width: '100%', borderRadius: 16, marginBottom: 32 }}
       />
 
       <h2 id="overview">Overview</h2>
@@ -297,7 +232,7 @@ export default function BenchmarksPage() {
         <li><strong>Luna Engine</strong> — the same call after ChromaDB retrieval + context injection + system prompt construction. This is what users actually experience.</li>
       </ol>
       <DeltaTable />
-      <Callout color="#8b5cf6">
+      <Callout>
         The pipeline overhead is typically <strong>+5–30 ms</strong> — dominated by the ChromaDB vector search.
         Token generation speed (tok/s) is unaffected because it depends only on the model and hardware,
         not on how long the system prompt is.
@@ -353,7 +288,7 @@ python scripts/run_benchmark.py --suite baseline --provider google \\
 
       <ProviderTable />
 
-      <Callout color="#3b82f6">
+      <Callout>
         Typical ranges above are indicative — real numbers depend on your network, server load,
         and model size. Run the benchmark on your hardware for authoritative results.
       </Callout>

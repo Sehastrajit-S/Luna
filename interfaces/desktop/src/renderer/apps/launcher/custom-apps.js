@@ -180,7 +180,8 @@
       control.addEventListener('click', () => { add.open = false })
     }
     if (compact) panel.append(element('h2', 'My apps'))
-    ;(addHost || panel).append(add)
+    // The voice screen's right page (compact) only lists apps; adding happens in the sidebar Apps page.
+    if (!compact) (addHost || panel).append(add)
     panel.append(picker, status, empty)
     if (!catalog) panel.append(list)
     panels.push({ list, status, empty, compact, onChange })

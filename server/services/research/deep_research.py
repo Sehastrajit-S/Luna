@@ -65,12 +65,12 @@ class Source:
     fetched: bool
 
 
-# ── default I/O: DuckDuckGo search, httpx fetch, Luna's LLM client ────────────
+# ── default I/O: web search (SearXNG or DuckDuckGo), httpx fetch, Luna's LLM client ────────────
 
 async def _default_search(query: str, limit: int) -> list[dict]:
     def run() -> list[dict]:
-        from ddgs import DDGS
-        return list(DDGS().text(query, max_results=limit))
+        from server.services.research.search_backend import search
+        return search(query, limit)
 
     try:
         raw = await asyncio.to_thread(run)

@@ -8,22 +8,11 @@ const toc = [
 ];
 
 // ── File type icon ────────────────────────────────────────────────────────────
-function fileIcon(name) {
-  if (!name) return '📄';
-  if (name.endsWith('.py'))                             return '🐍';
-  if (name.endsWith('.ts') || name.endsWith('.tsx'))   return '📘';
-  if (name.endsWith('.js') || name.endsWith('.mjs') || name.endsWith('.jsx')) return '📜';
-  if (name.endsWith('.json'))                           return '📋';
-  if (name.endsWith('.md'))                             return '📝';
-  if (name.endsWith('.css'))                            return '🎨';
-  if (name.endsWith('.svg'))                            return '🖼';
-  if (name.endsWith('.yml') || name.endsWith('.yaml')) return '⚙️';
-  if (name.startsWith('.env'))                          return '🔑';
-  if (name.endsWith('.db'))                             return '🗄';
-  if (name.endsWith('.log'))                            return '📋';
-  if (name.endsWith('.txt'))                            return '📄';
-  return '📄';
-}
+const NodeIcon = ({ node, open, size = 16 }) => (
+  <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke={node.type === 'folder' ? 'var(--accent)' : 'currentColor'} strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: 0 }}>
+    <path d={node.type !== 'folder' ? 'M6 3h8l4 4v14H6zM14 3v4h4' : open ? 'M3 19V5h6l2 2h8v3M3 19l3-9h16l-3 9z' : 'M3 5h6l2 2h10v12H3z'} />
+  </svg>
+);
 
 // ── Tree data ─────────────────────────────────────────────────────────────────
 // Each node: { name, type:'file'|'folder', desc, children? }
@@ -87,7 +76,6 @@ const RAW_TREE = {
             { name: 'scheduler/', type: 'folder', desc: 'Shared scheduler and reminder infrastructure.', children: [] },
             { name: 'state_engine/', type: 'folder', desc: 'User state and response policies.', children: [] },
             { name: 'tool_runner/', type: 'folder', desc: 'Tool definitions, handlers, dispatch, and verification.', children: [] },
-            { name: 'training/', type: 'folder', desc: 'Training examples and evaluation controls.', children: [] },
             { name: 'voice/', type: 'folder', desc: 'Local speech, wake word, and voice loop.', children: [] },
             { name: 'workspaces/', type: 'folder', desc: 'Workspace files and project access.', children: [] },
           ],
@@ -273,28 +261,25 @@ function FileNode({ node, depth, selectedPath, onSelect, expanded, onToggle }) {
         style={{
           paddingLeft: depth * 14 + 8,
           paddingRight: 8,
-          paddingTop: 3,
-          paddingBottom: 3,
+          paddingTop: 5,
+          paddingBottom: 5,
           cursor: 'pointer',
           display: 'flex',
           alignItems: 'center',
           gap: 6,
-          borderRadius: 4,
-          background: isSelected ? 'rgba(124,58,237,0.18)' : 'transparent',
-          color: isSelected ? '#c4b5fd' : 'inherit',
-          fontSize: 13,
+          borderRadius: 8,
+          background: isSelected ? 'var(--accent-soft)' : 'transparent',
+          color: isSelected ? 'var(--accent)' : 'inherit',
+          fontSize: 14,
           fontFamily: 'monospace',
           userSelect: 'none',
           transition: 'background 0.1s',
-          borderLeft: isSelected ? '2px solid #7c3aed' : '2px solid transparent',
         }}
       >
         <span style={{ fontSize: 9, width: 10, flexShrink: 0, opacity: 0.5, fontFamily: 'sans-serif' }}>
           {isFolder ? (isOpen ? '▼' : '▶') : ''}
         </span>
-        <span style={{ fontSize: 14, flexShrink: 0 }}>
-          {isFolder ? (isOpen ? '📂' : '📁') : fileIcon(node.name)}
-        </span>
+        <NodeIcon node={node} open={isOpen} />
         <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           {node.name}
         </span>
@@ -318,7 +303,7 @@ function FileNode({ node, depth, selectedPath, onSelect, expanded, onToggle }) {
 function Breadcrumb({ path }) {
   const parts = path.replace(/\/$/, '').split('/').filter(Boolean);
   return (
-    <div style={{ fontFamily: 'monospace', fontSize: 12, opacity: 0.5, marginBottom: 12, letterSpacing: '0.02em' }}>
+    <div style={{ fontFamily: 'monospace', fontSize: 14, color: 'var(--muted)', marginBottom: 12, letterSpacing: '0.02em' }}>
       {parts.map((p, i) => (
         <span key={i}>
           {i > 0 && <span style={{ margin: '0 3px', opacity: 0.4 }}>/</span>}
@@ -366,10 +351,10 @@ export default function ProjectStructure() {
       <section id="explorer">
         <div style={{
           display: 'grid',
-          gridTemplateColumns: selected ? '1fr 1fr' : '1fr',
+          gridTemplateColumns: selected ? 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))' : '1fr',
           gap: 0,
-          border: '1px solid rgba(124,58,237,0.2)',
-          borderRadius: 8,
+          borderRadius: 16,
+          background: 'var(--inset)',
           overflow: 'hidden',
           minHeight: 480,
         }}>
@@ -378,8 +363,7 @@ export default function ProjectStructure() {
             overflowY: 'auto',
             maxHeight: 600,
             padding: '8px 4px',
-            borderRight: selected ? '1px solid rgba(124,58,237,0.2)' : 'none',
-            background: 'rgba(0,0,0,0.15)',
+            borderRight: selected ? '2px solid var(--card)' : 'none',
           }}>
             <FileNode
               node={TREE}
@@ -396,30 +380,17 @@ export default function ProjectStructure() {
             <div style={{ padding: '20px 24px', overflowY: 'auto', maxHeight: 600 }}>
               <Breadcrumb path={selected.path} />
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16 }}>
-                <span style={{ fontSize: 28 }}>
-                  {selected.type === 'folder'
-                    ? (expanded.has(selected.path) ? '📂' : '📁')
-                    : fileIcon(selected.name)}
-                </span>
+                <NodeIcon node={selected} open={expanded.has(selected.path)} size={28} />
                 <span style={{ fontFamily: 'monospace', fontSize: 16, fontWeight: 600 }}>
                   {selected.name}
                 </span>
-                <span style={{
-                  fontSize: 11,
-                  padding: '2px 8px',
-                  borderRadius: 12,
-                  background: selected.type === 'folder'
-                    ? 'rgba(124,58,237,0.15)'
-                    : 'rgba(16,185,129,0.15)',
-                  color: selected.type === 'folder' ? '#a78bfa' : '#6ee7b7',
-                  fontFamily: 'monospace',
-                }}>
+                <span className="int-badge int-badge-purple">
                   {selected.type}
                 </span>
               </div>
               <p style={{ lineHeight: 1.7, fontSize: 14 }}>{selected.desc}</p>
               {selected.type === 'folder' && selected.children?.length > 0 && (
-                <p style={{ fontSize: 12, opacity: 0.5, marginTop: 12 }}>
+                <p style={{ fontSize: 14, color: 'var(--muted)', marginTop: 12 }}>
                   {selected.children.length} {selected.children.length === 1 ? 'item' : 'items'}
                   {' — click to expand'}
                 </p>
@@ -432,8 +403,8 @@ export default function ProjectStructure() {
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              opacity: 0.3,
-              fontSize: 13,
+              color: 'var(--muted)',
+              fontSize: 14,
               fontFamily: 'monospace',
               padding: 24,
             }}>
@@ -442,7 +413,7 @@ export default function ProjectStructure() {
           )}
         </div>
 
-        <p style={{ marginTop: 12, fontSize: 13, opacity: 0.5 }}>
+        <p style={{ marginTop: 12, fontSize: 14, color: 'var(--muted)' }}>
           Tip: <code>data/</code> is gitignored — never commit it. <code>server/</code> is Python,
           <code>interfaces/web/</code> is TypeScript.
         </p>

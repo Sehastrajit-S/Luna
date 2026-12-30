@@ -308,8 +308,8 @@
       `<div class="lw-live-view">${livePoster()}</div><p class="lw-live-title"></p><div class="lw-live-chips">${chips}</div></div>`
   }
   const livePoster = (text = 'Play live news') => `<button type="button" class="lw-live-play" data-lw="live" aria-label="${esc(text)}"><svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M8 5.2v13.6a1 1 0 0 0 1.5.86l11-6.8a1 1 0 0 0 0-1.72l-11-6.8A1 1 0 0 0 8 5.2z"/></svg><span>${esc(text)}</span></button>`
-  // The desktop app's page has no web address, which YouTube refuses to play on: there it goes through Luna's server.
-  const livePlayer = id => location.protocol === 'file:'
+  // The desktop and iPhone apps' page has no web address, which YouTube refuses to play on: there it goes through Luna's server.
+  const livePlayer = id => /^(file|capacitor):$/.test(location.protocol)
     ? `${API()}/api/deskspace/player?v=${encodeURIComponent(id)}`
     : `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}?autoplay=1&playsinline=1&rel=0`
   function stopLive(card, text) {

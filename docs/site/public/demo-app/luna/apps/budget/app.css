@@ -1,0 +1,36 @@
+/* Budget: only what the shared Clock look (apps/face.css) doesn't cover. */
+#bud-hero .fx-digits { font-size: min(clamp(76px, 34cqw, 150px), calc(158cqw / var(--len, 4))); }
+.fx-line.is-bad i { background: var(--fx-bad); }
+.bud-status { padding: 0 4px 12px; }
+.bud-status.is-error { color: var(--fx-bad); }
+.bud-month { display: flex; align-items: center; gap: 4px; }
+.bud-month .fx-round:disabled { opacity: .35; }
+.bud-month-label { min-width: 116px; text-align: center; font-size: 13.5px; font-weight: 600; }
+.bud-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.bud-stat { min-width: 0; padding: 11px 13px; border: 1px solid var(--fx-line); border-radius: 12px; background: var(--fx-row); }
+.bud-stat small { display: block; font-size: 11px; color: var(--fx-soft); }
+.bud-stat strong { display: block; margin-top: 3px; font-size: clamp(18px, 5.6cqw, 25px); font-weight: 500; letter-spacing: -.05em; font-variant-numeric: tabular-nums; }
+.bud-stat .is-bad { color: var(--fx-bad); }
+.bud-legend { display: flex; align-items: center; gap: 6px; font-weight: 400; }
+.bud-legend i { width: 8px; height: 8px; border-radius: 2px; }
+.bud-legend i.is-spent, .bud-trend-bar.is-spent { background: var(--fx-on); }
+.bud-legend i.is-income, .bud-trend-bar.is-income { background: color-mix(in srgb, var(--fx-ink) 26%, transparent); }
+.bud-trend { display: flex; align-items: stretch; gap: 6px; height: 170px; }
+.bud-trend-col { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; padding: 8px 2px 6px; border-radius: 12px; color: var(--fx-soft); }
+.bud-trend-col.is-current { color: var(--fx-ink); background: var(--fx-row); box-shadow: inset 0 0 0 1px var(--fx-line); }
+.bud-trend-bars { flex: 1; min-height: 0; display: flex; align-items: flex-end; justify-content: center; gap: 3px; }
+.bud-trend-bar { width: 38%; max-width: 16px; min-height: 2px; border-radius: 4px 4px 2px 2px; }
+.bud-trend-label { font-size: 11.5px; font-weight: 600; text-align: center; }
+.bud-receipt { position: relative; overflow: hidden; }
+.bud-receipt-file { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 100px; cursor: pointer; }
+.fx-screen .bud-icon { flex: none; display: grid; place-items: center; width: 34px; height: 34px; margin-left: 11px; border-radius: 10px; background: color-mix(in srgb, var(--fx-ink) 8%, transparent); color: var(--fx-ink); font-size: 15px; }
+.fx-screen .bud-icon.is-income, .fx-row-value.is-income { color: var(--fx-good); }
+.bud-cats { margin-top: 14px !important; }
+.bud-cats .fx-row { position: relative; min-height: 66px; }
+.bud-cats .fx-row > .fx-line { position: absolute; left: 13px; right: 13px; bottom: 5px; height: 3px; margin: 0; }
+.bud-search { box-sizing: border-box; width: 100%; margin: 14px 0 16px; padding: 11px 14px; border: 1px solid var(--fx-line); border-radius: 12px; background: var(--fx-raised); color: var(--fx-ink); font: inherit; font-size: 16px; }
+.bud-input-amount { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.bud-icon-grid { display: flex; flex-wrap: wrap; gap: 6px; }
+.bud-icon-choice { width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 9px; background: color-mix(in srgb, var(--ink) 7%, transparent); color: inherit; font-size: 18px; cursor: pointer; }
+.bud-icon-choice[aria-pressed="true"] { background: var(--ink); color: var(--bg-card); }
+.bud-draft-note { margin: 0; font-size: 12px; color: var(--ink-faint); }

@@ -125,13 +125,13 @@ _AUTO_OFF_NO = re.compile(r"\b(?:don'?t|stop|never|no more)\b.*\b(?:turn|switch)
                           r"|\bkeep (?:the )?(?:screens?|monitors?) on\b", re.I)
 _AUTO_OFF_YES = re.compile(r"\b(?:turn|switch)\b.*\b(?:screens?|monitors?)\b.*\boff\b.*\bwhen I (?:leave|go|'?m away|am away)\b", re.I)
 
-# Things that aren't windows: pages Luna opens in a window of their own (Deskspace shows the widget full size).
+# Things that aren't windows: pages of Luna, opened in a window of their own (?view=..., see app.js).
 PAGES = [
-    (re.compile(r"\b(?:live news|news live|the news channel|live tv)\b", re.I), "live", "live news"),
+    (re.compile(r"\b(?:live news|news live|the news channel|live tv)\b", re.I), "news", "live news"),
     (re.compile(r"\b(?:news|headlines)\b", re.I), "news", "the news"),
-    (re.compile(r"\b(?:my day|the day|timeline)\b", re.I), "day", "your day"),
-    (re.compile(r"\b(?:dashboard|deskspace|desk space)\b", re.I), "news,music,day", "the dashboard"),
-    (re.compile(r"\b(?:now playing|what'?s playing|music player)\b", re.I), "music", "the music"),
+    (re.compile(r"\b(?:my day|the day|timeline)\b", re.I), "tasks", "your day"),
+    (re.compile(r"\b(?:dashboard|deskspace|desk space)\b", re.I), "home", "the dashboard"),
+    (re.compile(r"\b(?:now playing|what'?s playing|music player)\b", re.I), "home", "the music"),
 ]
 SITES = {"youtube": "https://www.youtube.com", "gmail": "https://mail.google.com", "google": "https://www.google.com",
          "calendar": "https://calendar.google.com", "netflix": "https://www.netflix.com", "github": "https://github.com",
@@ -220,7 +220,7 @@ def parse_open(text: str, pc_only: bool = False) -> dict | None:
         if not on_pc:
             return None
         if _LIVE_RE.search(low):
-            return {"action": "open_on", "page": "live", "label": "Live news", "monitor_ref": None, "layout": "full"}
+            return {"action": "open_on", "page": "news", "label": "Live news", "monitor_ref": None, "layout": "full"}
         return {"action": "open_on", "page": "news", "label": "The latest news", "monitor_ref": None, "layout": "full"}
     if low in SITES:
         return {"action": "open_on", "url": SITES[low], "label": low.title(), "monitor_ref": None, "layout": "full", "browser": True}
@@ -234,11 +234,11 @@ def parse_open(text: str, pc_only: bool = False) -> dict | None:
     return {"action": "launch", "target": low, "label": what}
 
 
-def _deskspace_url(show: str) -> str:
+def _page_url(view: str) -> str:
     from server.config import settings
 
     base = settings.public_base_url()
-    return f"{base}/#deskspace?show={show}&ambient=1"
+    return f"{base}/?view={view}"
 
 
 _LAYOUT_WORDS = {"full": "full screen", "left": "the left half", "right": "the right half", "top": "the top half",
@@ -283,7 +283,7 @@ def run(cmd: dict) -> str:
                 else "Okay, I'll leave the screens alone when you leave.")
     args = {k: v for k, v in cmd.items() if k in ("target", "monitor_ref", "layout")}
     if cmd["action"] == "open_on":
-        args["url"] = cmd.get("url") or _deskspace_url(cmd["page"])
+        args["url"] = cmd.get("url") or _page_url(cmd["page"])
         args["app"] = "page" in cmd
     if cmd["action"] == "launch":
         args.pop("layout", None)                       # just bring it up where it is

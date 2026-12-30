@@ -1,0 +1,22 @@
+<Window x:Class="LunaDesk.WorkWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Work setup" Width="500" SizeToContent="Height" ResizeMode="NoResize" WindowStartupLocation="CenterScreen" Icon="luna.ico"
+        Background="{StaticResource Back}" FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="14">
+  <Border Background="{StaticResource Back}" Padding="28,24">
+    <StackPanel>
+      <TextBlock Text="Apps" Foreground="{StaticResource Accent}" FontWeight="SemiBold"/>
+      <TextBlock x:Name="Hint" Foreground="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,14"
+                 Text="Arrange your windows the way you like to work, then save them here. Minimized windows are left out."/>
+      <ScrollViewer MaxHeight="300" VerticalScrollBarVisibility="Auto"><StackPanel x:Name="Apps"/></ScrollViewer>
+      <Button x:Name="Grab" Content="Use the windows open now" HorizontalAlignment="Left" Click="OnGrab"/>
+      <TextBlock Text="Websites" Foreground="{StaticResource Accent}" FontWeight="SemiBold" Margin="0,24,0,4"/>
+      <TextBlock Text="One per line. They open in your default browser." Foreground="{StaticResource Muted}" FontSize="12" Margin="0,0,0,8"/>
+      <Border Background="{StaticResource Card}" CornerRadius="8" BorderThickness="1" BorderBrush="{StaticResource Edge}">
+        <TextBox x:Name="Sites" AcceptsReturn="True" MinHeight="76" MaxHeight="140" VerticalScrollBarVisibility="Auto" Background="Transparent" BorderThickness="0"
+                 Foreground="{StaticResource Ink}" CaretBrush="{StaticResource Accent}" Padding="10,9" AutomationProperties.Name="Websites"/></Border>
+      <TextBlock x:Name="Problem" Foreground="#FB923C" FontSize="12" Margin="0,6,0,0" TextWrapping="Wrap" Visibility="Collapsed"/>
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,24,0,0">
+        <Button Content="Cancel" IsCancel="True" Click="OnCancel"/><Button Content="Save" Style="{StaticResource Primary}" Margin="10,0,0,0" MinWidth="90" Click="OnSave"/>
+      </StackPanel>
+    </StackPanel>
+  </Border>
+</Window>

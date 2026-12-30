@@ -12,8 +12,6 @@ import { api, getApiBase } from './api/client'
 import { AnimatePresence, motion } from 'framer-motion'
 import { SpotifyPlayer } from './components/Spotify/SpotifyPlayer'
 import { HologramMapOverlay } from './components/Map/HologramMapOverlay'
-import { TrainView } from './components/Train/TrainView'
-import { ExtractTrainView } from './components/ExtractTrain/ExtractTrainView'
 import { SleepView } from './components/Sleep/SleepView'
 import { MomentumView } from './components/Momentum/MomentumView'
 import { AwayScreen } from './components/Layout/AwayScreen'
@@ -191,8 +189,6 @@ export default function App() {
     activities: ActivitiesView,
     agent: AgentView,
     sleep: SleepView,
-    train: TrainView,
-    extract: ExtractTrainView,
   }
   const View = views[activeView as keyof typeof views] ?? views.chat
 

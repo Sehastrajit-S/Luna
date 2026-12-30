@@ -219,7 +219,7 @@ GET    /api/admin/llm/providers         All configured providers`}</code></pre>
         <h2 id="channels">Messaging channels</h2>
         <p>
           Luna can receive messages via Telegram, Discord, Slack, and a generic HTTP webhook.
-          GitHub event notifications are covered in the <a href="#github" style={{color:'#7c3aed'}}>GitHub</a> section below.
+          GitHub event notifications are covered in the <a href="#github">GitHub</a> section below.
           Each channel maintains isolated per-user conversation history.
           Desktop features (voice, Spotify, maps) are automatically stripped from channel replies.
         </p>
@@ -353,7 +353,7 @@ Events:        push, pull_request, issues, issue_comment, release`}</code></pre>
       {/* ── Spotify ── */}
       <section>
         <h2 id="spotify">Spotify (personal variant only)</h2>
-        <p>Create a Spotify Developer app at <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener noreferrer" style={{ color: '#7c3aed' }}>developer.spotify.com</a> and
+        <p>Create a Spotify Developer app at <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener noreferrer">developer.spotify.com</a> and
         add <code>http://localhost:8899/api/spotify/callback</code> as a redirect URI.</p>
         <CodeFile label=".env">
           <pre><code>{`spotify_client_id=your_client_id

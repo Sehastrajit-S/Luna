@@ -50,8 +50,8 @@ download() {
 }
 
 # URL of the newest release's file whose name matches an extended regex.
-# Asks the GitHub API rather than guessing the name, so it works with
-# versioned (Luna-0.2.1-macos-arm64.dmg) and fixed (Luna-macos-arm64.dmg) names.
+# Asks the GitHub API rather than guessing the name, so it also works with releases up to
+# 0.4.0, which had one Mac file per chip (Luna-macos-arm64.dmg).
 asset_url() {
   api="https://api.github.com/repos/${REPO}/releases/latest"
   if command -v curl >/dev/null 2>&1; then json="$(curl -fsSL -H 'User-Agent: luna-installer' "$api")" || json=""
@@ -68,7 +68,7 @@ install_app() {
   case "$os" in
     Darwin)
       case "$arch" in arm64) march="arm64" ;; *) march="x64" ;; esac
-      url="$(asset_url "Luna-([0-9.]+-)?macos-${march}\.dmg")"
+      url="$(asset_url "Luna-([0-9.]+-)?macos(-${march})?\.dmg")"
       file="${url##*/}"
       tmp="$(mktemp -d)"
       say "Downloading ${file}"
@@ -85,8 +85,7 @@ install_app() {
       ;;
     Linux)
       case "$arch" in
-        x86_64|amd64) larch="(x64|x86_64)" ;;
-        aarch64|arm64) larch="arm64" ;;
+        x86_64|amd64) larch="x86_64" ;;
         *) fail "no desktop build for ${arch}; use --docker" ;;
       esac
       dest="${HOME}/.local/bin"
@@ -95,28 +94,20 @@ install_app() {
       say "Downloading ${url##*/}"
       download "$url" "${dest}/luna.AppImage"
       chmod +x "${dest}/luna.AppImage"
-      # Extract instead of mounting through FUSE: first launch must not require
-      # an extra system package or a follow-up sudo command.
-      base="${HOME}/.local/share/luna"
-      release="${base}/${url##*/}"
-      mkdir -p "$release"
-      say "Preparing the desktop app"
-      (cd "$release" && "${dest}/luna.AppImage" --appimage-extract >/dev/null)
-      app="${release}/squashfs-root/AppRun"
-      [ -x "$app" ] || fail "the downloaded app could not be prepared. Try the installer again."
       apps="${HOME}/.local/share/applications"
       mkdir -p "$apps"
       cat > "${apps}/luna.desktop" <<DESKTOP
 [Desktop Entry]
 Name=Luna
 Comment=Open-source, self-hosted AI assistant
-Exec="${app}"
+Exec=${dest}/luna.AppImage
 Terminal=false
 Type=Application
 Categories=Utility;
 DESKTOP
-      say "Installed. Opening Luna (also available in your app menu)..."
-      nohup "$app" >"${base}/desktop.log" 2>&1 </dev/null &
+      say "Installed to ${dest}/luna.AppImage (also in your app menu)"
+      echo "    Run it with: ${dest}/luna.AppImage"
+      echo "    If it won't start, install FUSE: sudo apt install libfuse2   (Ubuntu/Debian)"
       ;;
     *) fail "unsupported OS: ${os}. On Windows, run in PowerShell: irm https://www.luna-ai-engine.com/install.ps1 | iex" ;;
   esac

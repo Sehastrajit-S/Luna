@@ -2,59 +2,51 @@
 
 document.currentScript.insertAdjacentHTML('beforebegin', `
 <div id="view-budget" class="view is-hidden">
-  <div class="budget">
-    <div class="app-page-header">
-      <div class="dashboard-header">
-        <p class="eyebrow">APPS</p>
-        <h1>Budget</h1>
-        <p class="sub">Where your money went this month, and what’s left.</p>
-      </div>
-      <div class="bud-month" role="group" aria-label="Month">
-        <button class="bud-month-btn" id="bud-prev" type="button" aria-label="Previous month">‹</button>
-        <span class="bud-month-label" id="bud-month-label"></span>
-        <button class="bud-month-btn" id="bud-next" type="button" aria-label="Next month">›</button>
-      </div>
-    </div>
-
-    <section class="bud-hero" id="bud-hero" aria-live="polite"></section>
-
-    <div class="bud-actions">
-      <button class="app-form-action is-primary" id="bud-add-expense" type="button">＋ Expense</button>
-      <button class="app-form-action" id="bud-add-income" type="button">＋ Income</button>
-      <div class="app-form-action bud-receipt" id="bud-receipt-btn">
-        <span>Scan receipt</span>
-        <input class="bud-receipt-file" id="bud-receipt" type="file" accept="image/*" capture="environment" aria-label="Scan a receipt" />
-      </div>
-      <button class="app-form-action" id="bud-ask" type="button">Ask Luna</button>
-      <button class="app-form-action" id="bud-export" type="button">Export CSV</button>
-    </div>
-    <p class="app-form-status" id="bud-status" role="status" hidden></p>
-
-    <div class="bud-grid">
-      <section class="bud-card">
-        <div class="bud-card-head">
-          <h2>Categories</h2>
-          <button class="app-form-link" id="bud-add-category" type="button">＋ Category</button>
-        </div>
-        <ul class="bud-cats" id="bud-cats"></ul>
+  <main class="fx-app budget" id="bud-app">
+    <header class="fx-header"><h1>Budget</h1></header>
+    <div class="fx-tabs" role="group" aria-label="Budget views"></div>
+    <div class="fx-content">
+      <p class="fx-note bud-status" id="bud-status" role="status" hidden></p>
+      <section class="fx-screen" data-screen="overview" aria-label="Overview">
+        <section class="fx-card">
+          <div class="fx-bar">
+            <div class="bud-month" role="group" aria-label="Month">
+              <button class="fx-round" id="bud-prev" type="button" aria-label="Previous month">‹</button>
+              <span class="bud-month-label" id="bud-month-label"></span>
+              <button class="fx-round" id="bud-next" type="button" aria-label="Next month">›</button>
+            </div>
+            <button class="fx-round" id="bud-add-expense" type="button" aria-label="Add expense" title="Add expense">+</button>
+          </div>
+          <div id="bud-hero" aria-live="polite"></div>
+        </section>
+        <section class="fx-card">
+          <div class="bud-stats" id="bud-stats"></div>
+          <p class="fx-label"><span>Last 6 months</span><span class="bud-legend"><i class="is-spent"></i>Spent <i class="is-income"></i>Income</span></p>
+          <div class="bud-trend" id="bud-trend"></div>
+          <div class="fx-actions">
+            <button class="fx-pill" id="bud-add-income" type="button">Add income</button>
+            <label class="fx-pill bud-receipt">Scan receipt<input class="bud-receipt-file" id="bud-receipt" type="file" accept="image/*" capture="environment" aria-label="Scan a receipt" /></label>
+            <button class="fx-pill" id="bud-ask" type="button">Ask Luna</button>
+            <button class="fx-pill" id="bud-export" type="button">Export CSV</button>
+          </div>
+        </section>
       </section>
-      <section class="bud-card">
-        <div class="bud-card-head"><h2>Last 6 months</h2><span class="bud-legend"><i class="is-spent"></i>Spent <i class="is-income"></i>Income</span></div>
-        <div class="bud-trend" id="bud-trend"></div>
+      <section class="fx-screen is-wide" data-screen="categories" aria-label="Categories" hidden>
+        <section class="fx-card">
+          <div class="fx-bar"><h2 class="fx-title">Categories</h2><button class="fx-round" id="bud-add-category" type="button" aria-label="New category" title="New category">+</button></div>
+          <ul class="fx-rows bud-cats" id="bud-cats"></ul>
+        </section>
+      </section>
+      <section class="fx-screen is-wide" data-screen="activity" aria-label="Activity" hidden>
+        <section class="fx-card">
+          <div class="fx-bar"><h2 class="fx-title">Activity</h2><button class="fx-round" id="bud-add-entry" type="button" aria-label="Add expense" title="Add expense">+</button></div>
+          <input class="bud-search" type="search" id="bud-search" placeholder="Search" aria-label="Search transactions" autocomplete="off" />
+          <div id="bud-txns"></div>
+        </section>
       </section>
     </div>
-
-    <section class="bud-card bud-txns-card">
-      <div class="bud-card-head">
-        <h2>Transactions</h2>
-        <label class="search-box bud-search">
-          <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2" fill="none"/><path d="M21 21l-4.3-4.3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-          <input type="search" id="bud-search" placeholder="Search…" autocomplete="off" />
-        </label>
-      </div>
-      <div id="bud-txns"></div>
-    </section>
-  </div>
+    <nav class="fx-nav" aria-label="Budget screens"></nav>
+  </main>
 
   <div class="meeting-sheet app-form-sheet" id="bud-sheet" hidden>
     <form class="meeting-sheet-card app-form-sheet-card" id="bud-form" role="dialog" aria-modal="true" aria-labelledby="bud-form-title" novalidate>

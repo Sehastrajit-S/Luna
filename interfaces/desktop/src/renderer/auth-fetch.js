@@ -50,6 +50,15 @@
     return token
   }
 
+  async function isTokenRejection(response) {
+    try {
+      const body = await response.clone().json()
+      return body?.code === 'remote_token_required'
+    } catch {
+      return false
+    }
+  }
+
   window.fetch = async function lunaFetch(input, init) {
     const url = typeof input === 'string' || input instanceof URL ? String(input) : input?.url
     if (!url || !isApiRequest(url)) return nativeFetch(input, init)
@@ -58,6 +67,9 @@
     if (response.status !== 401 || !host.requestLocalToken) return response
     // Bodies that are streams can't be re-sent; leave those to the caller.
     if (init?.body instanceof ReadableStream) return response
+    // Only Luna's own access check means "no token" (server/core/access.py). Other 401s,
+    // e.g. an expired Google sign-in on /api/tasks/google, are the caller's to show.
+    if (!(await isTokenRejection(response))) return response
     const fresh = await askForToken()
     return fresh ? nativeFetch(input, withToken(input, init, fresh)) : response
   }

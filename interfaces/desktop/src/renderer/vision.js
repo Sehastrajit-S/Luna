@@ -78,7 +78,7 @@
   const stripWake = text => text.replace(WAKE_LEAD, '').replace(WAKE_TAIL, '').trim() || text
   // On a call (scripts/pc_activity_reporter.py on the PC sees a call window or another app holding the mic):
   // Luna only listens for its name — everything else said on the call is ignored and nothing of it is kept — it
-  // never speaks up on its own, and sound recording for the dataset stops until the call ends.
+  // never speaks up on its own.
   const CALL_CHECK_MS = 3000
   let onCall = false, callTimer = 0
   const flipBtn = $('vi-flip')
@@ -200,7 +200,6 @@
   }
   document.addEventListener('visibilitychange', cameraAgain)
   // The snapshot sound copies the voice microphone on an iPad: a new microphone needs a new copy.
-  document.addEventListener('luna:mic-reopened', () => { if (soundRec && ONE_MIC) { stopSound(); startSound() } })
 
   function grabFrame(maxSide, quality) {
     if (!video.videoWidth) return Promise.resolve(null)
@@ -734,7 +733,6 @@
       drawPose()
       renderFaces()
       watchBody(now)
-      if (recording) sampleTrack(now)
     }
     poseRaf = requestAnimationFrame(step)
   }
@@ -765,248 +763,6 @@
     return darkCanvas
   }
   function darkBoost() { return Math.min(8, Math.max(2, 90 / Math.max(darkLevel, 4))) }
-
-  // ── Training-data recording: a snapshot every ~10 s while a session runs on the server ──
-  // Between snapshots the page keeps a 5-per-second track of the body (33 points), both hands (21 points each)
-  // and where the head is facing; each snapshot sends a full-quality frame plus that track and what's tracked
-  // now. The server adds a structured description, a depth map and its own context (dataset_recorder.py).
-  const RECORD_CHECK_MS = 15000, TRACK_SAMPLE_MS = 200
-  let recording = null, recordTimer = 0, recordCheckTimer = 0, lastSampleAt = 0, track = [], recordBusy = false
-  let handLandmarker = null, handLoading = null
-  const recBadge = document.createElement('div')
-  recBadge.className = 'vi-rec'
-  recBadge.hidden = true
-  root.appendChild(recBadge)
-
-  function loadHands() {
-    handLoading ??= (async () => {
-      const { FilesetResolver, HandLandmarker } = await import(`${POSE_ASSETS}/vision_bundle.mjs`)
-      const fileset = await FilesetResolver.forVisionTasks(`${POSE_ASSETS}/wasm`)
-      const options = delegate => ({
-        baseOptions: { modelAssetPath: `${POSE_ASSETS}/hand_landmarker.task`, delegate },
-        runningMode: 'VIDEO', numHands: 2, minHandDetectionConfidence: 0.5, minTrackingConfidence: 0.5,
-      })
-      try { handLandmarker = await HandLandmarker.createFromOptions(fileset, options('GPU')) }
-      catch { handLandmarker = await HandLandmarker.createFromOptions(fileset, options('CPU')) }
-      return handLandmarker
-    })().catch(error => { handLoading = null; console.warn('Hand tracking unavailable', error); return null })
-    return handLoading
-  }
-
-  // Where the head faces, from the face points of the pose: yaw -1 (turned to the image's left) … 1 (right),
-  // pitch: negative = looking up. "away" when the ears show but the face doesn't.
-  function headDirection(b) {
-    if (!b) return null
-    const v = i => (b[i]?.visibility ?? 0) >= 0.5
-    const nose = b[0], le = b[7], re = b[8], ley = b[2], rey = b[5]
-    if (!v(0) && (v(7) || v(8))) return { facing: 'away' }
-    if (!v(0) || !v(7) || !v(8)) return null
-    const span = Math.abs(re.x - le.x) || 1e-3
-    const yaw = Math.max(-1, Math.min(1, (nose.x - (le.x + re.x) / 2) / (span / 2)))
-    const eyesY = ((ley?.y ?? nose.y) + (rey?.y ?? nose.y)) / 2
-    const pitch = Math.max(-1, Math.min(1, ((nose.y - eyesY) / span - 0.35) * 2))
-    return { yaw: +yaw.toFixed(2), pitch: +pitch.toFixed(2), facing: Math.abs(yaw) < 0.35 ? 'camera' : yaw < 0 ? 'left' : 'right' }
-  }
-
-  const r3 = v => Math.round(v * 1000) / 1000
-  function sampleTrack(now) {
-    if (now - lastSampleAt < TRACK_SAMPLE_MS) return
-    lastSampleAt = now
-    let hands = []
-    if (handLandmarker) {
-      try {
-        const res = handLandmarker.detectForVideo(poseSource(), now)
-        const sides = res.handednesses || res.handedness || []
-        hands = (res.landmarks || []).map((pts, i) => ({
-          side: sides[i]?.[0]?.categoryName || '',
-          score: +(sides[i]?.[0]?.score ?? 0).toFixed(2),
-          pts: pts.map(p => [r3(p.x), r3(p.y), r3(p.z)]),
-        }))
-      } catch { hands = [] }
-    }
-    const b = bodies[0]
-    track.push({ t: Date.now(), body: b ? b.map(p => [r3(p.x), r3(p.y), r3(p.z ?? 0), +(p.visibility ?? 0).toFixed(2)]) : null,
-                 hands, head: headDirection(b) })
-    if (track.length > 100) track.shift()
-  }
-
-  // Sound for the dataset: its own microphone stream (so it records while voice mode is muted), one clip per
-  // snapshot, plus how loud it was. Never during a call: the recorder stops and the mic is released.
-  let soundStream = null, soundRec = null, soundParts = [], soundLevels = [], soundTimer = 0, soundCtx = null
-
-  // iPhones and iPads run one microphone at a time: a second one silences the first, and Luna would stop hearing.
-  const ONE_MIC = /iPad|iPhone|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1)
-
-  async function startSound() {
-    if (soundRec || onCall || !recording) return
-    try {
-      if (ONE_MIC) {
-        const track = window.lunaVoice?.stream?.()?.getAudioTracks()[0]?.clone()
-        if (!track) return                 // the voice engine isn't listening yet: the next check tries again
-        track.enabled = true
-        soundStream = new MediaStream([track])
-      } else {
-        soundStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: false } })
-      }
-    } catch (error) {
-      console.warn('Dataset sound unavailable', error)
-      return
-    }
-    if (onCall || !recording) return stopSound()
-    soundCtx = new AudioContext()
-    const analyser = soundCtx.createAnalyser()
-    analyser.fftSize = 1024
-    soundCtx.createMediaStreamSource(soundStream).connect(analyser)
-    const buf = new Float32Array(analyser.fftSize)
-    soundTimer = setInterval(() => {
-      analyser.getFloatTimeDomainData(buf)
-      let sum = 0
-      for (const v of buf) sum += v * v
-      soundLevels.push(Math.sqrt(sum / buf.length))
-    }, 250)
-    newSoundClip()
-  }
-
-  function newSoundClip() {
-    soundParts = []
-    soundLevels = []
-    soundRec = new MediaRecorder(soundStream, MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? { mimeType: 'audio/webm;codecs=opus' } : undefined)
-    soundRec.ondataavailable = e => { if (e.data.size) soundParts.push(e.data) }
-    soundRec.start()
-  }
-
-  // The clip since the last snapshot, and start the next one.
-  function takeSoundClip() {
-    if (!soundRec || soundRec.state !== 'recording') return Promise.resolve(null)
-    const rec = soundRec, parts = soundParts, levels = soundLevels
-    return new Promise(resolve => {
-      rec.onstop = () => {
-        const level = levels.length ? { mean: +(levels.reduce((a, b) => a + b, 0) / levels.length).toFixed(4),
-                                        peak: +Math.max(...levels).toFixed(4) } : null
-        resolve(parts.length ? { blob: new Blob(parts, { type: rec.mimeType || 'audio/webm' }), level } : null)
-      }
-      rec.stop()
-      if (!onCall && recording && soundStream) newSoundClip()
-    })
-  }
-
-  function stopSound() {
-    clearInterval(soundTimer)
-    if (soundRec && soundRec.state !== 'inactive') { soundRec.onstop = null; soundRec.stop() }   // dropped, not sent
-    soundRec = null
-    soundParts = []
-    soundStream?.getTracks().forEach(t => t.stop())
-    soundStream = null
-    soundCtx?.close().catch(() => {})
-    soundCtx = null
-  }
-
-  // Video for the dataset: what happened since the last snapshot, as a short clip (actions, not just a still).
-  // Video only (sound has its own recorder above); ~1 Mbit/s, so a 10 s clip is about 1 MB.
-  let clipRec = null, clipParts = [], clipStart = 0
-  const CLIP_TYPE = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].find(t => MediaRecorder.isTypeSupported(t))
-
-  function newVideoClip() {
-    const stream = video.srcObject
-    const track = stream?.getVideoTracks?.()[0]
-    if (!recording || !track || track.readyState !== 'live') { clipRec = null; return }
-    clipParts = []
-    clipStart = performance.now()
-    try {
-      clipRec = new MediaRecorder(new MediaStream([track]), { mimeType: CLIP_TYPE, videoBitsPerSecond: 1_000_000 })
-      clipRec.ondataavailable = e => { if (e.data.size) clipParts.push(e.data) }
-      clipRec.start()
-    } catch (error) {
-      console.warn('Dataset video unavailable', error)
-      clipRec = null
-    }
-  }
-
-  // The clip since the last snapshot, and start the next one.
-  function takeVideoClip() {
-    if (!clipRec || clipRec.state !== 'recording') { newVideoClip(); return Promise.resolve(null) }
-    const rec = clipRec, parts = clipParts, seconds = (performance.now() - clipStart) / 1000
-    return new Promise(resolve => {
-      rec.onstop = () => resolve(parts.length ? { blob: new Blob(parts, { type: rec.mimeType || 'video/webm' }), seconds: +seconds.toFixed(1) } : null)
-      rec.stop()
-      newVideoClip()
-    })
-  }
-
-  function stopVideoClips() {
-    if (clipRec && clipRec.state !== 'inactive') { clipRec.onstop = null; clipRec.stop() }
-    clipRec = null
-    clipParts = []
-  }
-
-  async function recordSnapshot() {
-    // Not skipped when the page is hidden (Chrome calls a fully covered window hidden): the frame is still worth
-    // keeping, even though the body/hand track pauses until the window shows again.
-    if (!recording || recordBusy || !camera || !video.videoWidth) return
-    recordBusy = true
-    try {
-      const blob = await grabFrame(1920, 0.9)
-      if (!blob) return
-      const [sound, clip] = await Promise.all([onCall ? null : takeSoundClip(), takeVideoClip()])
-      const meta = {
-        t: new Date().toISOString(), track, dark: isDark(), dark_level: darkLevel, phase, camera_moved_at: cameraMovedAt || null,
-        posture: bodyState?.state || '', seat: bodyState?.seat || null, bed_motion: bedMotion,
-        objects: shownObjects().map(o => ({ id: o.id, label: o.label, box: o.box.map(r3), occluded: Boolean(o.occluded),
-                                            held: Boolean(trackers.get(o.id)?.held) })),
-        faces: faces.map(f => ({ label: f.label, name: f.name || null, box: f.box?.map(r3), similarity: f.similarity })),
-        video: { width: video.videoWidth, height: video.videoHeight },
-        on_call: onCall, audio_level: sound?.level || null, clip_seconds: clip?.seconds || null,
-      }
-      track = []
-      const form = new FormData()
-      form.append('frame', blob, 'frame.jpg')
-      form.append('meta', JSON.stringify(meta))
-      if (sound?.blob && !onCall) form.append('audio', sound.blob, 'sound.webm')
-      if (clip?.blob) form.append('clip', clip.blob, 'clip.webm')
-      const res = await fetch(`${API}/api/vision/dataset/snapshot`, { method: 'POST', body: form })
-      const data = await res.json().catch(() => null)
-      if (res.status === 409) return setRecording(null)
-      if (data?.active) showRec(data)
-    } catch (error) {
-      console.warn('Dataset snapshot failed', error)
-    } finally {
-      recordBusy = false
-    }
-  }
-
-  function showRec(s) {
-    recBadge.hidden = false
-    const mic = (clipRec ? ' · video' : '') + (onCall ? ' · sound paused (call)' : soundRec ? ' · sound' : '')
-    recBadge.textContent = `REC · ${s.snapshots}${mic} · ${Math.ceil(s.minutes_left)} min left`
-  }
-
-  function setRecording(s) {
-    const was = Boolean(recording)
-    recording = s?.active ? s : null
-    clearInterval(recordTimer)
-    if (recording) {
-      loadHands()
-      showRec(recording)
-      recordTimer = setInterval(recordSnapshot, (recording.every_seconds || 10) * 1000)
-      if (!was) { track = []; showActivity('Recording training data', 4000); newVideoClip() }
-      startSound()
-    } else {
-      stopSound()
-      stopVideoClips()
-      recBadge.hidden = true
-      track = []
-      if (was) showActivity('Recording finished', 4000)
-    }
-  }
-
-  async function checkRecording() {
-    if (!open) return
-    try {
-      setRecording(await fetch(`${API}/api/vision/dataset`).then(r => r.json()))
-    } catch {
-      // next check
-    }
-  }
 
   function stopPose() {
     cancelAnimationFrame(poseRaf)
@@ -1324,7 +1080,6 @@
     onCall = on
     if (on) { speaking?.pause(); speaking = null }
     root.classList.toggle('is-on-call', on)
-    if (on) stopSound(); else if (recording) startSound()
     statusEl.textContent = callStatus()
     showActivity(on ? 'On a call — say “Luna” if you need me' : 'Call ended', 5000)
   }
@@ -1490,9 +1245,6 @@
       clearInterval(cameraTimer)
       cameraMotion?.reset()
       cameraTimer = setInterval(cameraLook, CAMERA_LOOK_MS)
-      clearInterval(recordCheckTimer)
-      checkRecording()
-      recordCheckTimer = setInterval(checkRecording, RECORD_CHECK_MS)
       clearInterval(callTimer)
       checkCall()
       callTimer = setInterval(checkCall, CALL_CHECK_MS)
@@ -1549,7 +1301,6 @@
       onExit: () => closeVision(true),
     })
     if (started && sessionStorage.getItem(MUTED)) setMuted(true)
-    if (started && recording) startSound()
     if (!started && open) {
       statusEl.textContent = 'Couldn’t start the microphone. Allow microphone access and try again.'
       root.dataset.phase = 'error'
@@ -1565,11 +1316,9 @@
     clearTimeout(faceTimer)
     clearTimeout(awareTimer)
     clearInterval(cameraTimer)
-    clearInterval(recordCheckTimer)
     clearInterval(callTimer)
     onCall = false
     root.classList.remove('is-on-call')
-    setRecording(null)
     cancelAnimationFrame(trackRaf)
     trackers.clear()
     clearInterval(clockTimer)
@@ -1705,9 +1454,8 @@
     objects: shownObjects().map(o => ({ id: o.id, label: o.label, box: o.box, occluded: Boolean(o.occluded), confidence: o.confidence,
       tracker: trackers.get(o.id) ? (trackers.get(o.id).held ? 'in hand' : +trackers.get(o.id).score.toFixed(2)) : null })),
     trackers: trackers.size,
-    verifying, lastVerified, cameraMovedAt, recording, onCall, wakeWord: wakeOn(), soundOn: Boolean(soundRec),
-    bedMotion, bedBox, handsOn: Boolean(handLandmarker),
-    lastTrackSample: track[track.length - 1] || null,
+    verifying, lastVerified, cameraMovedAt, onCall, wakeWord: wakeOn(),
+    bedMotion, bedBox,
     bodyState: bodyState?.state || '',
     leavingSaidAt,
   })

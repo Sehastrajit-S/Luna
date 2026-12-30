@@ -85,6 +85,15 @@ class Span:
         )
 
 
+def _export(s: "Span") -> None:
+    """Also send the span to Langfuse when it's set up (services/diagnostics/langfuse_export.py)."""
+    try:
+        from server.services.diagnostics import langfuse_export
+        langfuse_export.export(s)
+    except Exception:
+        pass  # telemetry must never break the app
+
+
 # ── Tracer ────────────────────────────────────────────────────────────────────
 
 class Tracer:
@@ -124,6 +133,7 @@ class Tracer:
             raise
         finally:
             s.finish()
+            _export(s)
             self._buffer.append(s)
             if len(self._buffer) >= self._FLUSH_EVERY:
                 await self.flush()
@@ -139,6 +149,7 @@ class Tracer:
                 s.status = "error"
                 s._attrs["error"] = f"{type(error).__name__}: {error}"[:200]
             s.finish()
+            _export(s)
             self._buffer.append(s)
             if self._session_factory is None:
                 # Not initialised (tests, scripts): keep only the newest spans instead of growing forever.

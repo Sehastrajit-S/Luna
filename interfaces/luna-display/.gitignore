@@ -1,0 +1,5 @@
+.pio/
+build/
+xcuserdata/
+Local.xcconfig
+xcuserdata/

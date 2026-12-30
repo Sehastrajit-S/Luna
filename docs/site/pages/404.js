@@ -11,7 +11,7 @@ export default function NotFound() {
         <h2>404 — Page missing</h2>
         <p>We could not find that page. Use the navigation to return to the main docs sections.</p>
         <p>
-          <Link href="/" className="button">
+          <Link href="/" className="docs-inline-button">
             Back to Home
           </Link>
         </p>

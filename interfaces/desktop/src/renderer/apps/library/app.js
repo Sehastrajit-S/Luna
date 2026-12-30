@@ -19,6 +19,27 @@ window.lunaApps.registerSheet({ id: 'library', name: 'Library', listed: false },
   let libRefHits = [], libRef = ''          // reference results; a collection the search is limited to
   let libEditing = false                    // the open memory is being corrected
   let libQuery = '', libHits = [], libMark = '', libMode = 'search', libBusy = '', libMoving = false
+  // Sky (the constellation) or Timeline (the same knowledge laid out in time, a branch per shelf and kind of memory).
+  let libTime = localStorage.getItem('luna_kb_view') === 'timeline'
+  const viewSwitch = document.createElement('div')
+  viewSwitch.className = 'lb-switch'
+  viewSwitch.setAttribute('role', 'group')
+  viewSwitch.setAttribute('aria-label', 'Knowledge base view')
+  viewSwitch.innerHTML = `<button type="button" data-v="sky"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="2.4"/><circle cx="5.5" cy="6" r="1.8"/><circle cx="18.5" cy="7" r="1.8"/><circle cx="6.5" cy="18.5" r="1.8"/><circle cx="17.5" cy="18" r="1.8"/><path d="M7 7.4l3 2.7M16.8 8.1l-2.6 2.2M7.8 17l2.5-3M16 16.6l-2.2-2.7"/></svg><span>Sky</span></button><button type="button" data-v="timeline"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h18"/><path d="M5 12c2.5 0 2.5-6 5-6h10"/><path d="M8 12c2.5 0 2.5 6 5 6h7"/><circle cx="15" cy="6" r="1.3" fill="currentColor"/><circle cx="18" cy="12" r="1.3" fill="currentColor"/><circle cx="16.5" cy="18" r="1.3" fill="currentColor"/></svg><span>Timeline</span></button>`
+  const syncSwitch = () => viewSwitch.querySelectorAll('button').forEach(b => {
+    const on = (b.dataset.v === 'timeline') === libTime
+    b.classList.toggle('is-on', on)
+    b.setAttribute('aria-pressed', String(on))
+  })
+  viewSwitch.addEventListener('click', e => {
+    const b = e.target.closest('button')
+    if (!b || (b.dataset.v === 'timeline') === libTime) return
+    libTime = b.dataset.v === 'timeline'
+    localStorage.setItem('luna_kb_view', libTime ? 'timeline' : 'sky')
+    syncSwitch()
+    drawLibraryView(false)
+  })
+  syncSwitch()
   const KIND_ICON = { journal: 'calendar', note: 'note', web: 'globe', text: 'pen' }
   const kindIcon = k => KIND_ICON[k] || 'file'
   const KIND_NAME = { pdf: 'PDF', docx: 'Word', pptx: 'Slides', spreadsheet: 'Spreadsheet', csv: 'CSV', image: 'Image', web: 'Web page', note: 'Note', text: 'Text', journal: 'Journal entry' }
@@ -71,11 +92,12 @@ window.lunaApps.registerSheet({ id: 'library', name: 'Library', listed: false },
     libMoving = false
     setLibMode('search')
     galaxy.highlight([])
+    timeline.highlight([])
   }
   function libBack() {
     if (!libMenu.hidden) { libMenu.hidden = true; return true }
     if (libView) { libView = null; libDoc = null; libMoving = false; invalidateThread(); drawLibraryView(true); return true }
-    if (libQuery) { libQuery = ''; libHits = []; libRefHits = []; galaxy.highlight([]); invalidateThread(); drawLibraryView(true); return true }
+    if (libQuery) { libQuery = ''; libHits = []; libRefHits = []; galaxy.highlight([]); timeline.highlight([]); invalidateThread(); drawLibraryView(true); return true }
     if (libShelf || libRef) { libShelf = ''; libRef = ''; setLibMode('search'); invalidateThread(); refreshApp(); return true }
     if (libMode !== 'search') { setLibMode('search'); return true }
     return false
@@ -89,6 +111,7 @@ window.lunaApps.registerSheet({ id: 'library', name: 'Library', listed: false },
     if (first || !g || g.documents !== over.stats.documents || g.waiting !== over.stats.waiting || g.passages !== over.stats.passages) {
       libGraph = await kb('/graph')
       galaxy.load(libGraph)
+      timeline.load(libGraph)
     }
     if (libView && libDoc?.id !== libView) {
       const fact = libView.startsWith('fact:') && (libGraph?.facts || []).find(f => `fact:${f.id}` === libView)
@@ -109,9 +132,15 @@ window.lunaApps.registerSheet({ id: 'library', name: 'Library', listed: false },
     sheet.classList.toggle('lb-reading', Boolean(doc))
     sheet.classList.toggle('can-back', Boolean(libView || libQuery || libShelf || libRef))
     sheet.classList.toggle('lb-panel-open', !doc && Boolean(libQuery || libShelf || libBusy || !lib.stats.documents))
-    if (galaxy.el.parentNode !== sheet) sheet.prepend(galaxy.el)
+    const view = libTime ? timeline : galaxy
+    ;(libTime ? galaxy : timeline).el.remove()
+    if (view.el.parentNode !== sheet) sheet.prepend(view.el)
+    sheet.classList.toggle('lb-timeline', libTime)
+    const head = sheet.querySelector('.jx-head')
+    if (head && viewSwitch.parentNode !== head) head.append(viewSwitch)
+    viewSwitch.hidden = Boolean(doc)
     setThread((doc ? libDocHtml(doc) : libHomeHtml()) || '<span hidden></span>', first, 'none')
-    if (!doc) galaxy.start()
+    if (!doc) view.start()
     const hit = first && doc && sheetBody.querySelector('.is-hit')
     if (hit) sheetBody.scrollTop += hit.getBoundingClientRect().top - sheetBody.getBoundingClientRect().top - 230
   }
@@ -309,7 +338,9 @@ window.lunaApps.registerSheet({ id: 'library', name: 'Library', listed: false },
     libBusy = ''
     libHits = r.hits
     libRefHits = rr.hits
-    galaxy.highlight([...new Set(libHits.map(h => h.doc_id)), ...libFactHits(text).map(f => `fact:${f.id}`)])
+    const found = [...new Set(libHits.map(h => h.doc_id)), ...libFactHits(text).map(f => `fact:${f.id}`)]
+    galaxy.highlight(found)
+    timeline.highlight(found)
     invalidateThread()
     drawLibraryView(true)
   }
@@ -324,7 +355,7 @@ window.lunaApps.registerSheet({ id: 'library', name: 'Library', listed: false },
         : docs[0]?.duplicate ? `Already in your library: ${docs[0].title}` : `Saved ${docs.length > 1 ? `${docs.length} documents` : docs[0].title}`, 6000)
       libBusy = ''
       await refreshApp()
-      if (docs.length && !docs[0].duplicate) galaxy.highlight(docs.map(x => x.id))
+      if (docs.length && !docs[0].duplicate) { galaxy.highlight(docs.map(x => x.id)); timeline.highlight(docs.map(x => x.id)) }
     } catch (err) {
       libBusy = ''
       drawLibraryView(false)
@@ -812,6 +843,350 @@ window.lunaApps.registerSheet({ id: 'library', name: 'Library', listed: false },
     return { el, load, start, highlight, focusShelf }
   })()
 
+  // The timeline: the same knowledge laid out in time. One trunk; a branch forks off it for each shelf
+  // (documents, above) and each kind of memory (below), at the moment its first item arrived. Faint
+  // threads join similar documents, and memories learned in the same conversation, across branches.
+  // Drag or scroll to move through time, pinch or Ctrl+scroll to zoom, double-click to see it all.
+  const timeline = (() => {
+    const el = document.createElement('div')
+    el.className = 'lb-sky lb-time'
+    el.innerHTML = '<canvas></canvas>'
+    const cv = el.querySelector('canvas')
+    const ctx = cv.getContext('2d')
+    const DAY = 86400
+    const MONO = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace'
+    let W = 0, H = 0, dpr = 1, raf = 0, born = 0, dirty = true
+    let branches = [], items = [], links = [], t0 = 0, t1 = 1, view = null
+    let lit = new Set(), hover = null, drag = null
+    const pointers = new Map()
+
+    function load(g) {
+      const now = Date.now() / 1000
+      const shelfNames = Object.fromEntries((g.shelves || []).map(s => [s.id, s.name]))
+      const docs = (g.nodes || []).filter(d => d.created || d.updated).map(d => ({
+        id: d.id, title: d.title, t: d.created || d.updated, lane: `s:${d.shelf_id}`, fact: false,
+        weight: d.passages || 1, dim: !d.embedded }))
+      const facts = (g.facts || []).filter(f => f.learned || f.updated).map(f => ({
+        id: `fact:${f.id}`, title: youify(f.content), t: f.learned || f.updated, lane: `f:${f.category}`, fact: true,
+        waiting: Boolean(f.waiting), conv: f.conversation }))
+      const by = new Map()
+      for (const it of [...docs, ...facts]) { if (!by.has(it.lane)) by.set(it.lane, []); by.get(it.lane).push(it) }
+      const make = ([key, list]) => {
+        list.sort((a, b) => a.t - b.t)
+        const fact = key.startsWith('f:'), id = key.slice(2)
+        return { key, fact, items: list, start: list[0].t, name: fact ? FACT_KIND[id] || id : shelfNames[id] || id }
+      }
+      const up = [...by].filter(([k]) => k.startsWith('s:')).map(make).sort((a, b) => a.start - b.start)
+      const down = [...by].filter(([k]) => k.startsWith('f:')).map(make).sort((a, b) => a.start - b.start)
+      up.forEach((b, i) => { b.side = -1; b.rank = i + 1 })
+      down.forEach((b, i) => { b.side = 1; b.rank = i + 1 })
+      branches = [...up, ...down]
+      items = branches.flatMap(b => b.items.map(it => Object.assign(it, { branch: b })))
+      const at = Object.fromEntries(items.map(it => [it.id, it]))
+      links = (g.edges || []).map(e => [at[e.a], at[e.b], false]).filter(([a, b]) => a && b)
+      const conv = new Map()
+      facts.forEach(f => { if (f.conv) { if (!conv.has(f.conv)) conv.set(f.conv, []); conv.get(f.conv).push(f) } })
+      conv.forEach(list => { list.sort((a, b) => a.t - b.t); for (let i = 1; i < list.length; i++) links.push([list[i - 1], list[i], true]) })
+      t0 = items.length ? Math.min(...items.map(i => i.t)) : now - 30 * DAY
+      t1 = now
+      if (!view) fit()
+      born = performance.now()
+      dirty = true
+    }
+    // Opens on where most of it is (a lone early item doesn't squash the rest against the right);
+    // double-click shows everything. Room is left past "now" for the newest titles.
+    function fit(all = false) {
+      const ts = items.map(i => i.t).sort((a, b) => a - b)
+      const from = all || ts.length < 8 ? t0 : ts[Math.floor(ts.length * 0.1)]
+      const span = Math.max(t1 - from, DAY)
+      view = { a: from - span * 0.1, b: t1 + span * 0.28 }
+      dirty = true
+    }
+    const X = t => (t - view.a) / (view.b - view.a) * W
+    const T = x => view.a + x / W * (view.b - view.a)
+    let top = 0, bottom = 0, trunkY = 0, gap = 0
+    function layout() {
+      const sheetOpen = sheet.classList.contains('lb-panel-open')
+      top = 104
+      bottom = H - (sheetOpen ? Math.min(H * 0.56, 520) + 40 : 150)
+      if (bottom - top < 120) bottom = top + 120
+      const up = branches.filter(b => b.side < 0).length, down = branches.length - up
+      trunkY = top + (bottom - top) * (up + 0.5) / (up + down + 1)
+      gap = Math.max(14, Math.min(54, (trunkY - top) / (up + 0.5), (bottom - trunkY) / (down + 0.5)))
+    }
+    const laneY = b => trunkY + b.side * b.rank * gap
+    function place() {
+      for (const b of branches) {
+        let lastX = -1e9, k = 0
+        const y = laneY(b)
+        for (const it of b.items) {
+          const x = X(it.t)
+          k = x - lastX < 7 ? Math.min(k + 1, 6) : 0
+          if (!k) lastX = x
+          it.x = x
+          it.y = y + (k ? (k % 2 ? -1 : 1) * Math.ceil(k / 2) * 4.5 : 0)
+        }
+      }
+    }
+    function size() {
+      const w = el.clientWidth, h = el.clientHeight
+      dpr = Math.min(2, window.devicePixelRatio || 1)
+      if (w !== W || h !== H) { W = w; H = h; cv.width = w * dpr; cv.height = h * dpr; dirty = true }
+    }
+    // Calendar ticks: days, weeks or months, as many as fit.
+    function ticks() {
+      const pxPerDay = W / ((view.b - view.a) / DAY), out = []
+      const steps = [1, 2, 7, 14, 30, 91, 182, 365]
+      const step = steps.find(s => s * pxPerDay >= 86) || 730
+      const d = new Date(view.a * 1000)
+      d.setHours(0, 0, 0, 0)
+      if (step >= 30) {
+        const months = step >= 365 ? 12 : Math.round(step / 30)
+        d.setDate(1)
+        d.setMonth(Math.floor(d.getMonth() / months) * months)
+        while (d.getTime() / 1000 < view.b) {
+          const t = d.getTime() / 1000
+          out.push([t, d.getMonth() === 0 || months >= 12 ? String(d.getFullYear()) : d.toLocaleDateString(undefined, { month: 'short' })])
+          d.setMonth(d.getMonth() + months)
+        }
+      } else {
+        if (step === 7 || step === 14) d.setDate(d.getDate() - d.getDay())
+        while (d.getTime() / 1000 < view.b) {
+          out.push([d.getTime() / 1000, d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })])
+          d.setDate(d.getDate() + step)
+        }
+      }
+      return out
+    }
+    function frame(now) {
+      raf = 0
+      if (!el.isConnected || !showing() || !active() || libView || document.hidden) return
+      size()
+      if (!W || !H || !view) { raf = requestAnimationFrame(frame); return }
+      const grow = Math.min(1, (now - born) / 1100)
+      if (dirty || grow < 1 || lit.size || drag) draw(now, grow)
+      raf = requestAnimationFrame(frame)
+    }
+    function draw(now, grow) {
+      dirty = false
+      layout()
+      place()
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+      ctx.clearRect(0, 0, W, H)
+      const ease = 1 - Math.pow(1 - grow, 3)
+      // Time grid and its labels along the bottom.
+      ctx.font = `600 9.5px ${MONO}`
+      ctx.textAlign = 'center'
+      ticks().forEach(([t, label]) => {
+        const x = X(t)
+        ctx.globalAlpha = 0.05
+        ctx.fillStyle = '#fff'
+        ctx.fillRect(Math.round(x), top - 20, 1, bottom - top + 34)
+        ctx.globalAlpha = 0.42
+        ctx.fillStyle = '#c9d2e6'
+        ctx.fillText(label.toUpperCase(), x, bottom + 32)
+      })
+      ctx.textAlign = 'left'
+      ctx.save()
+      ctx.beginPath()
+      ctx.rect(0, 0, W * ease, H)
+      ctx.clip()
+      // The trunk, from the first thing Luna learned to now.
+      const nowX = X(t1)
+      ctx.globalAlpha = 0.55
+      ctx.strokeStyle = '#e8ecf6'
+      ctx.lineWidth = 1.6
+      ctx.beginPath(); ctx.moveTo(X(t0) - 60, trunkY); ctx.lineTo(nowX, trunkY); ctx.stroke()
+      // Branches: fork off the trunk, then run alongside it to now.
+      for (const b of branches) {
+        const y = laneY(b), sx = X(b.start), fx = sx - Math.min(46, gap * 1.6)
+        ctx.globalAlpha = 0.45
+        ctx.strokeStyle = b.fact ? '#ffc98a' : '#9fb6ff'
+        ctx.lineWidth = 1.1
+        ctx.beginPath()
+        ctx.moveTo(fx, trunkY)
+        ctx.bezierCurveTo((fx + sx) / 2, trunkY, (fx + sx) / 2, y, sx, y)
+        ctx.lineTo(nowX, y)
+        ctx.stroke()
+      }
+      // Threads across branches: similar documents (cool), one conversation's memories (warm).
+      ctx.lineWidth = 0.8
+      for (const [a, b, warm] of links) {
+        const on = lit.has(a.id) || lit.has(b.id) || hover === a || hover === b
+        if (a.branch === b.branch && !on) continue
+        if (Math.max(a.x, b.x) < -40 || Math.min(a.x, b.x) > W + 40) continue
+        ctx.globalAlpha = on ? 0.75 : warm ? 0.16 : 0.09
+        ctx.strokeStyle = warm ? '#ffc98a' : '#dfe6ff'
+        const my = (a.y + b.y) / 2
+        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.bezierCurveTo(a.x, my, b.x, my, b.x, b.y); ctx.stroke()
+      }
+      // The items.
+      const pulse = 0.5 + 0.5 * Math.sin(now / 260)
+      for (const it of items) {
+        if (it.x < -10 || it.x > W + 10) continue
+        const on = lit.has(it.id) || hover === it
+        const r = it.fact ? 2.6 : 2.2 + Math.min(2.4, Math.sqrt(it.weight) * 0.35)
+        if (lit.has(it.id)) {
+          ctx.globalAlpha = 0.35 + 0.35 * pulse
+          ctx.strokeStyle = '#cfdcff'; ctx.lineWidth = 1
+          ctx.beginPath(); ctx.arc(it.x, it.y, r + 5 + pulse * 3, 0, Math.PI * 2); ctx.stroke()
+        }
+        ctx.globalAlpha = on ? 1 : it.waiting ? 0.7 : 0.92
+        ctx.fillStyle = ctx.strokeStyle = on ? '#fff' : it.fact ? '#ffc98a' : it.dim ? '#8d93a3' : '#f2f4f8'
+        ctx.beginPath(); ctx.arc(it.x, it.y, on ? r + 1 : r, 0, Math.PI * 2)
+        if (it.waiting && !on) { ctx.lineWidth = 1; ctx.stroke() } else ctx.fill()
+      }
+      // Now.
+      ctx.globalAlpha = 0.5
+      ctx.strokeStyle = '#fff'
+      ctx.setLineDash([2, 4]); ctx.lineWidth = 1
+      ctx.beginPath(); ctx.moveTo(nowX, top - 24); ctx.lineTo(nowX, bottom + 14); ctx.stroke()
+      ctx.setLineDash([])
+      ctx.fillStyle = '#fff'
+      ctx.beginPath(); ctx.arc(nowX, trunkY, 3.2, 0, Math.PI * 2); ctx.fill()
+      ctx.restore()
+      // Labels never overlap: each claims a box; one that would collide is left out.
+      const taken = []
+      const claim = (x, y, w) => {
+        const box = [x - 3, y - 10, x + w + 3, y + 3]
+        if (taken.some(q => box[0] < q[2] && box[2] > q[0] && box[1] < q[3] && box[3] > q[1])) return false
+        taken.push(box)
+        return true
+      }
+      ctx.globalAlpha = 1
+      ctx.font = `700 9.5px ${MONO}`
+      ctx.fillStyle = '#e8ecf6'
+      ctx.globalAlpha = 0.7 * ease
+      const trunkLabel = `ALL KNOWLEDGE · ${items.length}`
+      const tx = Math.max(10, X(t0) - 56)
+      if (claim(tx, trunkY - 8, ctx.measureText(trunkLabel).width)) ctx.fillText(trunkLabel, tx, trunkY - 8)
+      if (nowX > 0 && nowX < W - 30 && claim(nowX - 12, top - 30, 24)) { ctx.globalAlpha = 0.6 * ease; ctx.fillText('NOW', nowX - 11, top - 30) }
+      ctx.font = `600 9.5px ${MONO}`
+      for (const b of branches) {
+        const name = `${b.name.toUpperCase()} · ${b.items.length}`
+        const x = Math.max(10, Math.min(X(b.start) + 6, nowX - ctx.measureText(name).width - 8)), y = laneY(b) - 8
+        if (!claim(x, y, ctx.measureText(name).width)) continue
+        ctx.globalAlpha = 0.8 * ease
+        ctx.fillStyle = b.fact ? '#ffc98a' : '#9fb6ff'
+        ctx.fillText(name, x, y)
+      }
+      // Item titles where there's room: highlighted ones first, then the newest.
+      ctx.font = `9px ${MONO}`
+      const order = items.filter(it => it.x > 0 && it.x < W).sort((a, b) => (lit.has(b.id) - lit.has(a.id)) || b.t - a.t)
+      for (const it of order) {
+        if (it === hover) continue
+        const label = it.title.length > 26 ? `${it.title.slice(0, 25)}…` : it.title
+        const w = ctx.measureText(label).width
+        if (!claim(it.x + 6, it.y + 13, w)) continue
+        ctx.globalAlpha = (lit.has(it.id) ? 0.95 : 0.5) * ease
+        ctx.fillStyle = it.fact ? '#ffe2c2' : '#f2f4f8'
+        ctx.fillText(label, it.x + 6, it.y + 13)
+      }
+      // Hover: the whole title and when it arrived, in a small pill.
+      if (hover) {
+        const when = new Date(hover.t * 1000).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
+        const title = hover.title.length > 70 ? `${hover.title.slice(0, 69)}…` : hover.title
+        ctx.font = `600 12px system-ui, sans-serif`
+        const w1 = ctx.measureText(title).width
+        ctx.font = `600 9.5px ${MONO}`
+        const sub = `${hover.branch.name.toUpperCase()} · ${when.toUpperCase()}`
+        const w = Math.max(w1, ctx.measureText(sub).width) + 22
+        const x = Math.max(8, Math.min(W - w - 8, hover.x - w / 2)), y = hover.y + (hover.y > trunkY ? 14 : -58)
+        ctx.globalAlpha = 0.94
+        ctx.fillStyle = '#10131b'
+        ctx.strokeStyle = 'rgba(255,255,255,.14)'
+        ctx.beginPath(); ctx.roundRect(x, y, w, 44, 12); ctx.fill(); ctx.stroke()
+        ctx.globalAlpha = 1
+        ctx.fillStyle = hover.fact ? '#ffc98a' : '#9fb6ff'
+        ctx.fillText(sub, x + 11, y + 17)
+        ctx.font = `600 12px system-ui, sans-serif`
+        ctx.fillStyle = '#f2f4f8'
+        ctx.fillText(title, x + 11, y + 34)
+      }
+      ctx.globalAlpha = 1
+    }
+    function start() { dirty = true; if (!raf) raf = requestAnimationFrame(frame) }
+    function zoom(factor, x) {
+      const t = T(x), span = (view.b - view.a) * factor
+      const max = Math.max(t1 - t0, DAY) * 3 + 60 * DAY
+      const s = Math.max(DAY / 6, Math.min(max, span))
+      const k = x / W
+      view = { a: t - s * k, b: t - s * k + s }
+      dirty = true
+    }
+    function pan(dx) {
+      const dt = dx / W * (view.b - view.a)
+      view = { a: view.a - dt, b: view.b - dt }
+      dirty = true
+    }
+    function nearest(x, y, r) {
+      let best = null, bestD = r
+      for (const it of items) { const d = Math.hypot(it.x - x, it.y - y); if (d < bestD) { best = it; bestD = d } }
+      return best
+    }
+    function highlight(ids) {
+      lit = new Set(ids)
+      dirty = true
+      const first = items.find(it => lit.has(it.id))
+      if (first && view && W && (X(first.t) < W * 0.1 || X(first.t) > W * 0.9)) {
+        const s = view.b - view.a
+        view = { a: first.t - s / 2, b: first.t + s / 2 }
+      }
+    }
+    const local = e => { const b = cv.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top] }
+    cv.addEventListener('pointerdown', e => {
+      e.stopPropagation()
+      cv.setPointerCapture?.(e.pointerId)
+      pointers.set(e.pointerId, local(e))
+      const [x, y] = local(e)
+      drag = { x, y, lastX: x, moved: false, pinch: pointers.size === 2 ? null : undefined }
+    })
+    cv.addEventListener('pointermove', e => {
+      const [x, y] = local(e)
+      if (pointers.has(e.pointerId)) pointers.set(e.pointerId, [x, y])
+      if (drag && pointers.size === 2) {
+        const [p, q] = [...pointers.values()], d = Math.abs(p[0] - q[0]) || 1, mid = (p[0] + q[0]) / 2
+        if (drag.pinch) zoom(drag.pinch / d, mid)
+        drag.pinch = d
+        drag.moved = true
+        return
+      }
+      if (drag) {
+        if (Math.abs(x - drag.x) + Math.abs(y - drag.y) > 6) drag.moved = true
+        if (drag.moved) { pan(x - drag.lastX); hover = null }
+        drag.lastX = x
+        return
+      }
+      const h = e.pointerType === 'mouse' ? nearest(x, y, 12) : null
+      if (h !== hover) { hover = h; cv.style.cursor = h ? 'pointer' : ''; dirty = true }
+    })
+    const release = e => {
+      pointers.delete(e.pointerId)
+      if (!drag) return
+      const tap = !drag.moved
+      if (pointers.size) return
+      drag = null
+      if (!tap) return
+      const [x, y] = local(e)
+      const it = nearest(x, y, e.pointerType === 'mouse' ? 12 : 20)
+      if (it) libOpen(it.id)
+    }
+    cv.addEventListener('pointerup', release)
+    cv.addEventListener('pointercancel', e => { pointers.delete(e.pointerId); drag = null })
+    cv.addEventListener('pointerleave', () => { if (hover) { hover = null; dirty = true } })
+    cv.addEventListener('dblclick', () => fit(true))
+    cv.addEventListener('wheel', e => {
+      e.preventDefault()
+      const [x] = local(e)
+      if (e.ctrlKey || e.metaKey || Math.abs(e.deltaY) > Math.abs(e.deltaX) && !e.shiftKey) zoom(Math.exp(e.deltaY * 0.0022), x)
+      else pan(-(e.deltaX || e.deltaY))
+    }, { passive: false })
+    el.addEventListener('touchstart', e => e.stopPropagation(), { passive: true })
+    window.addEventListener('resize', () => { dirty = true })
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && el.isConnected) start() })
+    return { el, load, start, highlight }
+  })()
+
   return {
     placeholder: LIB_PLACEHOLDER.search,
     open(view) {
@@ -824,7 +1199,9 @@ window.lunaApps.registerSheet({ id: 'library', name: 'Library', listed: false },
       plusBtn.hidden = true
       libMenu.hidden = true
       galaxy.el.remove()
-      sheet.classList.remove('lb-reading', 'lb-panel-open', 'can-back')
+      timeline.el.remove()
+      viewSwitch.remove()
+      sheet.classList.remove('lb-reading', 'lb-panel-open', 'can-back', 'lb-timeline')
     },
     draw: drawLibrary,
     back: libBack,
