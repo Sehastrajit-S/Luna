@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "description": "Capacitor shell for Android and iOS. Wraps the web build in ../web/dist.",
   "scripts": {
-    "build": "npm --prefix ../.. run build && cap sync",
+    "build": "npm --prefix ../.. run build && cap sync android && npm run build:ios",
     "sync": "cap sync",
     "build:ios": "node scripts/prepare-ui.mjs && cap sync ios",
     "open:android": "cap open android",

@@ -77,7 +77,7 @@ npm --prefix interfaces/desktop run build:linux   # on Linux: AppImage
 docker build -t luna .           # the container image
 ```
 
-Android and iOS builds need Android Studio / Xcode: `npm run build:mobile` syncs the web build into `interfaces/mobile`, then build from `interfaces/mobile/android` or `interfaces/mobile/ios`.
+Android and iOS builds need Android Studio / Xcode: `npm run build:mobile` puts the UI into both apps in `interfaces/mobile`, then build from `interfaces/mobile/android` or `interfaces/mobile/ios`.
 
 ## Notes
 

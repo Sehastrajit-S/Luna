@@ -194,10 +194,8 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Build web UI and sync it into the iOS project
-        run: |
-          npm run build
-          cd interfaces/mobile && npx cap sync ios
+      - name: Copy the UI into the iOS project
+        run: npm --prefix interfaces/mobile run build:ios
 
       - name: Build for the iOS simulator (no signing)
         run: |
