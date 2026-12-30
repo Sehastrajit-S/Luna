@@ -20,7 +20,8 @@
     <a href="#a-quick-tour"><b>Tour</b></a> ·
     <a href="docs/REMOTE.md"><b>Use it anywhere</b></a> ·
     <a href="server/skills/README.md"><b>Write a skill</b></a> ·
-    <a href="CONTRIBUTING.md"><b>Contribute</b></a>
+    <a href="CONTRIBUTING.md"><b>Contribute</b></a> ·
+    <a href="https://github.com/Sehastrajit-S/Luna/discussions"><b>Discussions</b></a>
   </p>
 </div>
 
@@ -242,6 +243,8 @@ npm run build        # web type check and bundle
 ```
 
 The tests never launch apps, type, lock the screen or play audio. See [CONTRIBUTING.md](CONTRIBUTING.md) for details.
+
+Have a question or an idea? Start a [discussion](https://github.com/Sehastrajit-S/Luna/discussions). Use [issues](https://github.com/Sehastrajit-S/Luna/issues) for bugs and confirmed feature requests.
 
 ## Privacy
 
