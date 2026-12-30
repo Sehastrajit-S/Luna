@@ -1,0 +1,137 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Luna README video</title>
+<!-- render.py calls seek(t) for every frame, so nothing here runs on its own. -->
+<style>
+  * { box-sizing: border-box; margin: 0 }
+  body { width: 1920px; height: 1080px; overflow: hidden; background: #02020a; color: #fff; font-family: Inter, 'Segoe UI', system-ui, sans-serif; -webkit-font-smoothing: antialiased }
+  .glow { position: absolute; inset: 0; background: radial-gradient(ellipse 60% 70% at var(--gx, 50%) 55%, #2a0f5e 0, #10062a 45%, transparent 75%) }
+  canvas { position: absolute; inset: 0 }
+  section { position: absolute; inset: 0; opacity: 0 }
+  h1 { position: absolute; font-weight: 700; letter-spacing: -.04em; line-height: 1.05 }
+  h1 em, .p { font-style: normal; color: #b79bff }
+  .top { top: 66px; left: 0; right: 0; text-align: center; font-size: 84px }
+  .sub { position: absolute; color: #aaa5bd; font-size: 34px; letter-spacing: -.01em }
+  .win { position: absolute; left: 236px; top: 212px; width: 1448px; height: 814px; border-radius: 26px; overflow: hidden; background: #e6e7ec; box-shadow: 0 0 0 1.5px #ffffff2e, 0 40px 120px #000c, 0 0 160px #6d28d955 }
+  .win img { position: absolute; inset: 0; width: 100%; height: 100%; transform-origin: 0 0 }
+  .chip { position: absolute; display: flex; align-items: center; gap: 18px; padding: 14px 30px 14px 14px; border-radius: 22px; background: #14102a; box-shadow: inset 0 0 0 1.5px #ffffff1f; font-size: 32px; font-weight: 600; white-space: nowrap }
+  .chip i { display: grid; place-items: center; width: 60px; height: 60px; border-radius: 15px; background: #fff }
+  .chip img { width: 38px; height: 38px }
+  .phone { position: absolute; left: 1390px; top: 236px; width: 366px; height: 780px; border-radius: 54px; border: 11px solid #0b0a12; overflow: hidden; background: #0b0a12; box-shadow: 0 0 0 2px #ffffff40, 0 40px 100px #000d }
+  .phone img { width: 100%; height: 100%; object-fit: cover; object-position: top; border-radius: 43px; display: block }
+</style>
+<body>
+<div class="glow"></div><canvas width="1920" height="1080"></canvas>
+<section id="intro"><h1 style="left:150px;top:370px;font-size:150px">Meet Luna.</h1><h1 style="left:150px;top:370px;font-size:122px">The AI engine<br><em>you own.</em></h1></section>
+<section id="models"><h1 style="left:150px;top:390px;font-size:124px">Any model.</h1><p class="sub" style="left:156px;top:544px;font-size:42px;line-height:1.45">Run it on your computer,<br>or plug in the cloud.</p></section>
+<section id="voice"><h1 class="top">Talk to her.</h1><div class="win"><img></div></section>
+<section id="water"><h1 class="top">Ask for an app. <em>Get an app.</em></h1><div class="win"><img></div></section>
+<section id="mail"><h1 class="top">She does the work. <em>You approve.</em></h1><div class="win"><img></div></section>
+<section id="plan"><h1 class="top">Plan the big things.</h1><div class="win"><img></div></section>
+<section id="theme"><h1 class="top">Light, <em>or dark.</em></h1><div class="win"><img class="light"><img class="dark"></div></section>
+<section id="devices"><h1 class="top">Desktop, browser, phone.</h1><div class="win" style="left:150px"><img class="dark"></div><div class="phone"><img></div></section>
+<section id="end"><h1 style="left:150px;top:310px;font-size:122px">Free. Private.<br><em>Yours.</em></h1><p class="sub" style="left:156px;top:612px;font-size:44px;color:#fff;font-weight:600">luna-ai-engine.com</p><p class="sub" style="left:156px;top:678px">Open source, on your own computer</p></section>
+<script>
+const $ = (q, e = document) => e.querySelector(q)
+const clamp = v => Math.min(1, Math.max(0, v))
+const ease = v => { v = clamp(v); return 1 - (1 - v) ** 3 }
+const soft = v => { v = clamp(v); return v * v * (3 - 2 * v) }
+const mix = (a, b, k) => a + (b - a) * k
+
+// Scene: start, end. For filmed scenes also the clip second it starts at, its speed, and camera moves:
+// [clip second, zoom, x, y], where x and y are the point (0 to 1) of the window held in the middle.
+const SCENES = {
+  intro: [0, 4.6], models: [4.6, 9.2], voice: [9.2, 12.8, 0, 1, [[0, 1, .5, .5], [4, 1.35, .5, .5]]],
+  water: [12.8, 22.1, .5, 1.33, [[0, 1.55, .3, .95], [2.4, 1.55, .3, .95], [2.8, 1, .5, .5], [3.2, 1.2, .52, .3], [4.9, 1.2, .52, .3], [5.5, 1, .5, .5], [7.9, 1, .5, .5], [8.7, 1.4, .52, .5], [13, 1.4, .52, .5]]],
+  mail: [22.1, 28.7, .5, 1.22, [[0, 1.55, .3, .95], [2.8, 1.55, .3, .95], [3.6, 1.7, .28, .38], [9, 1.7, .28, .38]]],
+  plan: [28.7, 35.7, .6, 1.18, [[0, 1, .5, .5], [9, 1.06, .5, .5]]],
+  theme: [35.7, 39.2], devices: [39.2, 42.9], end: [42.9, 48],
+}
+const LENGTH = 47.5
+
+const LOCAL = [['Ollama', 'ollama'], ['LM Studio', 'lmstudio'], ['llama.cpp', 'llamacpp']]
+const CLOUD = [['Claude', 'claude'], ['Gemini', 'gemini'], ['OpenAI', 'openai'], ['Groq', 'groq'], ['Mistral', 'mistral'], ['Cohere', 'cohere']]
+const chips = [...LOCAL, ...CLOUD].map(([name, file], i) => {
+  const el = document.createElement('div')
+  el.className = 'chip'
+  el.innerHTML = `<i><img src="../../../docs/site/public/images/models/${file}.svg"></i>${name}`
+  el.style.left = `${930 + (i % 3) * 306}px`
+  el.style.top = `${[410, 600, 720][Math.floor(i / 3)]}px`
+  $('#models').append(el)
+  return el
+})
+for (const [text, top] of [['On your computer', 356], ['In the cloud', 546]]) {
+  const el = document.createElement('p')
+  el.className = 'sub'; el.textContent = text; el.style.cssText = `left:932px;top:${top}px;font-size:28px`
+  $('#models').append(el)
+}
+
+// The logo, drawn as on the website's download page (docs/site/components/GiantMoon.js).
+const MOON = ['', '', '', '', '       ###', '      ###', '     ###', '    ####         o', '   #####', '   #####', '   #####', '  ######', '  ######', '  #######',
+  '   #######', '   ########        #', '   ##########    ##', '    ###############', '     #############', '      ###########', '       #########', '           #']
+const ctx = $('canvas').getContext('2d')
+function sky(t) {
+  const scene = (name, lead = .5) => soft((t - SCENES[name][0] + lead) / .8) * soft((SCENES[name][1] - t + .1) / .7)
+  const moon = Math.max(t < 4.6 ? soft((4.7 - t) / .7) : 0, scene('end'))
+  const born = t < 10 ? t : t - SCENES.end[0] + .2
+  const step = 45, mx = 1400, my = 560
+  ctx.clearRect(0, 0, 1920, 1080)
+  for (let row = -3; row < 30; row++) for (let col = -24; col < 30; col++) {
+    const x = mx + (col - 10.8) * step, y = my + (row - 12.6) * step
+    if (x < -20 || x > 1940 || y < -20 || y > 1100) continue
+    const far = Math.hypot(x - mx, y - my), mark = MOON[row]?.[col]
+    const lit = mark === '#', star = mark === 'o'
+    const breath = .5 + .5 * Math.sin(t / 1.1 - far / (step * 3))
+    const wave = Math.max(0, 1 - Math.abs(far - (born - 1.9) * 850) / (step * 2.4)) * (born > 1.9 ? 1 : 0) * moon
+    const grown = ease((born - far * .0009 + .25) / .5)
+    const on = (lit || star) ? moon : 0
+    let r = step * .4 * mix(.26 + wave * .5, lit ? .96 + breath * .08 : 1.5 + breath * .25, on * grown)
+    ctx.globalAlpha = mix(.1 + wave * .6, lit ? .82 + breath * .18 : 1, on * grown)
+    ctx.fillStyle = on * grown < .05 ? '#8b5cf6' : star ? '#fff' : wave > .3 ? '#efe8ff' : '#c4b5fd'
+    ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill()
+  }
+  $('.glow').style.setProperty('--gx', `${mix(50, 73, moon)}%`)
+}
+
+let CLIPS = {}
+window.setup = async (clips, stills) => {
+  CLIPS = clips
+  $('#theme .light').src = stills.light
+  for (const el of document.querySelectorAll('.dark')) el.src = stills.dark
+  $('.phone img').src = stills.phone
+  const inter = await new FontFace('Inter', `url(${stills.font})`, { weight: '100 900' }).load()      // throws if it can't
+  document.fonts.add(inter)
+  await Promise.all([...document.images].filter(i => i.src).map(i => i.decode()))
+  return LENGTH
+}
+
+window.seek = async t => {
+  sky(t)
+  for (const [name, [from, to, clipFrom, speed, camera]] of Object.entries(SCENES)) {
+    const el = $(`#${name}`), age = t - from
+    const show = t >= from && t < to + .05
+    el.style.opacity = show ? (name === 'intro' ? 1 : soft(age / .35)) * (name === 'end' ? 1 : soft((to - t) / .3)) : 0
+    if (!show) continue
+    const rise = ease(age / .8), title = $('h1', el), win = $('.win', el)
+    if (win) { title.style.transform = `translateY(${mix(28, 0, rise)}px)`; win.style.transform = `translateY(${mix(70, 0, rise)}px) scale(${mix(.96, 1, rise)})` }
+    if (camera) {
+      const at = clipFrom + age * speed, img = $('.win img', el), frames = CLIPS[name]
+      let i = frames.findLastIndex(f => f[0] <= at * 1000)
+      const src = frames[Math.max(0, i)][1]
+      if (img.dataset.src !== src) { img.dataset.src = src; img.src = src; await img.decode() }
+      let j = camera.findLastIndex(c => c[0] <= at)
+      const a = camera[Math.max(0, j)], b = camera[j + 1] || a, k = b === a ? 0 : soft((at - a[0]) / (b[0] - a[0]))
+      const z = mix(a[1], b[1], k), half = .5 / z, hold = v => Math.min(1 - half, Math.max(half, v))
+      img.style.transform = `translate(${(.5 - hold(mix(a[2], b[2], k)) * z) * 100}%, ${(.5 - hold(mix(a[3], b[3], k)) * z) * 100}%) scale(${z})`
+    }
+  }
+  const [meet, own] = document.querySelectorAll('#intro h1')
+  meet.style.opacity = soft((t - .5) / .5) * soft((2.3 - t) / .3); meet.style.transform = `translateY(${mix(40, 0, ease((t - .5) / .8))}px)`
+  own.style.opacity = soft((t - 2.35) / .4); own.style.transform = `translateY(${mix(40, 0, ease((t - 2.35) / .8)) - 70}px)`
+  chips.forEach((el, i) => { const k = ease((t - SCENES.models[0] - .5 - i * .13) / .6); el.style.opacity = k; el.style.transform = `translateY(${mix(40, 0, k)}px)` })
+  const wipe = soft((t - SCENES.theme[0] - 1.1) / 1) * 100
+  $('#theme .dark').style.clipPath = `inset(0 0 0 ${100 - wipe}%)`
+  $('.phone').style.transform = `translateY(${mix(420, 0, ease((t - SCENES.devices[0] - .5) / 1))}px)`; $('.phone').style.opacity = soft((t - SCENES.devices[0] - .5) / .4)
+  await new Promise(r => requestAnimationFrame(r))
+}
+</script>
