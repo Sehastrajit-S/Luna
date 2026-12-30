@@ -1,0 +1,25 @@
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Check the [roadmap](https://github.com/Sehastrajit-S/Luna/issues/24) and existing [ideas](https://github.com/Sehastrajit-S/Luna/discussions/categories/ideas) first. If yours is already there, upvote it.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What should Luna do?
+    validations:
+      required: true
+  - type: dropdown
+    id: contribute
+    attributes:
+      label: Would you like to help build it?
+      options:
+        - "Yes"
+        - Maybe, with some guidance
+        - "No"

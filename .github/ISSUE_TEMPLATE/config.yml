@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Ask a question
+    url: https://github.com/Sehastrajit-S/Luna/discussions/new?category=q-a
+    about: Get help with setup, models or using Luna.
+  - name: Share an early idea
+    url: https://github.com/Sehastrajit-S/Luna/discussions/new?category=ideas
+    about: Talk through an idea before it becomes a feature request.

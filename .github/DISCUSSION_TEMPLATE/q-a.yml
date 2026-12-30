@@ -1,0 +1,35 @@
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Check the [setup guide](https://github.com/Sehastrajit-S/Luna/blob/main/docs/SETUP.md) and existing [Q&A](https://github.com/Sehastrajit-S/Luna/discussions/categories/q-a) first. Remove API keys, tokens and personal chats from anything you paste.
+  - type: textarea
+    id: question
+    attributes:
+      label: Question
+      description: What are you trying to do, and what happens instead?
+    validations:
+      required: true
+  - type: textarea
+    id: tried
+    attributes:
+      label: What have you tried?
+      description: Include any error message.
+  - type: dropdown
+    id: install
+    attributes:
+      label: How do you run Luna?
+      options:
+        - Desktop app
+        - One-line install script
+        - Docker
+        - Kubernetes
+        - From source
+        - Not installed yet
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Version, OS and model
+      placeholder: Luna 0.4.0, Windows 11, Ollama
