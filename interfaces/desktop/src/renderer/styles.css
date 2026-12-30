@@ -2,7 +2,7 @@
 :root {
   --ink: #101012;
   --ink-soft: #55565c;
-  --ink-faint: #9a9ba3;
+  --ink-faint: #666770;
   --hairline: #e8e8ea;
   --bg-main: #f7f7f8;
   --bg-card: #ffffff;
@@ -717,6 +717,68 @@ body.explore-open { overflow: hidden; }
 /* ── Settings view ───────────────────────────────────────────────────────── */
 .settings-page { flex: 1; min-height: 0; overflow-y: auto; padding: 26px 32px 32px; position: relative; z-index: 1; }
 #settings-form { max-width: 760px; }
+.settings-layout { display: grid; grid-template-columns: 216px minmax(0, 760px); gap: 22px; align-items: start; }
+.settings-panes { min-width: 0; }
+.settings-panes .server-connection.is-off-page { display: none; }
+/* Sidebar: categories, and under the open one its own pages (AI providers, integrations). */
+.settings-nav {
+  position: sticky; top: 0; display: flex; flex-direction: column; gap: 2px; padding: 8px;
+  border-radius: var(--radius-md); background: var(--bg-card); box-shadow: 0 1px 2px rgba(0,0,0,0.04), 0 0 0 1px var(--hairline);
+}
+.settings-nav-item {
+  position: relative; display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px;
+  border-radius: 10px; font-size: 13.5px; font-weight: 500; color: var(--ink-soft); text-align: left;
+}
+.settings-nav-item:hover { background: var(--bg-main); color: var(--ink); }
+.settings-nav-item.is-active { background: var(--ink); color: #fff; }
+.settings-nav-item.is-child { padding: 6px 10px; font-size: 13px; }
+.settings-nav-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.settings-nav-tag {
+  font-size: 10px; font-weight: 600; padding: 1px 6px; border-radius: var(--radius-full);
+  background: #ecfdf5; color: #047857; box-shadow: 0 0 0 1px #a7f3d0;
+}
+.settings-nav-dirty { display: none; width: 6px; height: 6px; border-radius: 50%; background: #2563eb; flex-shrink: 0; }
+.settings-nav-item.is-dirty .settings-nav-dirty { display: block; }
+.settings-nav-item.is-active .settings-nav-dirty { background: #93c5fd; }
+.settings-nav-children { display: none; margin: 2px 0 4px 19px; padding-left: 8px; border-left: 1px solid var(--hairline); }
+.settings-nav-group.is-open .settings-nav-children { display: grid; gap: 1px; }
+.settings-icon { flex-shrink: 0; }
+/* Brand logos keep their colours; a white chip keeps dark ones visible on the active (dark) row. */
+.settings-nav-item .settings-icon { padding: 2px; border-radius: 6px; box-sizing: content-box; }
+.settings-nav-item.is-child .settings-icon:not(.is-brand) { width: 18px; height: 18px; padding: 1px; }
+.settings-nav-item.is-active .settings-icon.is-brand { background: #fff; }
+.settings-page-title {
+  display: flex; align-items: center; gap: 10px; margin: 0 0 8px;
+  font-size: 17px !important; font-weight: 650 !important; letter-spacing: -0.01em !important;
+  text-transform: none !important; color: var(--ink) !important;
+}
+.settings-page-note { margin: 0 0 6px; }
+.settings-page-pane[hidden] { display: none; }
+.settings-row[hidden] { display: none; }
+.settings-open-link { display: inline-block; margin-top: 4px; font-size: 12px; font-weight: 600; color: #2563eb; text-decoration: none; word-break: break-all; }
+.settings-open-link:hover { text-decoration: underline; }
+.settings-plugin-mount:empty { display: none; }
+.settings-plugin-mount .plugin-catalog { margin: 6px 0 10px; }
+/* On a plugin's own page the page title already names it. */
+.settings-plugin-mount.is-single .plugin-card > h4 { display: none; }
+.settings-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-top: 10px; }
+.settings-tile {
+  display: flex; align-items: center; gap: 10px; padding: 14px; border-radius: 12px;
+  background: var(--bg-main); box-shadow: 0 0 0 1px var(--hairline); font-size: 13.5px; font-weight: 600; color: var(--ink); text-align: left;
+}
+.settings-tile:hover { box-shadow: 0 0 0 1px #93c5fd; background: #fff; }
+.settings-tile-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.settings-tile-status { font-size: 11.5px; font-weight: 500; color: var(--ink-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.settings-tile-status:empty { display: none; }
+.settings-tile-status::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 5px; border-radius: 50%; background: #c7c7cc; vertical-align: 1px; }
+.settings-tile-status[data-tone="ok"] { color: #047857; }
+.settings-tile-status[data-tone="ok"]::before { background: #10b981; }
+.settings-tile-status[data-tone="warn"] { color: #b45309; }
+.settings-tile-status[data-tone="warn"]::before { background: #f59e0b; }
+/* Sidebar: a green dot on connected integrations, amber when installed but not connected. */
+.settings-nav-status { display: none; width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+.settings-nav-item[data-status="ok"] .settings-nav-status { display: block; background: #10b981; }
+.settings-nav-item[data-status="warn"] .settings-nav-status { display: block; background: #f59e0b; }
 .settings-loading { color: var(--ink-faint); font-size: 13.5px; }
 .settings-section {
   margin: 0 0 18px; padding: 18px 20px; border-radius: var(--radius-md);
@@ -916,7 +978,7 @@ select.settings-input { cursor: pointer; }
   .topbar { justify-content: space-between; padding: calc(10px + env(safe-area-inset-top)) 12px 4px; }
   .rail-menu-btn {
     display: flex; align-items: center; justify-content: center;
-    width: 40px; height: 40px; border-radius: 12px; color: var(--ink);
+    width: 44px; height: 44px; border-radius: 12px; color: var(--ink);
   }
   .rail-menu-btn:active { background: rgba(20,22,28,.08); }
   .search-box { display: none; }
@@ -940,6 +1002,14 @@ select.settings-input { cursor: pointer; }
   .github-widget-grid { grid-template-columns: 1fr; }
   .capability-filters { flex-wrap: wrap; }
   .settings-row { grid-template-columns: 1fr; gap: 8px; }
+  /* Phones: categories scroll sideways; the open category's pages sit on a second row. */
+  .settings-layout { grid-template-columns: 1fr; gap: 12px; }
+  .settings-nav { position: static; flex-direction: row; flex-wrap: wrap; gap: 6px; padding: 6px; }
+  .settings-nav-group { display: contents; }
+  .settings-nav-item { width: auto; padding: 7px 10px; }
+  .settings-nav-item.is-child { display: none; }
+  .settings-nav-group.is-open .settings-nav-children { display: flex; flex-wrap: wrap; gap: 6px; order: 99; flex-basis: 100%; margin: 4px 0 0; padding: 6px 0 0; border-left: 0; border-top: 1px solid var(--hairline); }
+  .settings-nav-group.is-open .settings-nav-item.is-child { display: flex; }
   .settings-section { padding: 14px; }
   .settings-input { font-size: 16px; }
   .server-actions { flex-wrap: wrap; }
@@ -1531,9 +1601,7 @@ body.vi-open { overflow: hidden; }
 .vi-btn:hover { background: #fff; }
 .vi-btn:disabled { opacity: .5; }
 .vi-btn.is-on { color: #fff; background: #15171d; border-color: #15171d; }
-.vi-rec { position: absolute; top: calc(var(--vi-top) + 14px); right: calc(var(--vi-side) + 14px); z-index: 5; padding: 4px 10px; border-radius: var(--radius-full);
   font: 600 11px/1.4 ui-monospace, monospace; letter-spacing: .04em; color: #fff; background: rgba(200, 30, 40, .85); }
-.vi-rec[hidden] { display: none; }
 .vi-btn:focus-visible { outline: 2px solid #15171d; outline-offset: 2px; }
 .vi-btn[hidden] { display: none; }
 .vi-close { padding: 0; width: 34px; }
@@ -2241,3 +2309,45 @@ body.rail-hidden .mb-note { left: 24px; }
 
 body:has(.window-controls:not([hidden])) .vo-side-close { right: 138px; }   /* clear of the desktop window buttons */
 /* The native dialog keeps first-launch setup keyboard accessible. */
+
+/* Web only (web-shim.js): asks for the access token in the page instead of a browser prompt. */
+.token-dialog { width: min(440px, calc(100% - 32px)); padding: 24px; border: 1px solid rgba(0,0,0,.08); border-radius: 18px; background: #fff; color: #16161a; box-shadow: 0 24px 70px rgba(17,17,24,.25); font: inherit; }
+.token-dialog::backdrop { background: rgba(17,17,24,.35); }
+.token-dialog h3 { margin: 0 0 8px; font-size: 18px; }
+.token-dialog p { margin: 0 0 14px; font-size: 14px; line-height: 1.45; color: #4a4a55; }
+.token-dialog input { width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid rgba(0,0,0,.15); border-radius: 10px; font: inherit; }
+.token-dialog menu { display: flex; justify-content: flex-end; gap: 8px; margin: 16px 0 0; padding: 0; }
+.token-dialog button { padding: 8px 14px; border: 0; border-radius: 10px; background: #ececf1; font: inherit; cursor: pointer; }
+.token-dialog button[value="ok"] { background: #16161a; color: #fff; }
+
+/* restore-early.js: while a refresh reopens your page, keep the page area blank instead of flashing Home. */
+html.luna-restoring .view { visibility: hidden !important; }
+
+/* ── Luna's moon, drawn in dots: a shape in the text's place, not a picture in a box ── */
+.luna-mark { --mark: #7457c8; display: block; flex: none; width: 24px; height: 24px; background: var(--mark);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 150 150'%3E%3Cpath d='M50.9 5a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M30.9 15a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M40.9 15a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M50.9 15a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M20.9 25a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M30.9 25a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M40.9 25a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M10.9 35a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M20.9 35a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M30.9 35a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M40.9 35a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M10.9 45a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M20.9 45a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M30.9 45a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M40.9 45a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M0.9 55a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M10.9 55a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M20.9 55a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M30.9 55a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M40.9 55a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M0.9 65a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M10.9 65a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M20.9 65a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M30.9 65a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M40.9 65a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M0.9 75a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M10.9 75a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M20.9 75a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M30.9 75a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M40.9 75a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M50.9 75a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M0.9 85a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M10.9 85a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M20.9 85a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M30.9 85a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M40.9 85a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M50.9 85a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M0.9 95a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M10.9 95a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M20.9 95a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M30.9 95a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M40.9 95a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M50.9 95a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M60.9 95a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M10.9 105a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M20.9 105a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M30.9 105a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M40.9 105a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M50.9 105a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M60.9 105a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M70.9 105a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M80.9 105a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M10.9 115a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M20.9 115a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M30.9 115a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M40.9 115a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M50.9 115a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M60.9 115a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M70.9 115a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M80.9 115a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M90.9 115a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M100.9 115a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M110.9 115a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M120.9 115a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M130.9 115a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M20.9 125a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M30.9 125a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M40.9 125a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M50.9 125a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M60.9 125a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M70.9 125a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M80.9 125a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M90.9 125a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M100.9 125a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M110.9 125a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M120.9 125a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M30.9 135a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M40.9 135a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M50.9 135a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M60.9 135a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M70.9 135a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M80.9 135a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M90.9 135a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M100.9 135a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M110.9 135a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M50.9 145a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M60.9 145a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M70.9 145a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M80.9 145a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M90.9 145a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 150 150'%3E%3Cpath d='M50.9 5a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M30.9 15a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M40.9 15a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M50.9 15a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M20.9 25a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M30.9 25a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M40.9 25a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M10.9 35a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M20.9 35a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M30.9 35a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M40.9 35a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M10.9 45a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M20.9 45a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M30.9 45a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M40.9 45a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M0.9 55a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M10.9 55a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M20.9 55a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M30.9 55a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M40.9 55a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M0.9 65a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M10.9 65a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M20.9 65a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M30.9 65a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M40.9 65a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M0.9 75a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M10.9 75a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M20.9 75a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M30.9 75a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M40.9 75a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M50.9 75a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M0.9 85a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M10.9 85a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M20.9 85a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M30.9 85a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M40.9 85a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M50.9 85a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M0.9 95a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M10.9 95a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M20.9 95a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M30.9 95a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M40.9 95a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M50.9 95a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M60.9 95a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M10.9 105a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M20.9 105a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M30.9 105a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M40.9 105a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M50.9 105a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M60.9 105a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M70.9 105a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M80.9 105a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M10.9 115a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M20.9 115a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M30.9 115a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M40.9 115a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M50.9 115a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M60.9 115a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M70.9 115a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M80.9 115a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M90.9 115a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M100.9 115a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M110.9 115a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M120.9 115a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M130.9 115a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M20.9 125a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M30.9 125a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M40.9 125a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M50.9 125a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M60.9 125a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M70.9 125a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M80.9 125a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M90.9 125a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M100.9 125a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M110.9 125a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M120.9 125a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M30.9 135a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M40.9 135a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M50.9 135a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M60.9 135a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M70.9 135a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M80.9 135a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M90.9 135a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M100.9 135a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M110.9 135a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M50.9 145a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M60.9 145a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M70.9 145a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M80.9 145a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0M90.9 145a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0'/%3E%3C/svg%3E") center / contain no-repeat; }
+html[data-theme="dark"] .luna-mark { --mark: #c4b5fd; background: var(--mark); }
+.empty-conversation .empty-conversation-mark { width: 56px; height: 56px; background: none; box-shadow: none; }
+.empty-conversation-mark .luna-mark { width: 56px; height: 56px; }
+.msg-row .avatar-luna { background: none; box-shadow: none; border: 0; }
+.avatar-luna .luna-mark { width: 24px; height: 24px; }
+
+/* ── iPhone app: choosing the server (phone-app.js) ─────────────────────── */
+.phone-setup { position: fixed; inset: 0; z-index: 1000; overflow-y: auto; display: grid; place-items: center; background: #e4e6e9; color: #101012;
+  padding: calc(24px + env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom)); }
+.phone-setup-card { width: 100%; max-width: 380px; display: grid; gap: 10px; }
+.phone-setup-card .luna-mark { width: 72px; height: 72px; margin-bottom: 8px; }
+.phone-setup-card h1 { margin: 0; font-size: 28px; letter-spacing: -.03em; }
+.phone-setup-card p { margin: 0; font-size: 15px; line-height: 1.45; color: #55565c; }
+.phone-setup-card label { display: block; margin-top: 10px; font-size: 13px; font-weight: 600; }
+.phone-setup-card input { width: 100%; box-sizing: border-box; margin: 6px 0; padding: 14px 16px; border: 1px solid #d3d4da; border-radius: 14px; background: #ffffff; color: #101012; font: inherit; font-size: 16px; }
+.phone-setup-card button { min-height: 50px; border: 0; border-radius: 999px; font: inherit; font-size: 16px; font-weight: 600; }
+.phone-setup-card .phone-setup-go { background: #101012; color: #fff; }
+.phone-setup-card .phone-setup-go:disabled { opacity: .5; }
+.phone-setup-card .phone-setup-cancel { background: transparent; color: #55565c; }
+.phone-setup-card [hidden] { display: none; }
+.phone-setup-status { min-height: 22px; }
+html[data-theme="dark"] .phone-setup { background: #2d2c2a; color: #e6e5e4; }
+html[data-theme="dark"] .phone-setup-card :is(p, .phone-setup-cancel) { color: #afada8; }
+html[data-theme="dark"] .phone-setup-card input { background: #3a3936; border-color: #504e49; color: #e6e5e4; }
+html[data-theme="dark"] .phone-setup-card .phone-setup-go { background: #e6e5e4; color: #2d2c2a; }

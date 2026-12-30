@@ -1,0 +1,21 @@
+/* Tasks: only what the shared Clock look (apps/face.css) doesn't cover. */
+.tk-week { display: grid; grid-template-columns: 30px repeat(7, minmax(0, 1fr)) 30px; gap: 3px; align-items: center; margin-top: 22px; }
+.tk-week > button { min-height: 62px; border-radius: 12px; color: var(--fx-ink); }
+.tk-day { display: grid; justify-items: center; align-content: center; gap: 3px; }
+.tk-day small { font-size: 11px; color: var(--fx-soft); }
+.tk-day strong { font-size: 18px; font-weight: 520; letter-spacing: -.04em; }
+.tk-day i { width: 5px; height: 5px; border-radius: 50%; }
+.tk-day.has-tasks i { background: currentColor; }
+.tk-day.is-today { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fx-ink) 35%, transparent); }
+.tk-day[aria-pressed="true"] { background: var(--fx-on); color: var(--fx-on-ink); }
+.tk-day[aria-pressed="true"] small { color: inherit; }
+.tk-graph { position: relative; margin-top: 22px; }
+.tk-graph svg { position: absolute; inset: 0; pointer-events: none; }
+.tk-graph path { fill: none; stroke: color-mix(in srgb, var(--fx-ink) 26%, transparent); stroke-width: 1.5; }
+.tk-graph path.is-full { stroke: var(--fx-on); }
+.tk-node { position: absolute; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; padding: 9px 10px; text-align: left; border: 1px solid var(--fx-line); border-radius: 12px; background: var(--fx-row); color: var(--fx-ink); font-size: 12.5px; font-weight: 570; line-height: 1.2; overflow: hidden; }
+.tk-node .fx-line { margin-top: 4px; height: 4px; flex: none; }
+.tk-node.is-full { background: var(--fx-on); color: var(--fx-on-ink); border-color: var(--fx-on); }
+.tk-node.is-full .fx-line i { background: var(--fx-on-ink); }
+.tk-links { display: flex; gap: 4px; flex: none; padding-right: 9px; }
+.tk-links .fx-round { width: 34px; height: 34px; font-size: 12px; text-decoration: none; }

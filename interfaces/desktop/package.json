@@ -1,16 +1,17 @@
 {
   "name": "luna-desktop",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "L.U.N.A. desktop shell — reference architecture",
   "author": "L.U.N.A. contributors",
   "license": "MIT",
   "main": "src/main/index.js",
   "scripts": {
     "start": "electron .",
-    "build:win": "node ../../scripts/fetch-uv.mjs win32-x64 && electron-builder --win --config build/electron-builder.yml --publish never",
+    "build:win": "node ../../scripts/fetch-uv.mjs win32-x64 && node ../../scripts/build-pc.mjs && electron-builder --win --config build/electron-builder.yml --publish never",
     "build:mac": "node ../../scripts/fetch-uv.mjs darwin-arm64 darwin-x64 && electron-builder --mac --config build/electron-builder.yml --publish never",
-    "build:linux": "node ../../scripts/fetch-uv.mjs linux-x64 linux-arm64 && electron-builder --linux --config build/electron-builder.yml --publish never",
+    "build:linux": "node ../../scripts/fetch-uv.mjs linux-x64 && electron-builder --linux --config build/electron-builder.yml --publish never",
     "build:dir": "electron-builder --dir --config build/electron-builder.yml",
+    "build:pc": "node ../../scripts/build-pc.mjs",
     "fetch:uv": "node ../../scripts/fetch-uv.mjs"
   },
   "devDependencies": {

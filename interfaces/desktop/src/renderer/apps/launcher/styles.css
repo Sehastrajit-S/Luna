@@ -221,3 +221,17 @@
   .apps-view-controls { gap: 5px; }
   .apps-view-controls select { max-width: 96px; }
 }
+
+/* App tiles in the sehas-server apps-page look: flat charcoal, light-grey dots, no per-app colour. */
+.app-tile-icon, .sidebar-app-launcher .app-tile-icon, .voice-app-launcher .app-tile-icon {
+  background: #2a2a2a; color: #e2e0da;
+}
+
+/* Voice screen "My apps": starred apps first; hide the "no imported apps" note when there are some. */
+.voice-app-launcher .custom-apps.has-my-apps .apps-empty { display: none; }
+.voice-app-launcher .my-apps-grid { margin-bottom: 4px; }
+
+/* Sidebar "All apps": category headings across the full row. */
+.apps-group-title { grid-column: 1 / -1; margin: 14px 0 2px; font-size: 13px; font-weight: 700;
+  letter-spacing: .04em; text-transform: uppercase; color: var(--ink-faint); }
+.apps-group-title:first-child { margin-top: 0; }

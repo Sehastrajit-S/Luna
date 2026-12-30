@@ -5,13 +5,14 @@ import asyncio
 import json
 
 import httpx
-from fastapi import APIRouter, Body, Header, HTTPException
+from fastapi import APIRouter, Body, HTTPException, Request
 from fastapi.responses import StreamingResponse
 
 from server.config import settings
 from server.runtime import local_models
 from server.services.llm import targets as llm_targets
-from server.services.persistence.settings_store import SettingsError, read_settings, token_ok, update_settings
+from server.core.access import require_settings_access
+from server.services.persistence.settings_store import SettingsError, read_settings, update_settings
 
 router = APIRouter(prefix="/api/settings", tags=["settings"])
 _model_download = asyncio.Lock()
@@ -48,9 +49,8 @@ async def get_setup():
 
 
 @router.post("/setup/local-model")
-async def download_local_model(x_luna_token: str | None = Header(default=None)):
-    if not token_ok(x_luna_token):
-        raise HTTPException(status_code=403, detail="Missing or invalid local access token.")
+async def download_local_model(request: Request):
+    await require_settings_access(request)
     if _model_download.locked():
         raise HTTPException(status_code=409, detail="A model download is already running. Please wait.")
 
@@ -92,11 +92,11 @@ async def get_settings():
 
 
 @router.put("")
-async def put_settings(changes: dict = Body(...), x_luna_token: str | None = Header(default=None)):
+async def put_settings(request: Request, changes: dict = Body(...)):
     # CORS alone can't protect this: sandboxed iframes on any site also send
-    # Origin: null. The token lives in data/ where only local apps can read it.
-    if not token_ok(x_luna_token):
-        raise HTTPException(status_code=403, detail="Missing or invalid local access token.")
+    # Origin: null. The token lives in data/ where only local apps can read it; the
+    # owner's Tailscale login counts only on same-origin requests (core/access.py).
+    await require_settings_access(request)
     try:
         return update_settings(changes)
     except SettingsError as e:

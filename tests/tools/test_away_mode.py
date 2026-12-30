@@ -68,19 +68,19 @@ class OutTests(Base):
         far = {"lat": 33.45, "lon": -111.95, "at": NOW.isoformat()}
         with mock.patch("server.services.location.geo._load", return_value={"latest": far}), \
                 mock.patch("server.services.location.geo.home", return_value=HOME), \
-                mock.patch("server.services.training.dataset_recorder.pc_state", return_value=None):
+                mock.patch("server.services.perception.pc_report.pc_state", return_value=None):
             self.assertEqual(away_mode.tick(NOW), "out")
         near = {"lat": 33.4164, "lon": -111.9216, "at": (NOW + timedelta(hours=1)).isoformat()}
         with mock.patch("server.services.location.geo._load", return_value={"latest": near}), \
                 mock.patch("server.services.location.geo.home", return_value=HOME), \
-                mock.patch("server.services.training.dataset_recorder.pc_state", return_value=None), \
+                mock.patch("server.services.perception.pc_report.pc_state", return_value=None), \
                 mock.patch.object(away_mode, "_push_brief") as pushed:
             self.assertEqual(away_mode.tick(NOW + timedelta(hours=1)), "back")
         self.assertEqual(pushed.call_args.args[0]["mode"], "out")
 
     def test_click_on_the_clock_ends_it_and_a_nudged_mouse_does_not(self):
         away_mode.enter("out", "said", NOW)
-        with mock.patch("server.services.location.geo._load", return_value={}),                 mock.patch("server.services.training.dataset_recorder.pc_state", return_value={"idle_seconds": 3}):
+        with mock.patch("server.services.location.geo._load", return_value={}),                 mock.patch("server.services.perception.pc_report.pc_state", return_value={"idle_seconds": 3}):
             self.assertIsNone(away_mode.tick(NOW + timedelta(minutes=30)))       # clock up: the mouse moved, still away
         with mock.patch("server.services.perception.room_answers.what_changed", return_value="Nothing has changed."):
             out = away_mode.clicked(NOW + timedelta(minutes=45))
@@ -105,7 +105,7 @@ class OutTests(Base):
         away_mode.enter("out", "said", NOW)
         data = away_mode.status(); data["clock"] = False; away_mode._save(data)
         with mock.patch("server.services.location.geo._load", return_value={}), \
-                mock.patch("server.services.training.dataset_recorder.pc_state", return_value={"idle_seconds": 3}), \
+                mock.patch("server.services.perception.pc_report.pc_state", return_value={"idle_seconds": 3}), \
                 mock.patch.object(away_mode, "_push_brief"):
             self.assertIsNone(away_mode.tick(NOW + timedelta(seconds=40)))      # still finishing up at the desk
             self.assertEqual(away_mode.tick(NOW + timedelta(minutes=30)), "back")

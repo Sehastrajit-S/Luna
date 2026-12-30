@@ -1,0 +1,37 @@
+/* The first-launch window in dark mode. It has no script to pick a theme, so it follows the system. */
+@media (prefers-color-scheme: dark) {
+  html { color-scheme: dark; --ink: #e2e2e7; --ink-fill: #3a3a43; }
+  :where(html) :where(.setup-window, .model-setup) { --setup-ink: var(--ink, #e6e6ea); --setup-muted: var(--ink-soft, #b8b8c2); --setup-line: var(--hairline, #31313a); --setup-surface: var(--bg-card, #1c1c21); --setup-base: var(--bg-main, #19191d); --setup-radius: var(--radius-lg, 22px); --setup-font: var(--font, -apple-system, "Segoe UI", "Inter", Roboto, Helvetica, Arial, sans-serif); --setup-accent: #a89ad5; --setup-tint: #17171b; --setup-error: #e08f9d; color: var(--setup-ink) }
+  :where(html) .setup-window { background: #111113 }
+  :where(html) .setup-panel, :where(html) .model-setup { border: 1px solid #31313a; background: var(--setup-surface); box-shadow: 0 16px 48px rgba(0, 0, 0, 0.22) }
+  .setup-window .setup-logo { color: #c4b5fd; }
+  :where(html) .setup-heading p { color: var(--setup-muted) }
+  :where(html) .setup-detail { color: var(--setup-muted) }
+  :where(html) .setup-panel[data-error="true"] .setup-heading h1 { color: var(--setup-error) }
+  :where(html) .setup-stages { border: 1px solid var(--setup-line); background: var(--setup-base) }
+  :where(html) .setup-stages li { color: var(--setup-muted) }
+  :where(html) .setup-stages li + li { border-top: 1px solid var(--setup-line) }
+  :where(html) .setup-stage-dot { background: #101013 }
+  :where(html) .setup-stages [data-state="active"] { color: var(--setup-ink) }
+  :where(html) .setup-stages [data-state="active"] .setup-stage-dot { border: 4px solid #43346f; background: var(--setup-accent) }
+  :where(html) .setup-stages [data-state="done"] .setup-stage-dot { background: var(--setup-ink) }
+  :where(html) .setup-stages [data-state="done"] .setup-stage-dot::after { border: solid #31313a; border-width: 0 0 1.5px 1.5px }
+  :where(html) .setup-stages [data-state="stopped"] .setup-stage-dot { background: #d69aa5 }
+  :where(html) .setup-button { border: 1px solid #31313a; background: var(--setup-surface); color: var(--setup-ink) }
+  :where(html) .setup-button:not(:disabled):hover { background: #151519 }
+  :where(html) .setup-button:focus-visible { outline: 2px solid var(--setup-accent); outline-offset: 3px }
+  :where(html) .setup-button--primary, :where(html) .setup-button--primary:not(:disabled):hover { background: var(--setup-ink); color: #fff; border-color: var(--setup-ink) }
+  :where(html) .setup-button--primary:not(:disabled):hover { box-shadow: 0 3px 12px rgba(0, 0, 0, 0.528) }
+  :where(html) .setup-button--plain { border-color: transparent; background: transparent; color: var(--setup-muted) }
+  :where(html) .model-setup::backdrop { background: rgb(26 27 35 / 34%) }
+  :where(html) .model-setup .setup-heading h1:focus { outline: none }
+  :where(html) .model-setup-option { border: 1px solid var(--setup-line); background: color-mix(in srgb, var(--setup-base) 42%, var(--setup-surface)) }
+  :where(html) .model-setup-option--local { background: #18181d; border-color: #493e65 }
+  :where(html) .model-setup-icon { background: var(--setup-surface) }
+  :where(html) .model-setup-option p { color: var(--setup-muted) }
+  :where(html) .model-setup-chip { background: #292145; color: #a897d8 }
+  :where(html) .model-setup-chip[data-available="false"] { background: #433423; color: #debc97 }
+  :where(html) .model-setup-status-box { border: 1px solid var(--setup-line); background: var(--setup-base) }
+  :where(html) .model-setup-status-box[data-error="true"] { background: #1a1a1e; border-color: #663d46; color: var(--setup-error) }
+  :where(html) .model-setup-progress { accent-color: var(--setup-accent) }
+}

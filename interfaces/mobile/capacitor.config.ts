@@ -3,7 +3,8 @@ import type { CapacitorConfig } from '@capacitor/cli'
 const config: CapacitorConfig = {
   appId: 'com.luna.companion',
   appName: 'Luna',
-  webDir: '../web/dist',
+  // iPhone carries the desktop app's UI (scripts/prepare-ui.mjs); Android still wraps the web build.
+  webDir: process.argv.includes('ios') ? 'www' : '../web/dist',
   server: {
     // Use https scheme on Android so fetch() works without mixed-content blocks
     androidScheme: 'https',
@@ -15,7 +16,7 @@ const config: CapacitorConfig = {
   },
   ios: {
     backgroundColor: '#09090f',
-    contentInset: 'always',
+    contentInset: 'never', // the UI keeps clear of the notch itself
     scrollEnabled: false,
   },
   plugins: {

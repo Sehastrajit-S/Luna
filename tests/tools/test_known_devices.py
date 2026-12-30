@@ -7,7 +7,7 @@ from unittest import mock
 
 from tests.tools import _bootstrap  # noqa: F401
 
-from server.services.training import dataset_recorder
+from server.services.perception import pc_report
 from server.services.perception import known_devices
 from server.services.system_controls import pc_control
 
@@ -30,19 +30,19 @@ class AnswerTests(unittest.TestCase):
     def setUp(self) -> None:
         self.spotify = mock.MagicMock(is_connected=True)
         self.spotify._client.return_value.devices.return_value = {"devices": [{"name": "Fire TV"}]}
-        for p in (mock.patch.object(dataset_recorder, "_pc", None), mock.patch("server.plugins.spotify.client.spotify_service", self.spotify),
+        for p in (mock.patch.object(pc_report, "_pc", None), mock.patch("server.plugins.spotify.client.spotify_service", self.spotify),
                   mock.patch("server.services.away.mode._camera_on", return_value=False), mock.patch.object(pc_control, "screens", [{"name": "LG"}])):
             p.start()
             self.addCleanup(p.stop)
 
     def test_live_list(self) -> None:
-        dataset_recorder.report_pc({"app": "x", "devices": DEVICES})
+        pc_report.report_pc({"app": "x", "devices": DEVICES})
         self.assertEqual(known_devices.read()[0], "I can see 2 devices online on your network: DESK (this PC) and iphone181 (Apple). "
                          "Offline: server. Your PC's screen: LG. Spotify can play on Fire TV. The camera is off.")
 
     def test_unreadable_is_not_no_devices(self) -> None:
         self.assertIn("isn't reporting", known_devices.answer())
-        dataset_recorder.report_pc({"app": "x", "devices": None})
+        pc_report.report_pc({"app": "x", "devices": None})
         self.assertIn("can't read your Tailscale network", known_devices.answer())
         self.spotify._client.return_value.devices.side_effect = RuntimeError("down")
         self.assertIn("couldn't check Spotify", known_devices.answer())

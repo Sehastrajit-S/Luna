@@ -41,19 +41,19 @@ docker compose -f deploy/compose.cloud.yml up -d    # Luna only, for a cloud mod
 
 ### B. Desktop app
 
-1. Choose one route: download the installer from [luna-ai-engine.com](https://www.luna-ai-engine.com/#download) or [Releases](https://github.com/Sehastrajit-S/Luna/releases/latest), **or** run the one-line terminal installer below. Both install Luna and handle first-launch setup; you do not need both.
+1. Choose one route. Both install Luna and handle first-launch setup; you do not need both.
 
-   macOS / Linux:
+   Download the installer from [luna-ai-engine.com](https://www.luna-ai-engine.com/downloads) or [Releases](https://github.com/Sehastrajit-S/Luna/releases/latest): `Luna-Setup.exe` (Windows), `Luna-macos.dmg` (macOS) or `Luna-linux-x86_64.AppImage` (Linux).
+
+   Or use the terminal on macOS or Linux (with Docker running, this starts the Luna server instead):
    ```sh
    curl -fsSL https://www.luna-ai-engine.com/install.sh | sh
    ```
 
-   Windows (PowerShell):
+   Or PowerShell on Windows:
    ```powershell
    irm https://www.luna-ai-engine.com/install.ps1 | iex
    ```
-
-   With Docker running, the macOS/Linux command starts the Luna server instead.
 2. Open Luna. The first launch downloads a private copy of Python, Luna's libraries and its browser into your user profile, then starts the server. Progress and a **Try again** button appear in the app if a download fails.
 3. Follow the welcome screen to download a local model or configure a cloud provider. You can reopen local model setup from **Settings → AI model → Set up a local model**.
 
@@ -129,10 +129,10 @@ Details: [REMOTE.md](REMOTE.md).
 | Setup | Update |
 |---|---|
 | Docker | `docker pull ghcr.io/sehastrajit-s/luna:latest`, then recreate the container (or `docker compose -f deploy/compose.yml pull && docker compose -f deploy/compose.yml up -d`). Your data stays in the volume. |
-| Desktop app | Download the new `Luna-Setup-<version>.exe` from Releases, quit Luna (including the tray icon), and run it. Settings and chats are kept. |
+| Desktop app | Download the new `Luna-Setup.exe` from Releases, quit Luna (including the tray icon), and run it. Settings and chats are kept. |
 | From source | `git pull`, `npm run luna -- install`, then restart the server. |
 
-Building installers yourself: `npm run build:desktop` writes `dist/desktop/Luna-Setup-<version>.exe`. All build output goes under `dist/<target>/` (desktop, android, ios, server) and is never committed.
+Building installers yourself: `npm run build:desktop` writes `dist/desktop/Luna-Setup.exe`. All build output goes under `dist/<target>/` (desktop, android, ios, server) and is never committed.
 
 ## Troubleshooting
 

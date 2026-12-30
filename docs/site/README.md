@@ -31,6 +31,8 @@ npm run docs:start
 | Route | Contents |
 |---|---|
 | `/` | Landing page — quick links and project overview |
+| `/demo` | The real Luna UI on sample data, with the server simulated in the browser (`public/demo-app`). After changing the desktop UI, run `node scripts/sync-demo.mjs` here to copy it again |
+| `/downloads` | The download page: one button for the visitor's system. Details are on `/install` |
 | `/getting-started` | Setup, local development, and first run |
 | `/architecture` | Application architecture, layer boundaries, and data flow |
 | `/cli` | Full `luna` CLI command reference |

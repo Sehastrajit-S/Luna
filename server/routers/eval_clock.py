@@ -1,4 +1,4 @@
-"""Eval-only routes (server/services/training/eval_clock.py): the simulated clock, and the 3 am consolidation on demand.
+"""Eval-only routes (server/services/eval_clock.py): the simulated clock, and the 3 am consolidation on demand.
 
 Registered only when the backend runs with LUNA_EVAL_MODE=1, on an eval data dir; a normal server has none
 of these routes.
@@ -11,7 +11,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from server.models.database import SessionLocal
-from server.services.training import eval_clock
+from server.services import eval_clock
 
 router = APIRouter(prefix="/api/eval", tags=["eval"])
 

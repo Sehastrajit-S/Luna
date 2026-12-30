@@ -43,9 +43,7 @@
   width: 48px;
   height: 48px;
   flex: 0 0 48px;
-  border-radius: 15px;
-  background: #16161c;
-  object-fit: contain;
+  color: #7457c8;
 }
 .setup-heading h1 {
   margin: 1px 0 3px;

@@ -9,6 +9,7 @@ const { registerWindowHandlers } = require('./window.handlers')
 const { registerEnvHandlers } = require('./env.handlers')
 const { registerUpdaterHandlers } = require('./updater.handlers')
 const { registerSystemHandlers } = require('./system.handlers')
+const { registerPcHandlers } = require('./pc.handlers')
 const { registerServerHandlers, setServerDataDir } = require('./server.handlers')
 
 function registerAllHandlers({ getMainWindow, envPath, dataDir, openSettings }) {
@@ -18,6 +19,7 @@ function registerAllHandlers({ getMainWindow, envPath, dataDir, openSettings }) 
   registerUpdaterHandlers()
   registerSystemHandlers({ openSettings, envPath })
   registerServerHandlers({ envPath })
+  registerPcHandlers()
 }
 
 module.exports = { registerAllHandlers }

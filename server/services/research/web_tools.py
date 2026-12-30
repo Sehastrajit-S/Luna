@@ -1,4 +1,4 @@
-"""Web search (DuckDuckGo via ddgs) and page fetch for Luna tool calls."""
+"""Web search (SearXNG or DuckDuckGo, see search_backend.py) and page fetch for Luna tool calls."""
 import html
 import base64
 import json
@@ -24,10 +24,12 @@ def _strip_html(html_text: str) -> str:
 
 
 async def web_search(query: str, max_results: int = 6) -> str:
-    """Search DuckDuckGo via the ddgs library and return snippets with numbered sources."""
+    """Search the web (search_backend: SearXNG if configured, else DuckDuckGo); snippets with numbered sources."""
     try:
-        from ddgs import DDGS
-        results = list(DDGS().text(query, max_results=max_results))
+        import asyncio
+
+        from server.services.research.search_backend import search
+        results = await asyncio.to_thread(search, query, max_results)
         if not results:
             print(f"[web] search '{query}': 0 results")
             return "No results found."

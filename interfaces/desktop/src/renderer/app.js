@@ -56,6 +56,12 @@ window.lunaOpenApps = () => {
   window.lunaRefreshAppBadges?.()
 }
 window.lunaOpenSettings = openSettingsView
+// Plugins and skills (plugins/page.js).
+window.lunaOpenPlugins = () => {
+  window.lunaLeaveVoice?.()
+  showView(viewPlugins)
+  return window.loadPluginsPage?.()
+}
 window.lunaNewChat = () => startNewChat()
 // "Settings…" from the app menu or tray.
 window.electronAPI?.onShowSettings?.(openSettingsView)
@@ -531,7 +537,7 @@ function appendUserMessage(text, attachments = [], sentAt = null) {
 function createAssistantMessage() {
   const row = document.createElement('div')
   row.className = 'msg-row msg-row-luna'
-  row.innerHTML = `<span class="avatar avatar-luna"><img src="../../resources/logo_icon.png" width="16" height="16" alt="" /></span><div class="bubble bubble-luna"><div class="md"></div></div>`
+  row.innerHTML = `<span class="avatar avatar-luna"><span class="luna-mark" aria-hidden="true"></span></span><div class="bubble bubble-luna"><div class="md"></div></div>`
   conversation?.append(row)
   return row.querySelector('.bubble .md')
 }
@@ -873,7 +879,9 @@ async function initializeChat() {
   // A launcher link from the companion app can open Apps directly.
   const requestedView = new URLSearchParams(location.search).get('view')
   if (requestedView === 'apps') window.lunaOpenApps()
-  else if (!window.lunaApps?.openPage(requestedView)) showDashboard()
+  else if (requestedView === 'home') showDashboard()
+  else if (!window.lunaApps?.openPage(requestedView) && !window.lunaRestorePage?.()) showDashboard()
+  document.documentElement.classList.remove('luna-restoring')   // restore-early.js hid the page area
 }
 
 initializeChat()
@@ -886,11 +894,12 @@ const viewMood = document.getElementById('view-mood')
 const viewSettings = document.getElementById('view-settings')
 const viewLibrary = document.getElementById('view-library')
 const viewApps = document.getElementById('view-apps')
+const viewPlugins = document.getElementById('view-plugins')
 
 // Exactly one view is visible at a time — hiding only some of them left the
 // previous view stacked under the new one.
 function showView(target) {
-  ;[viewChat, viewDashboard, viewKnowledge, viewMood, viewSettings, viewLibrary, viewApps, ...document.querySelectorAll('[data-luna-app-view]')].forEach(view => {
+  ;[viewChat, viewDashboard, viewKnowledge, viewMood, viewSettings, viewLibrary, viewApps, viewPlugins, ...document.querySelectorAll('[data-luna-app-view]')].forEach(view => {
     view?.classList.toggle('is-hidden', view !== target)
   })
 }
@@ -916,7 +925,6 @@ window.lunaAskInNewChat = (text, { skill } = {}) => {
   return sendMessage({ spoken: text, skillId: skill }).catch(() => {})   // errors show in the reply bubble
 }
 
-// Deskspace (deskspace.js) is its own page: its Home button comes back here.
 window.lunaShowHome = () => showDashboard()
 
 // Home's clock, weather and mail: the same data as the left page of the voice screen.
@@ -1092,6 +1100,8 @@ function showToast(message) {
   close.addEventListener('click', () => toast.remove())
   toast.append(text, close)
   toastHost.append(toast)
+  // Never a wall of notes: keep only the newest few on screen.
+  while (toastHost.querySelectorAll('.luna-toast').length > 2) toastHost.querySelector('.luna-toast').remove()
   setTimeout(() => toast.classList.add('is-leaving'), 12000)
   setTimeout(() => toast.remove(), 12600)
 }

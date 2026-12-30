@@ -1,0 +1,55 @@
+/* ── Barcode scanner ─────────────────────────────────────────── */
+.scan-card { width: min(520px, 100%); display: flex; flex-direction: column; gap: 14px; padding: 18px 20px 20px; }
+.scan-head { display: flex; align-items: center; justify-content: space-between; }
+.scan-head h2 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -0.01em; }
+.scan-step { display: flex; flex-direction: column; gap: 12px; }
+.scan-step[hidden] { display: none; }
+.scan-viewfinder { position: relative; overflow: hidden; aspect-ratio: 4 / 3; border-radius: 16px; background: #0b0b0d; }
+.scan-viewfinder[hidden] { display: none; }
+.scan-viewfinder video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.scan-frame {
+  position: absolute; left: 5%; right: 5%; top: 20%; bottom: 20%; border-radius: 12px;
+  box-shadow: 0 0 0 100vmax rgba(0,0,0,0.38); outline: 2px solid rgba(255,255,255,0.9); outline-offset: -2px;
+}
+.scan-laser {
+  position: absolute; left: 6%; right: 6%; top: 50%; height: 2px; border-radius: 2px; background: #fff;
+  box-shadow: 0 0 10px rgba(255,255,255,0.8); animation: scan-laser 1.6s ease-in-out infinite alternate;
+}
+@keyframes scan-laser { from { transform: translateY(-34px); opacity: 0.55; } to { transform: translateY(34px); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .scan-laser { animation: none; } }
+.scan-status { margin: 0; min-height: 1.2em; font-size: 13px; color: var(--ink-soft); }
+.scan-status:empty { display: none; }
+.scan-status.is-error, .scan-note.is-error { color: #b42318; }
+.scan-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+/* The photo input is stretched, invisible, over its button so the tap hits it directly (iOS). */
+.scan-photo { position: relative; overflow: hidden; }
+.scan-file { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; font-size: 100px; z-index: 1; }
+.scan-photo:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }
+.scan-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 16px; border-radius: var(--radius-full);
+  font-size: 13.5px; font-weight: 650; color: var(--ink); background: var(--bg-main); box-shadow: 0 0 0 1px var(--hairline); cursor: pointer;
+}
+.scan-btn:hover { background: #ececee; }
+.scan-btn.is-primary { color: #fff; background: var(--ink); box-shadow: none; }
+.scan-btn.is-primary:hover { background: #2a2a30; }
+.scan-actions > .scan-btn { flex: 1; }
+.scan-manual { display: flex; gap: 8px; }
+.scan-manual input, .scan-compare input {
+  flex: 1; min-width: 0; padding: 10px 14px; border: 0; border-radius: 12px; outline: 0; font: inherit; font-size: 14px;
+  color: var(--ink); background: var(--bg-main); box-shadow: 0 0 0 1px var(--hairline);
+}
+.scan-manual input:focus, .scan-compare input:focus { box-shadow: 0 0 0 2px var(--ink); }
+.scan-product { display: flex; align-items: center; gap: 14px; }
+.scan-product-img { width: 76px; height: 76px; flex-shrink: 0; object-fit: contain; border-radius: 12px; background: #fff; box-shadow: 0 0 0 1px var(--hairline); }
+.scan-product-img[hidden] { display: none; }
+.scan-product-text { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.scan-product-meta { font-size: 12px; font-weight: 600; color: var(--ink-faint); }
+.scan-product-title { font-size: 16px; font-weight: 700; line-height: 1.3; }
+.scan-note { margin: 0; font-size: 12.5px; color: var(--ink-faint); }
+.scan-compare { display: flex; flex-direction: column; gap: 8px; }
+.scan-label { font-size: 12px; font-weight: 600; color: var(--ink-soft); }
+@media (max-width: 760px) {
+  .scan-card { padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
+  .scan-manual input, .scan-compare input { font-size: 16px; }
+  .scan-viewfinder { aspect-ratio: 3 / 4; max-height: 52vh; }
+}

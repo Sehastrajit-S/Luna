@@ -105,3 +105,9 @@ server-dashboard/
 data/memory_audit.json
 data/page_views/
 data/training/
+
+# Written by Luna while it runs: Laya's environment, models and token, and what it knows about you
+data/laya/
+data/location.json
+data/memory_selftest.json
+data/pc_history.json

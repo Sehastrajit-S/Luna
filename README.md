@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="docs/site/public/images/banner.svg" width="100%" alt="Luna: your own AI assistant. Runs on your machine, works with any model, follows you everywhere." />
+  <img src="docs/site/public/images/banner.png" width="100%" alt="Luna: the open-source AI engine you own" />
 
   <h1>Luna: the open-source AI engine you own</h1>
 
@@ -46,10 +46,10 @@ Luna is an open-source, self-hosted AI assistant and agent engine, a private alt
 
 | Platform | File |
 |---|---|
-| Windows | `Luna-Setup-<version>.exe` |
-| macOS | `Luna-<version>-macos-arm64.dmg` (Apple silicon) or `-macos-x64.dmg` (Intel) |
-| Linux | `Luna-<version>-linux-x86_64.AppImage` or `-linux-arm64.AppImage` |
-| Android | `Luna-<version>-android.apk` |
+| Windows | `Luna-Setup.exe` |
+| macOS | `Luna-macos.dmg` (Apple silicon and Intel) |
+| Linux | `Luna-linux-x86_64.AppImage` |
+| Android | `Luna-android.apk` |
 | iPhone / iPad | Open your Luna in Safari and choose **Add to Home Screen** |
 
 The desktop apps set themselves up on first launch (no Python install needed) and run a local server, or connect to one on another computer.
@@ -60,8 +60,6 @@ The desktop apps set themselves up on first launch (no Python install needed) an
 <summary>Developer and server installation options</summary>
 
 **One-line install**
-
-Choose either the downloaded installer above or one terminal command below. Both install Luna and handle first-launch setup; you do not need to use both.
 
 macOS / Linux (Terminal):
 

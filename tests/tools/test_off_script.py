@@ -110,7 +110,7 @@ class SomeoneElseAtThePcTests(_Away):
         away_mode.clicked(t + timedelta(minutes=30))
         self.assertEqual(away_mode.mode(), "out")
         self.assertFalse(away_mode.status().get("clock"))
-        with mock.patch("server.services.training.dataset_recorder.pc_state", return_value={"idle_seconds": 0}):
+        with mock.patch("server.services.perception.pc_report.pc_state", return_value={"idle_seconds": 0}):
             self.assertIsNone(away_mode.tick(t + timedelta(minutes=40)))
         self.assertEqual(away_mode.mode(), "out")
         away_mode.after_presence(True, t + timedelta(minutes=45))         # walking past the camera
@@ -144,7 +144,7 @@ class PlansCalledOffTests(unittest.TestCase):
         self.db = _db()
         self.t0 = datetime(2026, 12, 23, 0, 40)                             # 17:40 in Phoenix, naive UTC
         self.patches = [mock.patch("server.services.location.geo.user_tz", return_value=PHOENIX),
-                        mock.patch("server.services.training.dataset_recorder.pc_state", return_value=None)]
+                        mock.patch("server.services.perception.pc_report.pc_state", return_value=None)]
         for p in self.patches:
             p.start()
 

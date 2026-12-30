@@ -61,7 +61,7 @@ class _Tracker(unittest.TestCase):
 
         activity_tracker._pc_pending.clear()
         self.patches = [mock.patch("server.services.location.geo.user_tz", return_value=PHOENIX),
-                        mock.patch("server.services.training.dataset_recorder.pc_state", return_value=None)]
+                        mock.patch("server.services.perception.pc_report.pc_state", return_value=None)]
         self.room = mock.patch("server.services.activity.activity_tracker._room_state", return_value={})
         for p in [*self.patches, self.room]:
             p.start()
@@ -272,7 +272,7 @@ class OverheardAndSituationTests(unittest.TestCase):
         now = datetime(2026, 12, 6, 2, 0, tzinfo=timezone.utc)
         pc = _pc("Code.exe", "main.py - Visual Studio Code", idle=20, media=[
             CHROME_NETFLIX, {"app": "Spotify.exe", "title": "Song", "artist": "Band", "status": "playing"}])
-        with mock.patch("server.services.training.dataset_recorder.pc_state", return_value=pc), \
+        with mock.patch("server.services.perception.pc_report.pc_state", return_value=pc), \
                 mock.patch("server.services.away.mode.status", return_value={}), \
                 mock.patch("server.services.state_engine.moment.overheard_recently", return_value=(3, now)):
             s = situation.build(now)
@@ -285,7 +285,7 @@ class OverheardAndSituationTests(unittest.TestCase):
     def test_situation_says_when_the_pc_is_silent(self) -> None:
         from server.services.state_engine import situation
 
-        with mock.patch("server.services.training.dataset_recorder.pc_state", return_value=None), \
+        with mock.patch("server.services.perception.pc_report.pc_state", return_value=None), \
                 mock.patch("server.services.away.mode.status", return_value={"mode": "sleep",
                                                                              "since": "2026-12-06T01:00:00+00:00"}):
             s = situation.build(datetime(2026, 12, 6, 2, 0, tzinfo=timezone.utc))

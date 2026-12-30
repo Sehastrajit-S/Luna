@@ -54,9 +54,9 @@ def _kind(name: str, os: str = "") -> str:
 
 
 def _network() -> tuple[str, dict]:
-    from server.services.training import dataset_recorder
+    from server.services.perception import pc_report
 
-    pc = dataset_recorder.pc_state()
+    pc = pc_report.pc_state()
     if not pc:
         note = "Your PC isn't reporting to me, so I can't see what's on your network."
         return note, {"title": "Network", "items": [], "note": note}
@@ -73,10 +73,10 @@ def _network() -> tuple[str, dict]:
 
 
 def _screens() -> tuple[str, dict | None]:
-    from server.services.training import dataset_recorder
+    from server.services.perception import pc_report
     from server.services.system_controls import pc_control
 
-    names = [str(s.get("name") or "a screen") for s in pc_control.screens or []] if dataset_recorder.pc_state() else []
+    names = [str(s.get("name") or "a screen") for s in pc_control.screens or []] if pc_report.pc_state() else []
     if not names:
         return "", None
     return f"Your PC's screen{'s' if len(names) != 1 else ''}: {_and(names)}.", {

@@ -126,7 +126,7 @@ docker compose -f deploy/compose.business.yml up -d                     # busine
         <p>The desktop app adds push-to-talk (Alt+L), a tray icon, and desktop automation on Windows.</p>
         <Steps>
           <Step num={1} title="Install">
-            <p>Run <code>Luna-Setup-&lt;version&gt;.exe</code> from <Link href="/downloads">Downloads</Link>, or build it yourself with <code>npm run build:desktop</code> (output in <code>dist/desktop</code>).</p>
+            <p>Run <code>Luna-Setup.exe</code> from <Link href="/downloads">Downloads</Link>, or build it yourself with <code>npm run build:desktop</code> (output in <code>dist/desktop</code>).</p>
           </Step>
           <Step num={2} title="Pick a server">
             <p>

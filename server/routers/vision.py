@@ -89,55 +89,6 @@ async def detect_objects(frame: UploadFile = File(...), camera: str = Form("", m
     return result
 
 
-# ── Training-data recording (server/services/training/dataset_recorder.py) ─────────────
-
-class DatasetStart(BaseModel):
-    minutes: int = Field(60, ge=1, le=240)
-
-
-@router.post("/dataset/start")
-async def dataset_start(body: DatasetStart):
-    """Start recording training snapshots (the camera page sends one every ~10 s while this runs)."""
-    from server.services.training import dataset_recorder
-
-    result = await asyncio.to_thread(dataset_recorder.start, body.minutes)
-    record_audit("vision.dataset_start", tool="vision", args={"minutes": body.minutes}, result=result.get("id", ""),
-                 risk="low", status="ok")
-    return result
-
-
-@router.post("/dataset/stop")
-async def dataset_stop():
-    from server.services.training import dataset_recorder
-
-    return await asyncio.to_thread(dataset_recorder.stop)
-
-
-@router.get("/dataset")
-async def dataset_status():
-    from server.services.training import dataset_recorder
-
-    return await asyncio.to_thread(dataset_recorder.status)
-
-
-def _dataset_context() -> dict:
-    """What the server knows at this moment, stored with each snapshot."""
-    ctx: dict = {"presence": presence.status(), "body": {k: v for k, v in body_tracker.snapshot().items() if k != "history"},
-                 "tracks": object_tracker.current(), "room_events": scene_memory.snapshot(events=5)["events"],
-                 "local_time": datetime.now().astimezone().isoformat()}
-    from server.services.training import dataset_recorder
-
-    ctx["pc"] = dataset_recorder.pc_state()
-    try:
-        from server.plugins.spotify.client import spotify_service
-
-        track = spotify_service.get_current()
-        ctx["spotify"] = {k: track.get(k) for k in ("name", "artist", "is_playing")} if track else None
-    except Exception as e:
-        ctx["spotify"] = {"error": str(e)[:100]}
-    return ctx
-
-
 class PcReport(BaseModel):
     app: str = Field("", max_length=200)
     title: str = Field("", max_length=1000)
@@ -161,14 +112,14 @@ async def pc_report(report: PcReport):
     """The PC's foreground app, window title and idle time, from scripts/pc_activity_reporter.py on the PC.
     The reply carries commands for it to run ("do"), e.g. moving the music to the bathroom speaker."""
     from server.services.away import plans as away_plans
-    from server.services.training import dataset_recorder
+    from server.services.perception import pc_report
     from server.services.activity import day_log
     from server.services.system_controls import pc_control
 
     from server.services.away import mode as away_mode
 
     state = report.model_dump(exclude={"done", "screens"})
-    dataset_recorder.report_pc(state)
+    pc_report.report_pc(state)
     pc_control.report(report.model_dump(include={"screens"}))
     # The user's phone is across town: whoever is using the PC isn't them (a sibling gaming on it). Kept in the
     # PC history as someone else's, and it doesn't start or end the user's activities.
@@ -248,43 +199,10 @@ async def my_day(tz: str = "UTC", date: Optional[str] = None):
 @router.get("/pc")
 async def pc_now():
     """The PC's latest report (app, idle, on a call), or {"reporting": false} when the reporter isn't running."""
-    from server.services.training import dataset_recorder
+    from server.services.perception import pc_report
 
-    state = dataset_recorder.pc_state()
+    state = pc_report.pc_state()
     return {"reporting": True, **state} if state else {"reporting": False, "call": False}
-
-
-@router.post("/dataset/snapshot")
-async def dataset_snapshot(frame: UploadFile = File(...), meta: str = Form("{}"), audio: Optional[UploadFile] = File(None),
-                           clip: Optional[UploadFile] = File(None)):
-    """One training snapshot: a full-quality frame plus what the page tracked since the last one, and the sound
-    since then when sound recording is on (the page never sends sound during a call)."""
-    from server.services.training import dataset_recorder
-
-    if not dataset_recorder.active():
-        return JSONResponse({"error": "No recording session is running.", "code": "not_recording"}, status_code=409)
-    data = await frame.read(MAX_FRAME_BYTES + 1)
-    if not data or len(data) > MAX_FRAME_BYTES or len(meta) > dataset_recorder.MAX_META_BYTES:
-        return JSONResponse({"error": "Send one frame and its notes.", "code": "bad_request"}, status_code=400)
-    try:
-        page = json.loads(meta)
-    except ValueError:
-        return JSONResponse({"error": "meta must be JSON.", "code": "bad_request"}, status_code=400)
-    sound = await audio.read(MAX_FRAME_BYTES + 1) if audio is not None else None
-    if sound and len(sound) > MAX_FRAME_BYTES:
-        sound = None
-    video = await clip.read(dataset_recorder.MAX_CLIP_BYTES + 1) if clip is not None else None
-    if video and len(video) > dataset_recorder.MAX_CLIP_BYTES:
-        video = None
-    context = await asyncio.to_thread(_dataset_context)
-    if (context.get("pc") or {}).get("call"):
-        sound = None            # the PC says it's a call: never keep sound from a call, even if the page sent it
-    saved = await asyncio.to_thread(dataset_recorder.save, data, page, context, sound or None, video or None)
-    if not saved:
-        return JSONResponse({"error": "The recording session just ended.", "code": "not_recording"}, status_code=409)
-    boxes = [{"id": o.get("id"), "label": o.get("label"), "box": o.get("box")} for o in page.get("objects") or []]
-    dataset_recorder.enrich(saved, data, boxes, audio=bool(sound))
-    return {"n": saved["n"], **dataset_recorder.status()}
 
 
 class CameraMoved(BaseModel):

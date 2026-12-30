@@ -29,6 +29,7 @@ uniform float uPhase;    // wobble phase, integrated on the CPU so speed changes
 uniform sampler2D uRing; // per-angle noise from the CPU: r = edge wobble, g = dust clumps
 uniform float uMute;     // 0..1: muted greys the orb out
 uniform float uWake;     // 0..1: wake word on turns the orb violet/magenta
+uniform float uDark;     // 0..1: dark theme (theme.js): charcoal background, dim rings
 
 // ── noise ───────────────────────────────────────────────────────────────
 vec3 mod289(vec3 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
@@ -95,8 +96,8 @@ void main() {
   float L = uLevel;
 
   // ── background: flat light grey, faint vignette ──
-  vec3 bg = vec3(0.894, 0.902, 0.914);
-  bg -= 0.035 * smoothstep(0.4, 1.6, length((frag - 0.5 * uRes) / uRes.y));
+  vec3 bg = mix(vec3(0.894, 0.902, 0.914), vec3(0.169, 0.169, 0.165), uDark);
+  bg -= mix(0.035, 0.03, uDark) * smoothstep(0.4, 1.6, length((frag - 0.5 * uRes) / uRes.y));
   vec3 col = bg;
 
   // ── outline wobble: seamless around the circle ──
@@ -110,7 +111,7 @@ void main() {
   for (int i = 0; i < 5; i++) {
     float r = 1.32 + float(i) * 0.33 + 0.02 * sin(t * 0.4 + float(i));
     float line = 1.0 - smoothstep(0.0, 1.3 * px, abs(d - r));
-    col = mix(col, vec3(0.80, 0.82, 0.85), line * 0.55);
+    col = mix(col, mix(vec3(0.80, 0.82, 0.85), vec3(0.25, 0.25, 0.245), uDark), line * 0.55);
   }
 
   // ── rotating cyan arcs ──
@@ -182,7 +183,7 @@ void main() {
   }
 
   // soft halo just outside
-  col = mix(col, mix(vec3(0.80, 0.88, 0.98), vec3(0.92, 0.84, 0.97), uWake), 0.25 * exp(-max(d - rr, 0.0) * 14.0) * step(rr, d));
+  col = mix(col, mix(vec3(0.80, 0.88, 0.98), vec3(0.92, 0.84, 0.97), uWake), mix(0.25, 0.1, uDark) * exp(-max(d - rr, 0.0) * 14.0) * step(rr, d));
 
   // muted: drained of colour
   float grey = dot(col, vec3(0.299, 0.587, 0.114));
@@ -200,7 +201,7 @@ void main() {
 
   // Everything kept on the graphics card: made at the start, and again when the system took it back (an iPad does,
   // while another app is in front).
-  let prog, ringTex, uRes, uCenter, uRadius, uTime, uLevel, uThink, uPhase, uMute, uWake
+  let prog, ringTex, uRes, uCenter, uRadius, uTime, uLevel, uThink, uPhase, uMute, uWake, uDark
   const RING = 256
   const ringData = new Uint8Array(RING * 4)
   function build() {
@@ -228,7 +229,7 @@ void main() {
     uRes = U('uRes'), uCenter = U('uCenter'), uRadius = U('uRadius')
     uTime = U('uTime'), uLevel = U('uLevel'), uThink = U('uThink'), uPhase = U('uPhase')
     gl.uniform1i(U('uRing'), 0)
-    uMute = U('uMute'), uWake = U('uWake')
+    uMute = U('uMute'), uWake = U('uWake'), uDark = U('uDark')
   }
 
   try {
@@ -382,6 +383,7 @@ void main() {
     gl.uniform1f(uMute, mute)
     wake += ((host.dataset.wake === '1' ? 1 : 0) - wake) * (1 - Math.pow(0.9, k))
     gl.uniform1f(uWake, wake)
+    gl.uniform1f(uDark, document.documentElement.dataset.theme === 'dark' ? 1 : 0)
     updateRing(phase, (now - t0) / 1000)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
     raf = requestAnimationFrame(frame)

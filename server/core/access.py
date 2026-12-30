@@ -27,7 +27,9 @@ from __future__ import annotations
 import json
 import logging
 from ipaddress import ip_address
-from urllib.parse import parse_qs
+from urllib.parse import parse_qs, urlsplit
+
+from fastapi import HTTPException, Request
 
 from server.services.persistence.settings_store import token_ok
 from server.services.access.tailscale_identity import trusted_logins
@@ -165,3 +167,36 @@ class RemoteAccessMiddleware:
             "headers": [(b"content-type", b"application/json"), (b"content-length", str(len(body)).encode())],
         })
         await send({"type": "http.response.body", "body": body})
+
+
+def _same_origin(scope) -> bool:
+    """The request came from a page Luna served itself, not a site that made the browser call Luna.
+
+    tailscale serve adds the owner's login to every request from their device, including ones
+    another website triggers, so trusting the login for changes also needs proof the request came
+    from Luna's own page. Browsers always send Origin on POST/PUT/PATCH/DELETE and Sec-Fetch-Site
+    on every request, and pages can't forge either.
+    """
+    fetch_site = _header(scope, b"sec-fetch-site")
+    if fetch_site is not None:
+        return fetch_site == "same-origin"
+    origin = _header(scope, b"origin")
+    if not origin or origin == "null":
+        return False
+    host = _header(scope, b"x-forwarded-host") or _header(scope, b"host") or ""
+    return urlsplit(origin).netloc.lower() == host.split(",")[0].strip().lower()
+
+
+async def may_change_settings(scope, token: str | None) -> bool:
+    """Settings, plugin and model changes: Luna's access token, or the owner's trusted
+    Tailscale login on a request from Luna's own page (so it works from any of their devices)."""
+    if token_ok(token):
+        return True
+    login = tailscale_login(scope)
+    return bool(login) and login in await trusted_logins() and _same_origin(scope)
+
+
+async def require_settings_access(request: Request) -> None:
+    """FastAPI dependency for routes that change settings, plugins or models."""
+    if not await may_change_settings(request.scope, request.headers.get("x-luna-token")):
+        raise HTTPException(status_code=403, detail="Missing or invalid local access token.")

@@ -26,6 +26,9 @@ const IPC = {
   updater: {
     check: 'update:check',
     install: 'update:install',
+    info: 'update:info',
+    automatic: 'update:automatic',
+    download: 'update:download',
     status: 'update:status',
   },
   system: {
@@ -44,6 +47,11 @@ const IPC = {
     save: 'server:save',
     discover: 'server:discover',
   },
+  pc: {
+    get: 'pc:get',
+    save: 'pc:save',
+    show: 'pc:show',
+  },
 }
 
 // Local server or a remote one (Settings → Server). Fetched synchronously so
@@ -60,6 +68,11 @@ contextBridge.exposeInMainWorld('electronAPI', {
   testServer: (url, token) => ipcRenderer.invoke(IPC.server.test, { url, token }),
   saveServer: config => ipcRenderer.invoke(IPC.server.save, config),
   discoverServers: () => ipcRenderer.invoke(IPC.server.discover),
+
+  // Windows features: quick questions, away screen, work setup
+  getPcConfig: () => ipcRenderer.invoke(IPC.pc.get),
+  savePcConfig: config => ipcRenderer.invoke(IPC.pc.save, config),
+  showPcWindow: name => ipcRenderer.invoke(IPC.pc.show, name),
 
   // Window controls
   minimize: () => ipcRenderer.invoke(IPC.window.minimize),
@@ -94,6 +107,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
 
   // Updater
   checkForUpdates: () => ipcRenderer.invoke(IPC.updater.check),
+  getUpdateInfo: () => ipcRenderer.invoke(IPC.updater.info),
+  setAutomaticUpdates: on => ipcRenderer.invoke(IPC.updater.automatic, on),
+  downloadUpdate: () => ipcRenderer.invoke(IPC.updater.download),
   installUpdate: () => ipcRenderer.invoke(IPC.updater.install),
   onUpdateStatus: cb => {
     const handler = (_event, status) => cb(status)

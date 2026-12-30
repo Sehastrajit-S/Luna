@@ -48,7 +48,7 @@ class _Base(unittest.TestCase):
         activity_tracker._pc_pending.clear()
         self.room = mock.patch("server.services.activity.activity_tracker._room_state", return_value={})
         self.room.start()
-        self.no_pc = mock.patch("server.services.training.dataset_recorder.pc_state", return_value=None)
+        self.no_pc = mock.patch("server.services.perception.pc_report.pc_state", return_value=None)
         self.no_pc.start()
         self.tz = mock.patch("server.services.location.geo.user_tz", return_value=PHOENIX)
         self.tz.start()

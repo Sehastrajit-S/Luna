@@ -50,8 +50,8 @@ download() {
 }
 
 # URL of the newest release's file whose name matches an extended regex.
-# Asks the GitHub API rather than guessing the name, so it works with
-# versioned (Luna-0.2.1-macos-arm64.dmg) and fixed (Luna-macos-arm64.dmg) names.
+# Asks the GitHub API rather than guessing the name, so it also works with releases up to
+# 0.4.0, which had one Mac file per chip (Luna-macos-arm64.dmg).
 asset_url() {
   api="https://api.github.com/repos/${REPO}/releases/latest"
   if command -v curl >/dev/null 2>&1; then json="$(curl -fsSL -H 'User-Agent: luna-installer' "$api")" || json=""
@@ -68,7 +68,7 @@ install_app() {
   case "$os" in
     Darwin)
       case "$arch" in arm64) march="arm64" ;; *) march="x64" ;; esac
-      url="$(asset_url "Luna-([0-9.]+-)?macos-${march}\.dmg")"
+      url="$(asset_url "Luna-([0-9.]+-)?macos(-${march})?\.dmg")"
       file="${url##*/}"
       tmp="$(mktemp -d)"
       say "Downloading ${file}"
@@ -86,7 +86,6 @@ install_app() {
     Linux)
       case "$arch" in
         x86_64|amd64) larch="(x64|x86_64)" ;;
-        aarch64|arm64) larch="arm64" ;;
         *) fail "no desktop build for ${arch}; use --docker" ;;
       esac
       dest="${HOME}/.local/bin"
@@ -99,6 +98,7 @@ install_app() {
       # an extra system package or a follow-up sudo command.
       base="${HOME}/.local/share/luna"
       release="${base}/${url##*/}"
+      rm -rf "${release}/squashfs-root"
       mkdir -p "$release"
       say "Preparing the desktop app"
       (cd "$release" && "${dest}/luna.AppImage" --appimage-extract >/dev/null)

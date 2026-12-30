@@ -24,7 +24,7 @@ export default function Contributing() {
 
         <Steps>
           <Step num={1} title="Fork the repository">
-            <p>Click <strong>Fork</strong> on <a href="https://github.com/Sehastrajit-S/Luna" target="_blank" rel="noopener noreferrer" style={{ color: '#7c3aed' }}>github.com/Sehastrajit-S/Luna</a>.
+            <p>Click <strong>Fork</strong> on <a href="https://github.com/Sehastrajit-S/Luna" target="_blank" rel="noopener noreferrer">github.com/Sehastrajit-S/Luna</a>.
             This creates your own copy where you can push changes freely.</p>
           </Step>
 
@@ -49,7 +49,7 @@ pip install -r server/requirements.txt`}</code></pre>
               <pre><code>{`copy .env.example .env`}</code></pre>
             </CodeFile>
             <p>Set at minimum <code>user_name</code>, <code>ollama_model</code>, and <code>embedding_model</code>.
-            See the <a href="/environment" style={{ color: '#7c3aed' }}>Environment</a> page for details.</p>
+            See the <a href="/environment">Environment</a> page for details.</p>
           </Step>
 
           <Step num={5} title="Verify everything works">

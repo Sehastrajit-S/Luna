@@ -65,7 +65,7 @@ export const codebaseCategories = [
           'Defines a FastAPI app with a lifespan manager that initializes the database and starts scheduler/process lifecycle.',
           'Registers APIKeyMiddleware for optional auth protection on API routes.',
           'Adds CORS middleware and mounts static frontend assets when the production build exists.',
-          'Includes routers for chat, memory, calendar, system, voice, Spotify, state, training, sleep, vision, Luna, and agent APIs.',
+          'Includes routers for chat, memory, calendar, system, voice, Spotify, state, sleep, vision, Luna, and agent APIs.',
           'Serves the SPA shell as a fallback route when the frontend is built to disk.',
         ],
       },

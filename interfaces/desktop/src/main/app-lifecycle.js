@@ -8,6 +8,7 @@
 const { app, BrowserWindow } = require('electron')
 const backend = require('./server/process-manager')
 const trayService = require('./services/tray-service')
+const pcService = require('./services/pc-service')
 const windowRegistry = require('./windows/window-registry')
 const { createMainWindow } = require('./windows/main-window')
 const logger = require('./services/logger')
@@ -45,6 +46,7 @@ function wireLifecycle() {
 
   app.on('before-quit', () => {
     logger.info('App quitting — shutting down backend and tray')
+    pcService.stop()
     backend.shutdown()
     trayService.destroyTray()
   })

@@ -12,7 +12,7 @@ from server.config import settings
 from server.models.database import init_db, Base, engine
 from server.services.activity.activity_tracker import Activity
 from server.services.scheduler import luna_scheduler
-from server.routers import chat, memory, calendar, system, voice as voice_router, spotify as spotify_router, state as state_router, train as train_router, sleep as sleep_router, luna as luna_router, agent as agent_router, channels as channels_router, admin as admin_router, workspace_integrations as workspace_integrations_router
+from server.routers import chat, memory, calendar, system, voice as voice_router, spotify as spotify_router, state as state_router, sleep as sleep_router, luna as luna_router, agent as agent_router, channels as channels_router, admin as admin_router, workspace_integrations as workspace_integrations_router
 from server.routers.proactive import router as proactive_router
 from server.routers.hud import router as hud_router
 from server.routers.engine import router as engine_router
@@ -30,6 +30,7 @@ from server.routers.site_view import router as site_view_router
 from server.routers.shopping import router as shopping_router
 from server.apps.budget.router import router as budget_router
 from server.apps.tasks.router import router as tasks_router
+from server.apps.projects.router import router as projects_router
 from server.apps.notes.router import router as notes_router
 from server.routers.apps import router as apps_router
 from server.routers.plugins import router as plugins_router
@@ -95,6 +96,11 @@ async def lifespan(app: FastAPI):
         import asyncio
         from server.services.knowledge import search as _library_search
         library_task = asyncio.create_task(_library_search.run_forever())
+    roadmap_task = None
+    if jobs:
+        import asyncio
+        from server.apps.projects import roadmaps as _roadmaps
+        roadmap_task = asyncio.create_task(_roadmaps.keep_synced())
     signal_task = None
     from server.services.channels import signal_poller
     if jobs and signal_poller.configured():
@@ -111,6 +117,8 @@ async def lifespan(app: FastAPI):
         health_task.cancel()
     if signal_task is not None:
         signal_task.cancel()
+    if roadmap_task is not None:
+        roadmap_task.cancel()
     if library_task is not None:
         library_task.cancel()
     await tracer.flush()
@@ -197,7 +205,6 @@ app.include_router(system.router)
 app.include_router(voice_router.router)
 app.include_router(spotify_router.router)
 app.include_router(state_router.router)
-app.include_router(train_router.router)
 app.include_router(sleep_router.router)
 app.include_router(luna_router.router)
 app.include_router(agent_router.router)
@@ -220,6 +227,7 @@ app.include_router(site_view_router)
 app.include_router(shopping_router)
 app.include_router(budget_router)
 app.include_router(tasks_router)
+app.include_router(projects_router)
 app.include_router(notes_router)
 app.include_router(apps_router)
 app.include_router(plugins_router)
@@ -232,8 +240,6 @@ app.include_router(engine_router)
 if os.environ.get("LUNA_EVAL_MODE") == "1":           # simulated time, for tests/evals only
     from server.routers.eval_clock import router as eval_clock_router  # noqa: E402
     app.include_router(eval_clock_router)
-from server.routers.training import router as training_router  # noqa: E402
-app.include_router(training_router)
 
 # Serve Office Add-in static files at /addin/office/
 office_addin_dir = Path(__file__).parent.parent / "external_apps" / "office"
@@ -259,10 +265,6 @@ if (web_ui_dir / "index.html").exists():
     web_ui_resources = Path(settings.web_ui_resources)
     if web_ui_resources.exists():
         app.mount("/resources", _RevalidatedStaticFiles(directory=str(web_ui_resources)), name="web-ui-resources")
-
-    @app.api_route("/training.html", methods=["GET", "HEAD"], include_in_schema=False)
-    async def redirect_training_page():
-        return RedirectResponse("/apps/training/")
 
     app.mount("/", _RevalidatedStaticFiles(directory=str(web_ui_dir), html=True), name="web-ui")
 # Fallback: React frontend (production build)

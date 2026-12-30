@@ -547,7 +547,7 @@ def phone_away(now: datetime | None = None) -> bool:
 
 def tick(now: datetime | None = None) -> str | None:
     """Every minute (scheduler): the phone's distance from home and PC use. Returns what changed, if anything."""
-    from server.services.training import dataset_recorder
+    from server.services.perception import pc_report
 
     now = now or _now()
     data = status()
@@ -565,7 +565,7 @@ def tick(now: datetime | None = None) -> str | None:
             back = leave("phone", now)
             _push_brief(back, now)
             return "back"
-    pc = dataset_recorder.pc_state()
+    pc = pc_report.pc_state()
     since = datetime.fromisoformat(data["since"]) if data.get("since") else now
     # At the PC well after "good night": you're up (no morning brief at 2 am)
     if data.get("clock"):

@@ -57,6 +57,12 @@ class Settings(BaseSettings):
     app_name: str = "Luna"
     host: str = "127.0.0.1"
     port: int = 8899
+    # Theme of the app and web UI: "light", "dark" (charcoal, serif titles) or "system".
+    ui_theme: str = "light"
+    # How Luna is used: "local" (this device only) or "tailscale" (all your devices over Tailscale).
+    # Applies to everything Luna links to: with "tailscale", add-ons she reaches on this machine
+    # (SearXNG, Langfuse, …) are linked at the same port on public_url's host. See link_for().
+    access_mode: str = "local"
     # Where your other devices reach this server, e.g. https://my-server.tailnet.ts.net:8899. Empty = this computer only.
     public_url: str = ""
     debug: bool = False
@@ -111,8 +117,6 @@ class Settings(BaseSettings):
     agent_loop_enabled: bool = True
     # Scheduler + lifecycle processes (reminders, check-ins). Off for test instances.
     background_jobs_enabled: bool = True
-    # One local JSONL line per chat turn (route, tools, rule decisions) to train a router.
-    decision_log_enabled: bool = True
     agent_max_steps: int = 10
     agent_tool_result_chars: int = 6000      # per tool result sent back to the model
     agent_confirm_timeout_s: int = 120       # how long a risky tool waits for approval
@@ -353,6 +357,19 @@ class Settings(BaseSettings):
     spotify_client_id: str = ""
     spotify_client_secret: str = ""
 
+    # ── Monitoring: Langfuse (opt-in) ─────────────────────────────────────────
+    # Sends Luna's spans (model calls with model and token counts, memory lookups, tool calls;
+    # no message text) to a Langfuse server. All three set = on. deploy/langfuse, docs/addons.md.
+    langfuse_url: str = ""          # e.g. http://127.0.0.1:3100
+    langfuse_public_key: str = ""   # pk-lf-…
+    langfuse_secret_key: str = ""   # sk-lf-…
+
+    # ── Web search ──────────────────────────────────────────────────────────
+    # A SearXNG instance (self-hosted meta-search) for every web search, e.g.
+    # http://127.0.0.1:8888. Its JSON format must be enabled. Empty: DuckDuckGo.
+    # DuckDuckGo stays the fallback when SearXNG fails or finds nothing.
+    searxng_url: str = ""
+
     # ── Store price comparison (Google Shopping via SerpApi, opt-in) ─────────
     # Compares one product's price at Walmart, Costco, Target, Sam's Club and
     # Safeway. Free key at serpapi.com (100 searches/month).
@@ -447,6 +464,24 @@ class Settings(BaseSettings):
     rl_learning_rate: float = 0.08
     rl_decay: float = 0.995
 
+    def link_for(self, url: str) -> str:
+        """The address to show a person for a service Luna reaches at `url`.
+
+        With access_mode "tailscale", a service on this machine (127.0.0.1/localhost) is linked at
+        the same port on public_url's host over HTTPS: what `tailscale serve --https=<port>
+        http://127.0.0.1:<port>` provides. Anything else is returned unchanged.
+        """
+        from urllib.parse import urlsplit, urlunsplit
+
+        url = (url or "").strip()
+        if self.access_mode != "tailscale" or not url or not self.public_url:
+            return url
+        parts, public = urlsplit(url), urlsplit(self.public_url.strip())
+        if parts.hostname not in ("127.0.0.1", "localhost", "::1") or not public.hostname:
+            return url
+        port = f":{parts.port}" if parts.port else ""
+        return urlunsplit(("https", f"{public.hostname}{port}", parts.path, parts.query, parts.fragment))
+
     def public_base_url(self) -> str:
         """The address for links opened on another device, without a trailing slash."""
         return (self.public_url or "").strip().rstrip("/") or f"http://127.0.0.1:{self.port}"
@@ -512,13 +547,36 @@ def save_runtime_secret(key: str, value: str) -> None:
     setattr(settings, key, value)
 
 
-settings = Settings()
+def _saved_over_environment() -> dict[str, str]:
+    """What Settings saved, for keys the environment also sets: those win.
+
+    In Docker the image points LUNA_ENV_FILE at a file on the data volume, which only the
+    Settings page writes, while compose's env_file passes the server's .env as environment
+    variables. Environment variables beat env files, so a change made in Settings (the theme,
+    a model, a URL) to a key the .env also sets never took effect. Only with LUNA_ENV_FILE
+    (Luna's own settings file); a hand-edited .env without it keeps the usual precedence.
+    """
+    path = os.getenv("LUNA_ENV_FILE")
+    if not path or not Path(path).is_file():
+        return {}
+    try:
+        from dotenv import dotenv_values
+        saved = dotenv_values(path)
+    except Exception:  # noqa: BLE001 — a broken file shouldn't stop Luna starting
+        return {}
+    fields = {name.lower() for name in Settings.model_fields}
+    in_env = {name.lower() for name in os.environ}
+    return {k.lower(): v for k, v in saved.items()
+            if v is not None and k.lower() in fields and k.lower() in in_env}
+
+
+settings = Settings(**_saved_over_environment())
 _apply_runtime_secrets(settings)
 
 
 def reload_settings() -> None:
     """Re-read the env file(s) and update the global settings object in-place."""
-    fresh = Settings()
+    fresh = Settings(**_saved_over_environment())
     for field in Settings.model_fields:
         try:
             setattr(settings, field, getattr(fresh, field))

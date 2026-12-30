@@ -87,9 +87,8 @@
     dialog = element('dialog', 'model-setup')
     dialog.setAttribute('aria-labelledby', 'model-setup-title')
     const header = element('header', 'setup-heading')
-    const logo = element('img', 'setup-logo')
-    logo.src = '../../resources/logo_icon.png'
-    logo.alt = ''
+    const logo = element('span', 'setup-logo luna-mark')
+    logo.setAttribute('aria-hidden', 'true')
     const intro = element('div')
     const title = element('h1', '', 'Welcome to Luna')
     title.id = 'model-setup-title'
@@ -182,6 +181,7 @@
     cloud.actions.append(button('Use a cloud provider', async () => {
       close()
       await window.lunaOpenSettings?.()
+      window.lunaShowSettingsPage?.('ai')
       const provider = document.getElementById('setting-llm_provider')
       provider?.closest('.settings-section')?.scrollIntoView({ block: 'center' })
       provider?.focus({ preventScroll: true })

@@ -8,6 +8,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <link rel="apple-touch-icon" href="../../resources/logo_icon.png" />
 <title>Luna</title>
+<script src="theme.js"></script>
+<script src="restore-early.js"></script>
 <link rel="stylesheet" href="styles.css" />
 <link rel="stylesheet" href="setup/appearance.css" />
 <link rel="stylesheet" href="apps/systems/app.css" />
@@ -19,14 +21,17 @@
 <link rel="stylesheet" href="apps/meetings/app.css" />
 <link rel="stylesheet" href="apps/news/app.css" />
 <link rel="stylesheet" href="apps/scanner/app.css" />
+<link rel="stylesheet" href="apps/face.css" />
 <link rel="stylesheet" href="apps/budget/app.css" />
 <link rel="stylesheet" href="apps/tasks/app.css" />
 <link rel="stylesheet" href="apps/remote/app.css" />
 <link rel="stylesheet" href="apps/notes/app.css" />
-<link rel="stylesheet" href="apps/deskspace/app.css" />
 <link rel="stylesheet" href="apps/launcher/styles.css" />
 <link rel="stylesheet" href="plugins/styles.css" />
 <link rel="stylesheet" href="apps/clock/app.css" />
+<link rel="stylesheet" href="apps/displays/app.css" />
+<link rel="stylesheet" href="dark.css" />
+<link rel="stylesheet" href="dark-fixes.css" />
 </head>
 <body>
   <div class="app-frame">
@@ -61,7 +66,7 @@
       </div>
       <section class="conversation" id="conversation">
         <div class="empty-conversation is-hidden" id="empty-conversation">
-          <span class="empty-conversation-mark"><img src="../../resources/logo_icon.png" width="24" height="24" alt="" /></span>
+          <span class="empty-conversation-mark"><span class="luna-mark" aria-hidden="true"></span></span>
           <h2 data-normal="Start a new conversation" data-temporary="Temporary chat">Start a new conversation</h2>
           <p data-normal="Ask Luna anything. Your new chat will appear in your chats once you send a message." data-temporary="This chat won’t appear in Recent, and Luna won’t remember anything from it. It’s deleted as soon as you leave.">Ask Luna anything. Your new chat will appear in your chats once you send a message.</p>
         </div>
@@ -75,7 +80,7 @@
 
         <div class="msg-row msg-row-luna">
           <span class="avatar avatar-luna">
-            <img src="../../resources/logo_icon.png" width="16" height="16" alt="" />
+            <span class="luna-mark" aria-hidden="true"></span>
           </span>
           <div class="bubble bubble-luna">
             <p class="lead">Of course! I'd love to help you plan a 7-day trip to Japan.</p>
@@ -206,54 +211,103 @@
             <h1>Settings</h1>
             <p class="sub">Saved to Luna's .env and applied right away.</p>
           </div>
-          <section class="settings-section server-connection" id="server-connection" hidden>
-            <h2>Server</h2>
-            <div class="settings-row">
-              <div class="settings-text">
-                <label for="server-mode">Luna server <span class="settings-badge" id="server-mode-badge"></span></label>
-                <p class="settings-help">Run Luna on this computer, or connect to one shared from another computer with <code>luna serve --tailscale</code>.</p>
-              </div>
-              <select class="server-input settings-input" id="server-mode">
-                <option value="local">This computer</option>
-                <option value="remote">Remote over Tailscale</option>
-              </select>
+          <div class="settings-layout">
+            <nav class="settings-nav" id="settings-nav" aria-label="Settings categories"></nav>
+            <div class="settings-panes">
+              <section class="settings-section server-connection" id="pc-features" hidden>
+                <h2>This PC</h2>
+                <div class="settings-row">
+                  <div class="settings-text">
+                    <label for="pc-enabled">Ask from anywhere, away screen and work setup</label>
+                    <p class="settings-help">Luna's server is told how long this PC has been idle and which screens it has. Sharing the app in front is a separate choice in PC settings.</p>
+                  </div>
+                  <label class="settings-switch"><input type="checkbox" role="switch" class="settings-input" id="pc-enabled" /><span class="settings-switch-track" aria-hidden="true"></span></label>
+                </div>
+                <div class="settings-row">
+                  <div class="settings-text">
+                    <label for="pc-shortcut">Ask Luna shortcut</label>
+                    <p class="settings-help">Opens the question box over whatever you're doing.</p>
+                  </div>
+                  <select class="settings-input" id="pc-shortcut"></select>
+                </div>
+                <div class="settings-actions server-actions">
+                  <span class="settings-status" id="pc-status" role="status"></span>
+                  <button type="button" class="settings-reset" id="pc-work">Work setup</button>
+                  <button type="button" class="settings-reset" id="pc-settings">PC settings</button>
+                </div>
+              </section>
+              <section class="settings-section server-connection" id="app-updates" hidden>
+                <h2>Updates</h2>
+                <div class="settings-row">
+                  <div class="settings-text">
+                    <span>Luna</span>
+                    <p class="settings-help" id="update-version"></p>
+                  </div>
+                  <button type="button" class="settings-reset" id="update-go">Check for updates</button>
+                </div>
+                <div class="settings-row" id="update-auto-row">
+                  <div class="settings-text">
+                    <label for="update-auto">Update automatically</label>
+                    <p class="settings-help">Downloads new versions and installs them when you quit Luna.</p>
+                  </div>
+                  <label class="settings-switch"><input type="checkbox" role="switch" class="settings-input" id="update-auto" /><span class="settings-switch-track" aria-hidden="true"></span></label>
+                </div>
+                <div class="settings-actions server-actions"><span class="settings-status" id="update-status" role="status"></span></div>
+              </section>
+              <section class="settings-section server-connection" id="server-connection" hidden>
+                <h2>Server</h2>
+                <div class="settings-row">
+                  <div class="settings-text">
+                    <label for="server-mode">Luna server <span class="settings-badge" id="server-mode-badge"></span></label>
+                    <p class="settings-help">Run Luna on this computer, or connect to one shared from another computer with <code>luna serve --tailscale</code>.</p>
+                  </div>
+                  <select class="server-input settings-input" id="server-mode">
+                    <option value="local">This computer</option>
+                    <option value="remote">Remote over Tailscale</option>
+                  </select>
+                </div>
+                <div class="server-remote-row server-found">
+                  <div class="server-found-head">
+                    <span class="settings-help" id="server-found-status">Looking for Luna on your tailnet…</span>
+                    <button type="button" class="server-rescan" id="server-rescan">Search again</button>
+                  </div>
+                  <div class="server-found-list" id="server-found-list" role="list"></div>
+                </div>
+                <div class="settings-row server-remote-row">
+                  <div class="settings-text">
+                    <label for="server-url">Server URL</label>
+                    <p class="settings-help">Filled in when you pick a server above, or type one, e.g. https://my-pc.tailnet.ts.net:8899</p>
+                  </div>
+                  <input class="server-input settings-input" id="server-url" type="url" placeholder="https://my-pc.tailnet.ts.net:8899" autocomplete="off" spellcheck="false" />
+                </div>
+                <div class="settings-row server-remote-row server-token-row" hidden>
+                  <div class="settings-text">
+                    <label for="server-token">Access token</label>
+                    <p class="settings-help">Only needed when the server doesn’t trust your Tailscale account. Printed by <code>luna serve --tailscale</code>.</p>
+                  </div>
+                  <input class="server-input settings-input" id="server-token" type="password" autocomplete="new-password" spellcheck="false" />
+                </div>
+                <div class="settings-actions server-actions">
+                  <span class="settings-status" id="server-status" role="status"></span>
+                  <button type="button" class="settings-reset" id="server-test">Test connection</button>
+                  <button type="button" class="settings-save" id="server-save" disabled>Save and restart</button>
+                </div>
+              </section>
+              <form id="settings-form" autocomplete="off">
+                <div id="settings-sections"><p class="settings-loading">Loading settings…</p></div>
+                <div class="settings-actions">
+                  <span class="settings-status" id="settings-status" role="status"></span>
+                  <button type="button" class="settings-reset" id="settings-reset" disabled>Discard</button>
+                  <button type="submit" class="settings-save" id="settings-save" disabled>Save changes</button>
+                </div>
+              </form>
             </div>
-            <div class="server-remote-row server-found">
-              <div class="server-found-head">
-                <span class="settings-help" id="server-found-status">Looking for Luna on your tailnet…</span>
-                <button type="button" class="server-rescan" id="server-rescan">Search again</button>
-              </div>
-              <div class="server-found-list" id="server-found-list" role="list"></div>
-            </div>
-            <div class="settings-row server-remote-row">
-              <div class="settings-text">
-                <label for="server-url">Server URL</label>
-                <p class="settings-help">Filled in when you pick a server above, or type one, e.g. https://my-pc.tailnet.ts.net:8899</p>
-              </div>
-              <input class="server-input settings-input" id="server-url" type="url" placeholder="https://my-pc.tailnet.ts.net:8899" autocomplete="off" spellcheck="false" />
-            </div>
-            <div class="settings-row server-remote-row server-token-row" hidden>
-              <div class="settings-text">
-                <label for="server-token">Access token</label>
-                <p class="settings-help">Only needed when the server doesn’t trust your Tailscale account. Printed by <code>luna serve --tailscale</code>.</p>
-              </div>
-              <input class="server-input settings-input" id="server-token" type="password" autocomplete="new-password" spellcheck="false" />
-            </div>
-            <div class="settings-actions server-actions">
-              <span class="settings-status" id="server-status" role="status"></span>
-              <button type="button" class="settings-reset" id="server-test">Test connection</button>
-              <button type="button" class="settings-save" id="server-save" disabled>Save and restart</button>
-            </div>
-          </section>
-          <form id="settings-form" autocomplete="off">
-            <div id="settings-sections"><p class="settings-loading">Loading settings…</p></div>
-            <div class="settings-actions">
-              <span class="settings-status" id="settings-status" role="status"></span>
-              <button type="button" class="settings-reset" id="settings-reset" disabled>Discard</button>
-              <button type="submit" class="settings-save" id="settings-save" disabled>Save changes</button>
-            </div>
-          </form>
+          </div>
         </div>
+      </div>
+
+      <div id="view-plugins" class="view is-hidden">
+        <div class="plugins-page" id="plugins-page"></div>
       </div>
 
       <script src="apps/meetings/view.js"></script>
@@ -349,11 +403,14 @@
   </div>
 
   <script src="icons.js"></script>
+  <script src="version.js"></script>
+  <script src="phone-app.js"></script>
   <script src="web-shim.js"></script>
   <script src="auth-fetch.js"></script>
   <script src="server-connection.js"></script>
+  <script src="pc-features.js"></script>
+  <script src="updates.js"></script>
   <script src="window-controls.js"></script>
-  <script src="apps/deskspace/view.js"></script>
 
   <div class="voice-only" id="voice-only" role="dialog" aria-modal="true" aria-label="Voice mode" hidden>
     <div class="vo-stage">
@@ -429,7 +486,9 @@
   <script src="attachments.js"></script>
   <script src="composer-plus.js"></script>
   <script src="voice-input.js"></script>
+  <script src="settings-icons.js"></script>
   <script src="plugins/settings.js"></script>
+  <script src="plugins/page.js"></script>
   <script src="settings.js"></script>
   <script src="personality.js"></script>
   <script src="mood-brain.js"></script>
@@ -439,6 +498,7 @@
   <script src="apps/news/app.js"></script>
   <script src="apps/meetings/app.js"></script>
   <script src="apps/scanner/app.js"></script>
+  <script src="apps/face.js"></script>
   <script src="apps/budget/app.js"></script>
   <script src="apps/tasks/app.js"></script>
   <script src="apps/notes/app.js"></script>
@@ -447,14 +507,13 @@
   <script src="vo-sphere.js"></script>
   <script src="apps/launcher/custom-app-builder.js"></script>
   <script src="apps/launcher/custom-apps.js"></script>
-  <script src="apps/deskspace/app.js"></script>
-  <script src="apps/built-ins.js"></script>
   <script src="apps/missions/app.js"></script>
   <script src="apps/recipes/app.js"></script>
   <script src="apps/lab/app.js"></script>
   <script src="apps/systems/app.js"></script>
   <script src="apps/library/app.js"></script>
   <script src="apps/clock/app.js"></script>
+  <script src="apps/displays/app.js"></script>
   <script src="apps/launcher/index.js"></script>
   <script src="orb-pages.js"></script>
   <script src="object-tracker.js"></script>

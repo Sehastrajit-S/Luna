@@ -507,7 +507,7 @@ def graph(neighbours: int = 3, min_cos: float = 0.55, limit: int = 400) -> dict:
     Documents without vectors yet are linked within their shelf instead, so nothing floats alone.
     """
     with _lock:
-        docs = db().execute("SELECT id, title, shelf_id, kind, chunks, used, updated FROM documents "
+        docs = db().execute("SELECT id, title, shelf_id, kind, chunks, used, created, updated FROM documents "
                             "ORDER BY updated DESC LIMIT ?", (limit,)).fetchall()
         rows = db().execute("SELECT doc_id, vector FROM chunks WHERE vector IS NOT NULL").fetchall()
     sums: dict[str, np.ndarray] = {}
@@ -543,7 +543,8 @@ def graph(neighbours: int = 3, min_cos: float = 0.55, limit: int = 400) -> dict:
             edges.setdefault(tuple(sorted((a, b))), 0.3)
     return {
         "nodes": [{"id": d["id"], "title": d["title"], "shelf_id": d["shelf_id"], "kind": d["kind"],
-                   "passages": d["chunks"], "used": d["used"], "embedded": d["id"] in sums} for d in docs],
+                   "passages": d["chunks"], "used": d["used"], "embedded": d["id"] in sums,
+                   "created": d["created"], "updated": d["updated"]} for d in docs],
         "edges": [{"a": a, "b": b, "w": round(w, 3)} for (a, b), w in edges.items()],
         "shelves": [{"id": s["id"], "name": s["name"], "documents": s["documents"]} for s in shelves()],
         "stats": stats(),

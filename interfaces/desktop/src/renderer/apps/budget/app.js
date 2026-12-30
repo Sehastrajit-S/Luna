@@ -11,6 +11,7 @@
   const $ = id => document.getElementById(id)
   const root = $('view-budget')
   if (!root) return
+  const face = window.lunaFace
 
   // The server's currency (settings budget_currency), from each summary.
   let money = new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD' })
@@ -92,8 +93,7 @@
       render()
     } catch (error) {
       if (id !== requestId) return
-      $('bud-hero').innerHTML = ''
-      $('bud-hero').append(el('p', 'bud-empty', `Couldn’t load your budget. ${error.message}`))
+      $('bud-hero').replaceChildren(el('p', 'fx-empty', `Couldn’t load your budget. ${error.message}`))
     }
   }
 
@@ -106,78 +106,41 @@
 
   // ── Overview ───────────────────────────────────────────────────────────
   function renderHero() {
-    const hero = $('bud-hero')
-    hero.innerHTML = ''
-    const d = data
-    const main = el('div', 'bud-hero-main')
+    const d = data, over = d.budget > 0 && d.left < 0
+    const shown = d.budget > 0 ? Math.abs(d.left) : d.spent
+    // Whole amounts in the big number; the exact one is in the line below it.
+    const big = new Intl.NumberFormat(undefined, { style: 'currency', currency: money.resolvedOptions().currency, maximumFractionDigits: 0 }).format(shown)
+    const daysLeft = month === thisMonth() ? Math.max(0, d.days_in_month - d.days_elapsed) : null
+    const hero = face.readout(big, { bad: over })
+    hero.querySelector('.fx-digits').style.setProperty('--len', big.length)
+    $('bud-hero').replaceChildren(hero,
+      el('p', 'fx-place', d.budget > 0 ? over ? 'Over budget' : 'Left to spend' : 'Spent'),
+      el('p', 'fx-note', [d.budget > 0 ? `${fmt(d.spent)} spent of ${fmt(d.budget)}` : 'Set a monthly limit on a category to see what’s left.', daysLeft != null && `${daysLeft} day${daysLeft === 1 ? '' : 's'} to go`].filter(Boolean).join(' · ')))
     if (d.budget > 0) {
-      const over = d.left < 0
-      main.append(
-        el('p', 'bud-hero-label', over ? 'Over budget' : 'Left to spend'),
-        el('p', `bud-hero-amount${over ? ' is-over' : ''}`, fmt(Math.abs(d.left))),
-        el('p', 'bud-hero-sub', `${fmt(d.spent)} spent of ${fmt(d.budget)}`),
-      )
-      const bar = el('div', 'bud-bar bud-hero-bar')
-      const fill = el('span', `bud-bar-fill${over ? ' is-over' : ''}`)
-      fill.style.width = `${Math.min(100, (d.spent / d.budget) * 100)}%`
-      bar.append(fill)
-      if (d.days_elapsed && d.days_elapsed < d.days_in_month) {
-        const pace = el('i', 'bud-bar-pace')
-        pace.style.left = `${(d.days_elapsed / d.days_in_month) * 100}%`
-        pace.title = 'Today'
-        bar.append(pace)
-      }
-      main.append(bar)
-    } else {
-      main.append(
-        el('p', 'bud-hero-label', 'Spent'),
-        el('p', 'bud-hero-amount', fmt(d.spent)),
-        el('p', 'bud-hero-sub', 'Set a monthly limit on a category to see what’s left.'),
-      )
+      const bar = face.line(d.spent / d.budget * 100)
+      if (over) bar.classList.add('is-bad')
+      $('bud-hero').append(bar)
     }
-    const stats = el('div', 'bud-stats')
-    const stat = (label, value, cls = '') => {
-      const s = el('div', `bud-stat ${cls}`)
-      s.append(el('span', 'bud-stat-label', label), el('strong', '', value))
-      stats.append(s)
+    const stat = (label, value, bad) => {
+      const s = el('div', 'bud-stat')
+      s.append(el('small', '', label), el('strong', bad ? 'is-bad' : '', value))
+      return s
     }
-    stat('Income', fmt(d.income))
-    stat(d.saved < 0 ? 'Overspent' : 'Saved', fmt(Math.abs(d.saved)), d.saved < 0 ? 'is-over' : '')
-    stat('Per day', fmt(d.daily_average))
-    if (month === thisMonth()) stat('On pace for', fmt(d.projected), d.budget > 0 && d.projected > d.budget ? 'is-over' : '')
-    hero.append(main, stats)
+    $('bud-stats').replaceChildren(stat('Income', fmt(d.income)), stat(d.saved < 0 ? 'Overspent' : 'Saved', fmt(Math.abs(d.saved)), d.saved < 0),
+      stat('Per day', fmt(d.daily_average)), ...(month === thisMonth() ? [stat('On pace for', fmt(d.projected), d.budget > 0 && d.projected > d.budget)] : []))
   }
 
   // ── Categories ─────────────────────────────────────────────────────────
   function renderCategories() {
-    const list = $('bud-cats')
-    list.innerHTML = ''
     const cats = [...data.categories].sort((a, b) => b.spent - a.spent || (b.limit > 0) - (a.limit > 0))
-    for (const c of cats) {
-      const li = el('li')
-      const row = el('button', 'bud-cat')
-      row.type = 'button'
-      if (c.id == null) row.disabled = true
+    $('bud-cats').replaceChildren(...cats.map(c => {
       const over = c.limit > 0 && c.spent > c.limit
-      const head = el('div', 'bud-cat-head')
-      head.append(
-        catIcon('bud-icon', c),
-        el('span', 'bud-cat-name', c.name),
-        el('span', `bud-cat-amount${over ? ' is-over' : ''}`,
-          c.limit > 0 ? `${fmt(c.spent)} / ${fmt(c.limit)}` : c.spent ? fmt(c.spent) : 'Set limit'),
-      )
-      row.append(head)
-      if (c.limit > 0) {
-        const bar = el('div', 'bud-bar')
-        const fill = el('span', `bud-bar-fill${over ? ' is-over' : ''}`)
-        fill.style.width = `${Math.min(100, (c.spent / c.limit) * 100)}%`
-        bar.append(fill)
-        row.append(bar)
-      }
-      row.addEventListener('click', () => openCategory(c))
-      li.append(row)
-      list.append(li)
-    }
+      const li = face.row({ title: c.name, metaBad: over, valueBad: over, value: fmt(c.spent), open: c.id == null ? null : () => openCategory(c),
+        meta: c.limit > 0 ? over ? `${fmt(c.spent - c.limit)} over ${fmt(c.limit)}` : `${fmt(c.limit - c.spent)} left of ${fmt(c.limit)}` : 'No limit' })
+      li.prepend(catIcon('bud-icon', c))
+      if (c.limit > 0) { const bar = face.line(c.spent / c.limit * 100); if (over) bar.classList.add('is-bad'); li.append(bar) }
+      return li
+    }))
   }
 
   // ── Trend ──────────────────────────────────────────────────────────────
@@ -222,14 +185,14 @@
     ].join(' ').toLowerCase().includes(q))
 
     if (!txns.length) {
-      box.append(el('p', 'bud-empty', q ? 'No entries match.'
+      box.append(el('p', 'fx-empty', q ? 'No entries match.'
         : `Nothing logged for ${monthName(month)} yet. Add an expense or scan a receipt.`))
       return
     }
     let group = null
     for (const t of txns) {
       if (!group || group.date !== t.date) {
-        group = { date: t.date, total: 0, list: el('ul', 'bud-txn-list'), head: el('div', 'bud-day') }
+        group = { date: t.date, total: 0, list: el('ul', 'fx-rows'), head: el('p', 'fx-label') }
         group.head.append(el('span', '', dayLabel(t.date)), el('span', 'bud-day-total'))
         box.append(group.head, group.list)
       }
@@ -238,22 +201,10 @@
 
       const cat = names[t.category_id]
       const income = t.kind === 'income'
-      const li = el('li')
-      const row = el('button', 'bud-txn')
-      row.type = 'button'
-      const text = el('span', 'bud-txn-text')
-      text.append(
-        el('span', 'bud-txn-title', t.description || (income ? 'Income' : cat?.name || 'Expense')),
-        el('span', 'bud-txn-meta', [income ? 'Income' : cat?.name || 'Uncategorized', t.source === 'receipt' ? 'Receipt' : '']
-          .filter(Boolean).join(' · ')),
-      )
-      row.append(
-        income ? iconBox('bud-icon is-income', 'income') : catIcon('bud-icon', cat),
-        text,
-        el('span', `bud-txn-amount${income ? ' is-income' : ''}`, `${income ? '+' : '−'}${fmt(t.amount)}`),
-      )
-      row.addEventListener('click', () => openTransaction(t))
-      li.append(row)
+      const li = face.row({ title: t.description || (income ? 'Income' : cat?.name || 'Expense'), open: () => openTransaction(t), value: `${income ? '+' : '−'}${fmt(t.amount)}`,
+        meta: [income ? 'Income' : cat?.name || 'Uncategorized', t.source === 'receipt' ? 'Receipt' : ''].filter(Boolean).join(' · ') })
+      if (income) li.querySelector('.fx-row-value').classList.add('is-income')
+      li.prepend(income ? iconBox('bud-icon is-income', 'income') : catIcon('bud-icon', cat))
       group.list.append(li)
     }
   }
@@ -495,6 +446,7 @@
   $('bud-prev').addEventListener('click', () => { month = shiftMonth(month, -1); load() })
   $('bud-next').addEventListener('click', () => { if (month < thisMonth()) { month = shiftMonth(month, 1); load() } })
   $('bud-add-expense').addEventListener('click', () => data && openTransaction(null, { kind: 'expense' }))
+  $('bud-add-entry').addEventListener('click', () => data && openTransaction(null, { kind: 'expense' }))
   $('bud-add-income').addEventListener('click', () => data && openTransaction(null, { kind: 'income' }))
   $('bud-add-category').addEventListener('click', () => data && openCategory(null))
   $('bud-receipt').addEventListener('change', event => {
@@ -512,6 +464,12 @@
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape' && !$('bud-sheet').hidden) closeSheet()
   })
+
+  face.screens($('bud-app'), {
+    overview: { label: 'Overview', icon: '<path d="M12 3.5a8.5 8.5 0 1 0 8.5 8.5H12z"/><path d="M15.5 4.2a8.5 8.5 0 0 1 4.3 4.3h-4.3z"/>' },
+    categories: { label: 'Categories', icon: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/>' },
+    activity: { label: 'Activity', icon: '<path d="M8.5 6.5H20M8.5 12H20M8.5 17.5H20M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01"/>' },
+  }).show('overview')
 
   window.lunaApps.registerPage({
     id: "budget",

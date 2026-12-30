@@ -8,11 +8,7 @@ def check_deliveries():
     db = SessionLocal()
     try:
         from server.services.activity import delivery_watch
-        loop = asyncio.new_event_loop()
-        try:
-            loop.run_until_complete(delivery_watch.check(db))
-        finally:
-            loop.close()
+        asyncio.run(delivery_watch.check(db))
     except Exception as e:
         print(f"[activity] Delivery check failed: {e}")
     finally:

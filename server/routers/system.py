@@ -1,6 +1,6 @@
 import json
 import re
-from fastapi import APIRouter, Body, Header, HTTPException, Request
+from fastapi import APIRouter, Body, HTTPException, Request
 from server.models.schemas import AppLaunchRequest, StatusResponse
 from server.services.app_launcher import launch_app, close_app, list_app_profiles, list_known_apps
 from server.services.media.media_context import get_watching_context
@@ -302,14 +302,13 @@ async def llm_selection():
 
 @router.post("/llm-selection")
 async def set_llm_selection(
+    request: Request,
     body: dict = Body(...),
-    x_luna_token: str | None = Header(default=None),
 ):
     """Manual model choice from the chat box: {"mode": "auto"} | {"mode": "ollama", "server", "model"} | {"mode": "fallback"}."""
     from server.services.llm import selector
-    from server.services.persistence.settings_store import token_ok
-    if not token_ok(x_luna_token):
-        raise HTTPException(status_code=403, detail="Missing or invalid local access token.")
+    from server.core.access import require_settings_access
+    await require_settings_access(request)
     if not selector.enabled():
         raise HTTPException(status_code=409, detail="Model auto-selection is off (llm_auto_select).")
     try:

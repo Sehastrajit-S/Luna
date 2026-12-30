@@ -12,4 +12,4 @@ Put shared backend behavior in the package that owns it. App-specific code lives
 | Away mode, messages, or work integrations | [away](away/), [channels](channels/), [work_integrations](work_integrations/), [workspace_integrations](workspace_integrations/) |
 | Voice, music, and app widgets | [voice](voice/), [media](media/), [hud](hud/), [dashboard](dashboard/) |
 | Access, workspace files, and persistence | [access](access/), [workspaces](workspaces/), [persistence](persistence/) |
-| Diagnostics, training data, or model providers | [diagnostics](diagnostics/), [training](training/), [llm](llm/) |
+| Diagnostics or model providers | [diagnostics](diagnostics/), [llm](llm/) |

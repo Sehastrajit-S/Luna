@@ -65,10 +65,10 @@ def build(now: datetime | None = None) -> dict:
 
     pc_info: dict = {}
     try:
-        from server.services.training import dataset_recorder
+        from server.services.perception import pc_report
         from server.services.system_controls.pc_signals import MUSIC_APPS, classify
 
-        pc = dataset_recorder.pc_state()
+        pc = pc_report.pc_state()
         if pc:
             sig = classify(pc)
             pc_info = sig

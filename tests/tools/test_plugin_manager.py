@@ -33,7 +33,7 @@ class PluginManagerTests(unittest.TestCase):
             tempfile.TemporaryDirectory() as directory,
             patch.object(plugin_manager, "DATA_DIR", Path(directory)),
             patch.dict(plugin_manager.PLUGINS, {"github": plugin}),
-            patch.object(plugins, "token_ok", lambda token: token == "local-test-token"),
+            patch("server.core.access.token_ok", lambda token: token == "local-test-token"),
             TestClient(api) as client,
         ):
             path = "/api/plugins/github"
@@ -79,7 +79,7 @@ class PluginManagerTests(unittest.TestCase):
             tempfile.TemporaryDirectory() as directory,
             patch.object(plugin_manager, "DATA_DIR", Path(directory)),
             patch.dict(plugin_manager.PLUGINS, {"gmail": plugin}),
-            patch.object(plugins, "token_ok", lambda token: token == "local-test-token"),
+            patch("server.core.access.token_ok", lambda token: token == "local-test-token"),
             patch.object(gmail, "_request", new_callable=AsyncMock) as request,
             TestClient(api) as client,
         ):

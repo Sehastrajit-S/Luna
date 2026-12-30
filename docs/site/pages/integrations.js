@@ -18,9 +18,15 @@ const Badge = ({ label, color = 'purple' }) => (
   <span className={`int-badge int-badge-${color}`}>{label}</span>
 );
 
-const Card = ({ icon, title, subtitle, badges = [], note }) => (
+const logos = {
+  Ollama: 'ollama', 'LM Studio': 'lmstudio', 'llama.cpp': 'llamacpp', Anthropic: 'claude', Claude: 'claude', Google: 'gemini', Gemini: 'gemini',
+  Groq: 'groq', Mistral: 'mistral', Cohere: 'cohere', NVIDIA: 'nvidia', OpenAI: 'openai', OpenRouter: 'openrouter',
+};
+const logoFor = (title) => logos[Object.keys(logos).find((name) => title.startsWith(name))];
+
+const Card = ({ title, subtitle, badges = [], note }) => (
   <div className="int-card">
-    <div className="int-icon">{icon}</div>
+    {logoFor(title) && <span className="int-logo"><img src={`/images/models/${logoFor(title)}.svg`} alt="" width={26} height={26} /></span>}
     <div className="int-card-body">
       <div className="int-card-head">
         <span className="int-title">{title}</span>
@@ -38,9 +44,8 @@ const Grid = ({ children }) => (
   </div>
 );
 
-const PlatformCard = ({ icon, name, status, detail }) => (
+const PlatformCard = ({ name, status, detail }) => (
   <div className="int-platform-card">
-    <div className="int-platform-icon">{icon}</div>
     <div className="int-platform-name">{name}</div>
     <div className="int-platform-status"><Badge label={status} color={status === 'Full support' ? 'green' : status === 'Partial' ? 'blue' : 'gray'} /></div>
     <div className="int-detail">{detail}</div>
@@ -70,14 +75,12 @@ export default function Integrations() {
         </p>
 
         <Card
-          icon="🏠"
           title="Personal"
           subtitle="Local-first AI companion for daily individual use. Casual conversational tone. Voice, vision, Spotify, maps, app launcher, and desktop automation all enabled. No authentication required."
           badges={[{ label: 'Default', color: 'purple' }, { label: 'Single user', color: 'green' }]}
           note="luna_variant=personal  ·  Start with: luna dev"
         />
         <Card
-          icon="🏢"
           title="Business"
           subtitle="Professional team assistant. Multi-user JWT authentication, sliding-window rate limiting, Slack/Telegram/Discord messaging channels. No Spotify, no desktop launchers — focused on productivity and Q&A."
           badges={[{ label: 'Multi-user', color: 'blue' }, { label: 'Production-ready', color: 'purple' }]}
@@ -102,28 +105,24 @@ export default function Integrations() {
         <h3>Local inference</h3>
 
         <Card
-          icon="🦙"
           title="Ollama"
           subtitle="Runs models locally on your machine. The default provider. No API key, no internet required. Supports GPU acceleration via CUDA or Metal."
           badges={[{ label: 'Local', color: 'green' }, { label: 'Default', color: 'purple' }]}
           note="llm_provider=ollama  ·  ollama_base_url=http://localhost:11434  ·  ollama_model=qwen2.5:7b"
         />
         <Card
-          icon="🔬"
           title="LM Studio"
           subtitle="Local model server with a GUI. Exposes an OpenAI-compatible endpoint. Good for trying new GGUF models without configuring Ollama."
           badges={[{ label: 'Local', color: 'green' }]}
           note="llm_provider=openai-compatible  ·  openai_base_url=http://localhost:1234/v1"
         />
         <Card
-          icon="🦾"
           title="llama.cpp server"
           subtitle="Minimal OpenAI-compatible server. Maximum control over quantization and hardware utilisation."
           badges={[{ label: 'Local', color: 'green' }]}
           note="llm_provider=openai-compatible  ·  openai_base_url=http://localhost:8080/v1"
         />
         <Card
-          icon="🏠"
           title="Jan.ai"
           subtitle="Open-source local model manager with a desktop GUI. Exposes an OpenAI-compatible API on localhost."
           badges={[{ label: 'Local', color: 'green' }]}
@@ -133,56 +132,48 @@ export default function Integrations() {
         <h3>Cloud inference</h3>
 
         <Card
-          icon="🧠"
           title="Anthropic Claude"
           subtitle="Native Anthropic Messages API. Claude Sonnet and Opus models. Recommended for the Business variant — strong instruction following, long context, and function calling."
           badges={[{ label: 'Cloud', color: 'blue' }, { label: 'Business rec.', color: 'purple' }]}
           note="llm_provider=anthropic  ·  anthropic_api_key=sk-ant-…  ·  anthropic_model=claude-sonnet-4-5"
         />
         <Card
-          icon="✨"
           title="Google Gemini"
           subtitle="Native Google AI REST API. Gemini 2.0 Flash by default. Exceptional long-context performance (1M tokens) and multimodal support."
           badges={[{ label: 'Cloud', color: 'blue' }]}
           note="llm_provider=google  ·  google_api_key=AIza…  ·  google_model=gemini-2.0-flash"
         />
         <Card
-          icon="⚡"
           title="Groq"
           subtitle="Purpose-built LPU inference — LLaMA 3.3 70B at ~300 tok/s. Free tier available. Best for low-latency chat where speed matters more than context length."
           badges={[{ label: 'Cloud', color: 'blue' }, { label: 'Fast', color: 'purple' }]}
           note="llm_provider=groq  ·  groq_api_key=gsk_…  ·  groq_model=llama-3.3-70b-versatile"
         />
         <Card
-          icon="🪸"
           title="Cohere"
           subtitle="Command R+ with native RAG tooling. European data residency option. Strong at retrieval-augmented tasks and long structured outputs."
           badges={[{ label: 'Cloud', color: 'blue' }]}
           note="llm_provider=cohere  ·  cohere_api_key=…  ·  cohere_model=command-r-plus"
         />
         <Card
-          icon="🌬"
           title="Mistral AI"
           subtitle="Mistral Large, European-hosted and GDPR-friendly. Strong at coding and multilingual tasks."
           badges={[{ label: 'Cloud', color: 'blue' }, { label: 'GDPR', color: 'green' }]}
           note="llm_provider=mistral  ·  mistral_api_key=…  ·  mistral_model=mistral-large-latest"
         />
         <Card
-          icon="🤖"
           title="NVIDIA NIM"
           subtitle="NVIDIA-hosted or self-hosted NIM endpoints using the OpenAI-compatible chat completions API."
           badges={[{ label: 'Cloud', color: 'blue' }, { label: 'OpenAI-compatible', color: 'green' }]}
           note="llm_provider=nvidia-nim / nvidia_nim_base_url=https://integrate.api.nvidia.com/v1"
         />
         <Card
-          icon="ðŸ¤–"
           title="OpenAI"
           subtitle="GPT-4o, GPT-4o mini, o1, and future models via the official OpenAI API."
           badges={[{ label: 'Cloud', color: 'blue' }]}
           note="llm_provider=openai-compatible  ·  openai_base_url=https://api.openai.com/v1  ·  openai_model=gpt-4o"
         />
         <Card
-          icon="🌐"
           title="OpenRouter"
           subtitle="One API key for every major model: Claude, Gemini, GPT-4o, Mistral, Llama, Command R, and hundreds more. Pay-per-token, no subscriptions."
           badges={[{ label: 'Cloud', color: 'blue' }, { label: 'Any model', color: 'purple' }]}
@@ -226,28 +217,24 @@ openai_model=anthropic/claude-opus-4`}</code></pre>
         </p>
 
         <Card
-          icon="✈️"
           title="Telegram"
           subtitle="Set up a bot via @BotFather, point the webhook at your Luna instance. Supports markdown replies and per-user conversation history."
           badges={[{ label: 'Business', color: 'purple' }, { label: 'Personal', color: 'green' }]}
           note="telegram_bot_token=…  ·  Endpoint: POST /api/channels/telegram"
         />
         <Card
-          icon="🎮"
           title="Discord"
           subtitle="Register a Discord application and set the Interactions Endpoint URL. Ed25519 signature verification built-in. Replies are capped at Discord's 2000-character limit."
           badges={[{ label: 'Business', color: 'purple' }]}
           note="discord_bot_token=…  ·  discord_public_key=…  ·  Endpoint: POST /api/channels/discord"
         />
         <Card
-          icon="💼"
           title="Slack"
           subtitle="Subscribe to the message.channels event in a Slack app. HMAC-SHA256 request signature verified on every inbound message."
           badges={[{ label: 'Business', color: 'purple' }]}
           note="slack_bot_token=xoxb-…  ·  slack_signing_secret=…  ·  Endpoint: POST /api/channels/slack"
         />
         <Card
-          icon="🔗"
           title="Generic webhook"
           subtitle='Post any JSON payload with user_id, user_name, and text fields — Luna replies with a plain-text reply field. Integrate with any platform.'
           badges={[{ label: 'Any platform', color: 'blue' }]}
@@ -293,7 +280,6 @@ slack_signing_secret=abc123...`}</code></pre>
 
         <h3>Webhook events</h3>
         <Card
-          icon="🐙"
           title="GitHub webhook"
           subtitle="Receives push, pull request, issue, issue comment, and release events from any repo or organisation. HMAC-SHA256 signature verified on every request."
           badges={[{ label: 'Both variants', color: 'purple' }]}
@@ -359,14 +345,12 @@ Events:        ✓ Pushes  ✓ Pull requests  ✓ Issues  ✓ Issue comments  �
 
         <h3>Speech-to-text (STT)</h3>
         <Card
-          icon="🎙"
           title="faster-whisper"
           subtitle="OpenAI Whisper reimplemented in CTranslate2. Runs locally, significantly faster than the original. Recommended."
           badges={[{ label: 'Local', color: 'green' }, { label: 'Default', color: 'purple' }]}
           note="whisper_model=base  (tiny / base / small / medium / large)"
         />
         <Card
-          icon="🔊"
           title="Vosk"
           subtitle="Offline speech recognition toolkit. Very fast, low memory footprint, good for wake-word detection on low-end hardware."
           badges={[{ label: 'Local', color: 'green' }]}
@@ -375,14 +359,12 @@ Events:        ✓ Pushes  ✓ Pull requests  ✓ Issues  ✓ Issue comments  �
 
         <h3>Text-to-speech (TTS)</h3>
         <Card
-          icon="🔉"
           title="edge-tts"
           subtitle="Microsoft Edge neural TTS voices. High quality, 300+ voices and languages. Requires an internet connection — audio is synthesised by Microsoft's servers."
           badges={[{ label: 'Cloud', color: 'blue' }, { label: 'Default', color: 'purple' }]}
           note="tts_provider=edge-tts"
         />
         <Card
-          icon="💬"
           title="pyttsx3"
           subtitle="Fully offline TTS using the OS voice engine (SAPI5 on Windows, NSSpeechSynthesizer on macOS, eSpeak on Linux). No internet required."
           badges={[{ label: 'Local', color: 'green' }]}
@@ -391,7 +373,7 @@ Events:        ✓ Pushes  ✓ Pull requests  ✓ Issues  ✓ Issue comments  �
 
         <p>
           For the full STT/TTS config options and model tradeoff table, see the{' '}
-          <a href="/voice" style={{ color: '#7c3aed' }}>Voice</a> page.
+          <a href="/voice">Voice</a> page.
           Voice is a Personal variant feature and is disabled in Business mode.
         </p>
       </section>
@@ -408,7 +390,6 @@ Events:        ✓ Pushes  ✓ Pull requests  ✓ Issues  ✓ Issue comments  �
 
         <h3>App launcher</h3>
         <Card
-          icon="🖥"
           title="App launcher — 80+ app profiles"
           subtitle='Launch any app by name across Windows, macOS, and Linux. Say "open VS Code", "launch Figma", "open Discord". Discovery uses curated profiles, macOS Spotlight (mdfind), Linux .desktop files, Windows registry, and Start Menu — covering virtually any installed app.'
           badges={[{ label: 'Personal only', color: 'green' }, { label: 'Cross-platform', color: 'purple' }]}
@@ -437,49 +418,42 @@ Events:        ✓ Pushes  ✓ Pull requests  ✓ Issues  ✓ Issue comments  �
 
         <h3>System controls</h3>
         <Card
-          icon="🔊"
           title="Volume"
           subtitle='Get and set system volume (0–100), mute/unmute. Works on Windows (PowerShell/nircmd), macOS (osascript), and Linux (pactl/amixer). Say "set volume to 40", "mute", "unmute".'
           badges={[{ label: 'Cross-platform', color: 'purple' }]}
           note="API: GET/POST /api/system/volume  ·  POST /api/system/volume/mute|unmute"
         />
         <Card
-          icon="☀️"
           title="Brightness"
           subtitle='Get and set display brightness (0–100). Windows uses WMI, macOS uses the brightness CLI (brew install brightness), Linux uses brightnessctl or xbacklight. Say "set brightness to 60".'
           badges={[{ label: 'Cross-platform', color: 'purple' }]}
           note="API: GET/POST /api/system/brightness"
         />
         <Card
-          icon="🔒"
           title="Lock screen"
           subtitle='Instantly lock the workstation. Windows: rundll32 LockWorkStation. macOS: Command+Control+Q. Linux: loginctl lock-session or xdg-screensaver. Say "lock my screen".'
           badges={[{ label: 'Cross-platform', color: 'purple' }]}
           note="API: POST /api/system/lock"
         />
         <Card
-          icon="💤"
           title="Sleep"
           subtitle='Put the system to sleep / suspend. Windows: SetSuspendState. macOS: pmset sleepnow. Linux: systemctl suspend. Requires confirm permission by default.'
           badges={[{ label: 'Cross-platform', color: 'purple' }]}
           note="API: POST /api/system/sleep  ·  Permission: confirm"
         />
         <Card
-          icon="📋"
           title="Clipboard"
           subtitle={`Read and write the system clipboard. Windows: PowerShell Get/Set-Clipboard. macOS: pbpaste/pbcopy. Linux: xclip, xsel, or wl-paste/wl-copy. Say "copy this to clipboard" or "what's in my clipboard?"`}
           badges={[{ label: 'Cross-platform', color: 'purple' }]}
           note="API: GET/POST /api/system/clipboard"
         />
         <Card
-          icon="🖥"
           title="Display off"
           subtitle="Turn off the display without sleeping the system. Windows: SendMessage. macOS: pmset displaysleepnow. Linux: xset dpms."
           badges={[{ label: 'Cross-platform', color: 'purple' }]}
           note="API: POST /api/system/display/off"
         />
         <Card
-          icon="ℹ️"
           title="System info"
           subtitle="Report OS, RAM, battery percentage, and machine name. Cross-platform via WMI (Windows), sysctl (macOS), and /proc (Linux)."
           badges={[{ label: 'Cross-platform', color: 'purple' }]}
@@ -488,40 +462,34 @@ Events:        ✓ Pushes  ✓ Pull requests  ✓ Issues  ✓ Issue comments  �
 
         <h3>Other personal features</h3>
         <Card
-          icon="🎵"
           title="Spotify"
           subtitle='Playback control, queue management, search, and now-playing display. Trigger with phrases like "play something chill" or "skip this".'
           badges={[{ label: 'Personal only', color: 'green' }, { label: 'Opt-in', color: 'blue' }]}
           note="Requires spotify_client_id and spotify_client_secret in .env."
         />
         <Card
-          icon="🌐"
           title="Web browser"
           subtitle="Open URLs and read public page content. Playwright can be enabled for full browser automation including JavaScript-rendered pages."
           badges={[{ label: 'Built-in', color: 'purple' }]}
           note="Playwright: pip install playwright && playwright install chromium"
         />
         <Card
-          icon="📅"
           title="Calendar &amp; tasks"
           subtitle="Create, list, update, and complete tasks in Luna's local SQLite database. Proactive reminders fire when tasks are due."
           badges={[{ label: 'Both variants', color: 'purple' }]}
         />
         <Card
-          icon="🔍"
           title="Web search"
           subtitle="DuckDuckGo HTML search — no API key required. Fires automatically when the LLM needs live information."
           badges={[{ label: 'Both variants', color: 'purple' }]}
         />
         <Card
-          icon="🔈"
           title="Audio device switcher"
           subtitle="Switch the default Windows audio output device by name — headphones, speakers, virtual audio."
           badges={[{ label: 'Windows only', color: 'gray' }]}
           note="API: GET /api/system/audio-devices  ·  POST /api/system/audio-device"
         />
         <Card
-          icon="🗺"
           title="Maps"
           subtitle="Open interactive MapLibre map overlays with a location query."
           badges={[{ label: 'Personal only', color: 'green' }]}
@@ -534,33 +502,28 @@ Events:        ✓ Pushes  ✓ Pull requests  ✓ Issues  ✓ Issue comments  �
         <p>These feed the Luna dashboard and the LLM's context. All are opt-in except Open-Meteo.</p>
 
         <Card
-          icon="⛅"
           title="Open-Meteo"
           subtitle="Free, no-key weather API. Returns current conditions and forecasts for any coordinates. Default weather provider."
           badges={[{ label: 'Free', color: 'green' }, { label: 'No key', color: 'green' }]}
           note="Set weather_lat, weather_lon, weather_city, weather_timezone in .env."
         />
         <Card
-          icon="📰"
           title="TheNewsAPI"
           subtitle="Live top headlines and category-filtered news articles for the dashboard. Falls back to RSS when no key is configured."
           badges={[{ label: 'Opt-in', color: 'blue' }]}
           note="the_news_api=your-key"
         />
         <Card
-          icon="📈"
           title="Yahoo Finance"
           subtitle="Stock quotes and market data. Used by default for equities in the dashboard — no API key required."
           badges={[{ label: 'No key', color: 'green' }]}
         />
         <Card
-          icon="🪙"
           title="CoinGecko"
           subtitle="Cryptocurrency prices and market cap data. Used by default for crypto widgets — no API key required."
           badges={[{ label: 'No key', color: 'green' }]}
         />
         <Card
-          icon="📊"
           title="Alpha Vantage"
           subtitle="Extended stock market data and technical indicators. Used as an alternative data source when configured."
           badges={[{ label: 'Opt-in', color: 'blue' }]}
@@ -577,49 +540,42 @@ Events:        ✓ Pushes  ✓ Pull requests  ✓ Issues  ✓ Issue comments  �
         </p>
 
         <Card
-          icon="⌚"
           title="Fitbit"
           subtitle="Full REST API coverage: steps, distance, calories, heart rate, HRV, all sleep stages, SpO2, breathing rate, skin temperature, and weight. OAuth2 setup takes about 2 minutes."
           badges={[{ label: 'OAuth2', color: 'blue' }, { label: 'Personal', color: 'green' }]}
           note="fitbit_client_id= · fitbit_client_secret= · GET /api/health/oauth/authorize/fitbit"
         />
         <Card
-          icon="🏃"
           title="Google Fit"
           subtitle="Aggregates activity data from any Android wearable synced to Google Fit — Pixel Watch, Galaxy Watch, Wear OS devices, and more. Steps, calories, HR, weight, sleep via Google OAuth2."
           badges={[{ label: 'OAuth2', color: 'blue' }, { label: 'Android ecosystem', color: 'purple' }]}
           note="google_fit_client_id= · google_fit_client_secret= · GET /api/health/oauth/authorize/google_fit"
         />
         <Card
-          icon="💍"
           title="Oura Ring"
           subtitle="Best-in-class sleep staging, HRV, resting heart rate, readiness score, stress levels, and respiratory rate. Simple personal access token auth — no OAuth flow."
           badges={[{ label: 'API token', color: 'purple' }, { label: 'Best HRV data', color: 'green' }]}
           note="oura_api_key= — cloud.ouraring.com/user/api-tokens"
         />
         <Card
-          icon="⚖️"
           title="Withings"
           subtitle="Medical-grade smart scales (weight, BMI, body fat), blood pressure monitors, and sleep mats. The only platform that provides blood pressure readings."
           badges={[{ label: 'OAuth2', color: 'blue' }, { label: 'Blood pressure', color: 'purple' }]}
           note="withings_client_id= · withings_client_secret= · GET /api/health/oauth/authorize/withings"
         />
         <Card
-          icon="🏔"
           title="Garmin Connect"
           subtitle="Detailed GPS workouts, VO2 Max, Body Battery (readiness), stress, sleep stages, and SpO2 via the garth library. Works with every Garmin wearable: Forerunner, Fenix, Venu, and more."
           badges={[{ label: 'Credentials', color: 'gray' }]}
           note="garmin_email= · garmin_password= · pip install garth"
         />
         <Card
-          icon="🍎"
           title="Apple Health"
           subtitle="All HealthKit metrics from Apple Watch via webhook push. Apple has no public REST API, so Luna uses the free 'Health Auto Export' iOS app to push data on a schedule."
           badges={[{ label: 'Webhook', color: 'gray' }, { label: 'iOS app needed', color: 'blue' }]}
           note="Endpoint: POST /api/health/webhook/apple · health_webhook_secret= in .env"
         />
         <Card
-          icon="📱"
           title="Samsung Health"
           subtitle="Galaxy Watch and Galaxy Fit data via a compatible Android exporter app. Supports the same Health Auto Export JSON format as Apple Health."
           badges={[{ label: 'Webhook', color: 'gray' }, { label: 'Android app needed', color: 'blue' }]}
@@ -630,7 +586,7 @@ Events:        ✓ Pushes  ✓ Pull requests  ✓ Issues  ✓ Issue comments  �
           <p>
             For setup guides, supported device lists, all 23 metric types, API reference,
             and chat examples, see the{' '}
-            <a href="/health" style={{ color: '#7c3aed' }}>Health Platforms</a> page.
+            <a href="/health">Health Platforms</a> page.
           </p>
         </Callout>
       </section>
@@ -644,28 +600,24 @@ Events:        ✓ Pushes  ✓ Pull requests  ✓ Issues  ✓ Issue comments  �
         </p>
 
         <Card
-          icon="🔐"
           title="JWT Authentication"
           subtitle="HS256 JSON Web Tokens for multi-user access. Issue per-user tokens with expiry, rotate them without downtime, and list active users via the admin API."
           badges={[{ label: 'Business', color: 'purple' }]}
           note="jwt_secret=…  ·  jwt_expiry_hours=720"
         />
         <Card
-          icon="🚦"
           title="Rate limiting"
           subtitle="Sliding-window in-memory rate limiter. Configurable per-minute limit and burst allowance. Returns 429 with Retry-After header when exceeded. No Redis required."
           badges={[{ label: 'Business', color: 'purple' }]}
           note="rate_limit_enabled=true  ·  rate_limit_per_minute=60  ·  rate_limit_burst=20"
         />
         <Card
-          icon="👥"
           title="Admin user management API"
           subtitle="Create, list, rotate tokens, and delete users via REST API. User store is a flat JSON file — no database migration needed."
           badges={[{ label: 'Business', color: 'purple' }]}
           note="GET/POST /api/admin/users  ·  DELETE /api/admin/users/{id}  ·  POST /api/admin/users/{id}/rotate-token"
         />
         <Card
-          icon="🔒"
           title="HTTPS / reverse proxy"
           subtitle="compose.business.yml includes a commented nginx block for TLS termination. Point a domain at the container and uncomment to enable HTTPS."
           badges={[{ label: 'Business', color: 'purple' }]}
@@ -699,37 +651,31 @@ Events:        ✓ Pushes  ✓ Pull requests  ✓ Issues  ✓ Issue comments  �
 
         <Grid>
           <PlatformCard
-            icon="🪟"
             name="Windows"
             status="Full support"
             detail="Electron desktop app, voice input/output, app launcher, audio switcher, Spotify, camera, screen vision. Primary development target."
           />
           <PlatformCard
-            icon="🍎"
             name="macOS"
             status="Full support"
             detail="Electron desktop app, voice input/output, app launcher, Spotify. Audio switcher not available. Tested on Apple Silicon."
           />
           <PlatformCard
-            icon="🐧"
             name="Linux"
             status="Full support"
             detail="Electron desktop app. Voice works with PortAudio. pyttsx3 uses eSpeak. Audio switcher not available. Best with Docker."
           />
           <PlatformCard
-            icon="🐳"
             name="Docker"
             status="Partial"
             detail="Full chat, memory, tools, channels, admin API, and rate limiting. Voice, Electron shell, and OS-level automation are desktop-only. Any device with Docker installed."
           />
           <PlatformCard
-            icon="📱"
             name="Phone / Tablet"
             status="Partial"
             detail="Browser access via local network (LAN mode) or via Telegram/Discord/Slack channels in the Business variant. Chat and dashboard work fully."
           />
           <PlatformCard
-            icon="💻"
             name="Second computer"
             status="Partial"
             detail="Any machine on your LAN can connect to the same Luna backend via browser. Set host=0.0.0.0 in .env."

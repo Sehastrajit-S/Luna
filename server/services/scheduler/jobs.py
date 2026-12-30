@@ -175,7 +175,7 @@ def vision_aware_checkin():
 
         try:
             from server.services.llm import ollama as _ollama
-            reply = asyncio.run(          # closes its loop even when the call fails
+            reply = asyncio.run(
                 _ollama.complete(prompt, system=_VISION_CHECKIN_SYSTEM, temperature=0.72)
             )
             reply = reply.strip().strip('"').strip("'")
@@ -283,11 +283,7 @@ def learn_quiet_conversations():
     db: Session = SessionLocal()
     try:
         from server.services.conversation.chat_background import learn_from_quiet_conversations
-        loop = asyncio.new_event_loop()
-        try:
-            loop.run_until_complete(learn_from_quiet_conversations(db))
-        finally:
-            loop.close()
+        asyncio.run(learn_from_quiet_conversations(db))
     except Exception as e:                       # noqa: BLE001 — a background job must never crash the scheduler
         print(f"[memory] Learning from quiet conversations failed: {e}")
     finally:

@@ -1,6 +1,6 @@
 """PC activity helpers: idle seconds and foreground application name.
 
-The PC reporter's latest report (scripts/pc_activity_reporter.py → dataset_recorder) comes first: on the home
+The PC reporter's latest report (scripts/pc_activity_reporter.py → pc_report) comes first: on the home
 server the backend runs on Linux, far from the user's PC, and its own "foreground window" means nothing. On a
 Windows desktop install without the reporter, the local window is read directly. With neither, the PC is
 unknown (None), never "in use 0 seconds ago".
@@ -12,9 +12,9 @@ from typing import Optional
 
 def _report() -> Optional[dict]:
     try:
-        from server.services.training import dataset_recorder
+        from server.services.perception import pc_report
 
-        return dataset_recorder.pc_state()
+        return pc_report.pc_state()
     except Exception:
         return None
 

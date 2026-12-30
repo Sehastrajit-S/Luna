@@ -29,6 +29,8 @@ const { buildAppMenu } = require('./menu')
 const trayService = require('./services/tray-service')
 const updaterService = require('./services/updater-service')
 const connectionStore = require('./services/connection-store')
+const pcService = require('./services/pc-service')
+const { currentToken } = require('./ipc/server.handlers')
 
 const { ensurePython, browserPath } = require('./server/python-runtime')
 const { resolveDataPaths } = require('./server/data-paths')
@@ -103,7 +105,8 @@ if (!enforceSingleInstance()) {
       await startLocalServer()
     }
 
-    const mainWindow = createMainWindow()
+    // Started at sign-in: stay in the tray until asked for.
+    const mainWindow = createMainWindow({ hidden: process.argv.includes('--background') })
     windowRegistry.register('main', mainWindow)
     // Close the first-run setup window only once the main window exists, so the
     // app never has zero windows (which would quit it).
@@ -127,7 +130,14 @@ if (!enforceSingleInstance()) {
     })
 
     buildAppMenu({ openSettings })
-    trayService.createTray(() => windowRegistry.get('main'))
+    const getMainWindow = () => windowRegistry.get('main')
+    trayService.createTray(getMainWindow)
+    // On Windows the quick-question, away and work features bring their own tray menu, so there's only ever one icon.
+    pcService.start({
+      getConnection: () => ({ server: connectionStore.apiBase(), token: currentToken(ENV_PATH) }),
+      onOpen: () => { const win = getMainWindow(); if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus() } },
+      onRunning: running => (running ? trayService.destroyTray() : trayService.createTray(getMainWindow)),
+    })
     updaterService.init(mainWindow)
 
     wireLifecycle()

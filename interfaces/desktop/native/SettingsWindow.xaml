@@ -1,0 +1,22 @@
+<Window x:Class="LunaDesk.SettingsWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Luna settings" Width="500" SizeToContent="Height" ResizeMode="NoResize" WindowStartupLocation="CenterScreen" Icon="luna.ico"
+        Background="{StaticResource Back}" FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="14">
+  <Border Background="{StaticResource Back}" Padding="28,24">
+    <StackPanel>
+      <TextBlock Text="Luna address" Foreground="{StaticResource Ink}" Margin="0,0,0,8"/>
+      <Border Background="{StaticResource Card}" CornerRadius="8" BorderThickness="1" BorderBrush="{StaticResource Edge}">
+        <TextBox x:Name="Server" IsReadOnly="True" ToolTip="Change this in Luna, under Settings, Server" Background="Transparent" BorderThickness="0" Foreground="{StaticResource Ink}" CaretBrush="{StaticResource Accent}" Padding="10,9" AutomationProperties.Name="Luna address"/></Border>
+      <TextBlock Text="What Luna can see" Foreground="{StaticResource Accent}" FontWeight="SemiBold" Margin="0,24,0,14"/>
+      <CheckBox x:Name="Activity" Content="App in front and calls" Tag="Idle time and your screen layout are always shared while connected."/>
+      <CheckBox x:Name="Titles" Content="Window titles" Tag="Can include document, web page and chat names."/>
+      <TextBlock Text="What Luna can do" Foreground="{StaticResource Accent}" FontWeight="SemiBold" Margin="0,12,0,14"/>
+      <CheckBox x:Name="Screens" Content="Turn the screens off and on" Tag="For example when the camera sees you've left the room."/>
+      <CheckBox x:Name="Lock" Content="Lock this PC when I leave" Tag="You'll sign in to Windows when you're back."/>
+      <TextBlock Text="This PC" Foreground="{StaticResource Accent}" FontWeight="SemiBold" Margin="0,12,0,14"/>
+      <CheckBox x:Name="Startup" Content="Start when I sign in" Tag="Luna stays in the tray by the clock."/>
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+        <Button Content="Cancel" IsCancel="True" Click="OnCancel"/><Button Content="Save" IsDefault="True" Style="{StaticResource Primary}" Margin="10,0,0,0" MinWidth="90" Click="OnSave"/>
+      </StackPanel>
+    </StackPanel>
+  </Border>
+</Window>

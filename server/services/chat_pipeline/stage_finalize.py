@@ -64,25 +64,6 @@ async def finalize(ctx: ChatContext, background_tasks: BackgroundTasks) -> None:
         except Exception as e:
             logger.warning("Could not record code artifacts: %s", e)
 
-    # ── Full turn for the future unified model's training data (server/services/training/training_data.py) ──
-    if not ctx.temporary:
-        try:
-            from server.services.training.training_data import record_trace
-            record_trace(ctx, luna_msg.id)
-        except Exception as e:
-            logger.warning("Training trace failed: %s", e)
-
-    # ── Routing-decision log (training data for a learned router; not for temporary chats) ──
-    if not ctx.temporary:
-        try:
-            from server.services.training.decision_log import record_turn
-            user_turns = [m.content for m in ctx.db.query(Message.content)
-                          .filter(Message.conversation_id == ctx.conv.id, Message.role == "user")
-                          .order_by(Message.id)]
-            record_turn(ctx, turn=len(user_turns), previous_user_message=user_turns[-2] if len(user_turns) > 1 else None)
-        except Exception as e:
-            logger.warning("Decision log failed: %s", e)
-
     # ── Parse UI commands from response ───────────────────────────────────────
     commands = parse_commands(full_response, user_message=ctx.user_message)
     if ctx.gmail_widget_cmd and not any(c.get("kind") == "emails" for c in commands):

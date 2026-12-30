@@ -23,25 +23,27 @@ extraResources:
   - from: ../../server
     to: server
     filter: ["**/*", "!**/__pycache__/**", "!**/*.pyc"]
-  # uv sets up the app's own Python on first launch (see src/main/server/python-runtime.js).
-  # Fetched by scripts/fetch-uv.mjs; one binary per build target.
-  - from: vendor/uv/${platform}-${arch}
-    to: uv/${platform}-${arch}
+# Each platform also gets uv, which sets up the app's own Python on first launch (see
+# src/main/server/python-runtime.js). Fetched by scripts/fetch-uv.mjs.
+#
+# File names carry no version, so releases/latest/download/<name> always works.
 win:
-  # The zip uses this name; the installer sets its own below.
-  artifactName: Luna-${version}-windows-${arch}.${ext}
+  # Luna's Windows features, built by scripts/build-pc.mjs from native/.
+  extraResources:
+    - from: vendor/pc
+      to: pc
+    - from: vendor/uv/win32-x64
+      to: uv/win32-x64
   target:
     - target: nsis
       arch: [x64]
-    - target: zip
-      arch: [x64]
-  icon: resources/logo_icon.png
+  icon: resources/icon.ico
 mac:
-  artifactName: Luna-${version}-macos-${arch}.${ext}
+  artifactName: Luna-macos.${ext}
   category: public.app-category.productivity
   icon: resources/icon.png
   # Signed when a Developer ID certificate is provided (CSC_LINK); the release workflow
-  # passes -c.mac.identity=null otherwise, and Gatekeeper asks once (right-click, Open).
+  # passes -c.mac.identity=null otherwise, and macOS asks once (Privacy & Security, Open Anyway).
   hardenedRuntime: true
   # macOS ends the app if it opens the camera or microphone without saying why.
   extendInfo:
@@ -49,22 +51,31 @@ mac:
     NSMicrophoneUsageDescription: Luna uses the microphone for voice chat and meeting recording when you turn them on.
   target:
     - target: dmg
-      arch: [arm64, x64]
-    - target: zip
-      arch: [arm64, x64]
+      arch: [universal]
+  # One app for Apple silicon and Intel. It carries both uv binaries, so they're the same in each half.
+  extraResources:
+    - from: vendor/uv/darwin-arm64
+      to: uv/darwin-arm64
+    - from: vendor/uv/darwin-x64
+      to: uv/darwin-x64
+  x64ArchFiles: "**/uv/**"
 linux:
-  artifactName: Luna-${version}-linux-${arch}.${ext}
+  artifactName: Luna-linux-x86_64.${ext}
   category: Utility
   icon: resources/icon.png
   target:
     - target: AppImage
-      arch: [x64, arm64]
+      arch: [x64]
+  extraResources:
+    - from: vendor/uv/linux-x64
+      to: uv/linux-x64
 nsis:
-  artifactName: Luna-Setup-${version}.${ext}
+  artifactName: Luna-Setup.${ext}
   oneClick: true
   perMachine: false
   createDesktopShortcut: true
   createStartMenuShortcut: true
   deleteAppDataOnUninstall: false
   runAfterFinish: true
+  include: build/installer.nsh
   uninstallDisplayName: L.U.N.A.

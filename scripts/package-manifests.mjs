@@ -4,7 +4,7 @@
  *   dist/packaging/winget/manifests/s/Sehastrajit/Luna/<version>/*.yaml   (winget-pkgs layout)
  *   dist/packaging/homebrew/Casks/luna.rb                                  (Homebrew tap)
  *
- * Usage: node scripts/package-manifests.mjs <version> <path/to/SHA256SUMS-<version>.txt>
+ * Usage: node scripts/package-manifests.mjs <version> <path/to/SHA256SUMS.txt>
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -55,8 +55,8 @@ Scope: user
 UpgradeBehavior: install
 Installers:
   - Architecture: x64
-    InstallerUrl: ${release}/Luna-Setup-${version}.exe
-    InstallerSha256: ${sha(`Luna-Setup-${version}.exe`).toUpperCase()}
+    InstallerUrl: ${release}/Luna-Setup.exe
+    InstallerSha256: ${sha('Luna-Setup.exe').toUpperCase()}
 ManifestType: installer
 ManifestVersion: 1.6.0
 `)
@@ -89,13 +89,10 @@ ManifestVersion: 1.6.0
 const caskDir = join(root, 'homebrew', 'Casks')
 mkdirSync(caskDir, { recursive: true })
 writeFileSync(join(caskDir, 'luna.rb'), `cask "luna" do
-  arch arm: "arm64", intel: "x64"
-
   version "${version}"
-  sha256 arm:   "${sha(`Luna-${version}-macos-arm64.dmg`)}",
-         intel: "${sha(`Luna-${version}-macos-x64.dmg`)}"
+  sha256 "${sha('Luna-macos.dmg')}"
 
-  url "https://github.com/${REPO}/releases/download/v#{version}/Luna-#{version}-macos-#{arch}.dmg"
+  url "https://github.com/${REPO}/releases/download/v#{version}/Luna-macos.dmg"
   name "Luna"
   desc "${DESC.split('.')[0]}"
   homepage "${HOMEPAGE}"

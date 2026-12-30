@@ -1,0 +1,15 @@
+/* Systems */
+.sy-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
+.sy-grid .gl-card { margin: 0; }
+.sy-card p { margin: 0 0 8px; font-size: 14px; }
+.sy-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #c9a227; flex: none; }
+.sy-dot.is-ok { background: #22a35a; } .sy-dot.is-bad { background: #d23a55; }
+.sy-bar { display: grid; grid-template-columns: 64px 1fr 52px; align-items: center; gap: 10px; margin: 6px 0; font-size: 13px; }
+.sy-bar span { color: #6b7080; } .sy-bar b { order: 3; text-align: right; font-variant-numeric: tabular-nums; }
+.sy-bar i { order: 2; height: 8px; border-radius: 4px; background: #eef0f3; overflow: hidden; }
+.sy-bar s { display: block; height: 100%; border-radius: 4px; background: #15171d; text-decoration: none; }
+.sy-bar.is-warn s { background: #c9a227; } .sy-bar.is-bad s { background: #d23a55; }
+.sy-containers { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; max-height: 320px; overflow-y: auto; }
+.sy-containers li { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; align-items: center; gap: 8px; font-size: 13px; }
+.sy-containers b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sy-containers span { font-size: 12px; color: #8a8f9c; }

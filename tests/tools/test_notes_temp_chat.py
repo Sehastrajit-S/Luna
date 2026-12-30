@@ -134,19 +134,17 @@ class TemporaryChatTests(unittest.TestCase):
         ctx = self._persist("what's 2+2", temporary=True)
         ctx.full_response = "4"
         tasks = BackgroundTasks()
-        with mock.patch.object(stage_finalize, "_chat_print") as log, \
-                mock.patch("server.services.training.decision_log.record_turn") as decision:
+        with mock.patch.object(stage_finalize, "_chat_print") as log:
             asyncio.run(stage_finalize.finalize(ctx, tasks))
         self.assertEqual(tasks.tasks, [], "no fact extraction, summaries or activity tracking")
         log.assert_not_called()
-        decision.assert_not_called()
         self.assertEqual(ctx.sse_events[-1]["type"], "done")
         self.assertTrue(ctx.sse_events[-1]["temporary"])
         # A normal chat still schedules its background work.
         normal = self._persist("hi there", temporary=False)
         normal.full_response = "Hello!"
         tasks = BackgroundTasks()
-        with mock.patch.object(stage_finalize, "_chat_print"), mock.patch("server.services.training.decision_log.record_turn"):
+        with mock.patch.object(stage_finalize, "_chat_print"):
             asyncio.run(stage_finalize.finalize(normal, tasks))
         self.assertGreaterEqual(len(tasks.tasks), 1)
 

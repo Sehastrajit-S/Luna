@@ -42,7 +42,7 @@ class CallDetectionTests(unittest.TestCase):
 
 class ServerSideTests(unittest.TestCase):
     def test_a_report_is_kept_while_fresh(self) -> None:
-        from server.services.training import dataset_recorder as d
+        from server.services.perception import pc_report as d
 
         with mock.patch.object(d, "_pc", None):
             self.assertIsNone(d.pc_state())
@@ -88,17 +88,17 @@ class SwitchOutputTests(unittest.TestCase):
 
 class GameTests(unittest.TestCase):
     def test_unasked_for_work_waits_while_something_is_full_screen(self) -> None:
-        from server.services.training import dataset_recorder
+        from server.services.perception import pc_report
         from server.services.scheduler import jobs
 
         work = (jobs.vision_aware_checkin, jobs.companion_check_in, jobs.learn_quiet_conversations,
                 jobs.proactive_commitment_followup)
         with mock.patch.object(jobs, "SessionLocal", side_effect=RuntimeError("ran")):
-            with mock.patch.object(dataset_recorder, "pc_state", return_value={"full_screen": True}):
+            with mock.patch.object(pc_report, "pc_state", return_value={"full_screen": True}):
                 for job in work:
                     job()
             for state in ({"full_screen": False}, {}, None):          # an older reporter, or none: as before
-                with mock.patch.object(dataset_recorder, "pc_state", return_value=state):
+                with mock.patch.object(pc_report, "pc_state", return_value=state):
                     with self.assertRaises(RuntimeError):
                         jobs.vision_aware_checkin()
 

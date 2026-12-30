@@ -14,7 +14,7 @@ const toc = [
 const providers = [
   {
     name: 'Ollama',
-    logo: '/images/providers/ollama.svg',
+    logo: '/images/models/ollama.svg',
     env: 'LLM_PROVIDER=ollama',
     note: 'Local inference — zero API cost, full privacy.',
     models: 'qwen2.5, llama3, mistral, phi3, …',
@@ -22,7 +22,7 @@ const providers = [
   },
   {
     name: 'OpenAI',
-    logo: '/images/providers/openai.svg',
+    logo: '/images/models/openai.svg',
     env: 'LLM_PROVIDER=openai-compatible',
     note: 'GPT-4o, GPT-4-turbo, GPT-3.5-turbo and any OpenAI-compatible endpoint (OpenRouter, Jan.ai, llama.cpp, LM Studio).',
     models: 'gpt-4o, gpt-4o-mini, gpt-4-turbo',
@@ -30,7 +30,7 @@ const providers = [
   },
   {
     name: 'Anthropic',
-    logo: '/images/providers/anthropic.svg',
+    logo: '/images/models/claude.svg',
     env: 'LLM_PROVIDER=anthropic',
     note: 'Native Claude Messages API with SSE streaming.',
     models: 'claude-opus-4, claude-sonnet-4-6, claude-haiku-4-5',
@@ -38,7 +38,7 @@ const providers = [
   },
   {
     name: 'Google Gemini',
-    logo: '/images/providers/google.svg',
+    logo: '/images/models/gemini.svg',
     env: 'LLM_PROVIDER=google',
     note: 'Native Gemini REST API with streaming.',
     models: 'gemini-2.0-flash, gemini-1.5-pro, gemini-1.5-flash',
@@ -46,7 +46,7 @@ const providers = [
   },
   {
     name: 'Groq',
-    logo: '/images/providers/groq.svg',
+    logo: '/images/models/groq.svg',
     env: 'LLM_PROVIDER=groq',
     note: 'Ultra-fast cloud inference — lowest latency of any hosted provider.',
     models: 'llama-3.3-70b-versatile, mixtral-8x7b',
@@ -54,7 +54,7 @@ const providers = [
   },
   {
     name: 'Mistral AI',
-    logo: '/images/providers/mistral.svg',
+    logo: '/images/models/mistral.svg',
     env: 'LLM_PROVIDER=mistral',
     note: 'Native Mistral API.',
     models: 'mistral-large-latest, mistral-medium, mistral-small',
@@ -62,7 +62,7 @@ const providers = [
   },
   {
     name: 'Cohere',
-    logo: '/images/providers/cohere.svg',
+    logo: '/images/models/cohere.svg',
     env: 'LLM_PROVIDER=cohere',
     note: 'Cohere Chat API v2 with streaming.',
     models: 'command-r-plus, command-r, command-light',
@@ -70,7 +70,7 @@ const providers = [
   },
   {
     name: 'NVIDIA NIM',
-    logo: '/images/providers/nvidia.svg',
+    logo: '/images/models/nvidia.svg',
     env: 'LLM_PROVIDER=nvidia-nim',
     note: 'OpenAI-compatible endpoint for NVIDIA-optimised models.',
     models: 'meta/llama-3.1-8b-instruct, nvidia/nemotron-4-340b',
@@ -78,7 +78,7 @@ const providers = [
   },
   {
     name: 'LM Studio',
-    logo: '/images/providers/lmstudio.svg',
+    logo: '/images/models/lmstudio.svg',
     env: 'LLM_PROVIDER=openai-compatible',
     note: 'Point openai_base_url at your LM Studio local server.',
     models: 'any model loaded in LM Studio',
@@ -175,37 +175,19 @@ export default function SDKOverview() {
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '1rem', margin: '1.5rem 0' }}>
           {providers.map((p) => (
-            <div key={p.name} style={{
-              border: '1px solid var(--docs-border)',
-              borderRadius: 10,
-              padding: '1rem',
-              background: 'var(--docs-surface)',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '0.5rem',
-            }}>
+            <div key={p.name} className="docs-tile">
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                <img src={p.logo} alt={p.name} width={40} height={40} style={{ borderRadius: 8, flexShrink: 0 }} />
+                <span className="int-logo"><img src={p.logo} alt="" width={26} height={26} /></span>
                 <div>
-                  <strong style={{ fontSize: '0.95rem' }}>{p.name}</strong>
-                  <span style={{
-                    display: 'inline-block',
-                    marginLeft: 8,
-                    fontSize: '0.68rem',
-                    fontWeight: 600,
-                    letterSpacing: '0.04em',
-                    padding: '2px 7px',
-                    borderRadius: 99,
-                    background: p.status === 'default' ? 'var(--docs-accent)' : p.status === 'compatible' ? 'var(--docs-border)' : 'color-mix(in srgb, var(--docs-accent) 20%, transparent)',
-                    color: p.status === 'default' ? 'white' : 'var(--docs-text-muted)',
-                  }}>
+                  <strong>{p.name}</strong>
+                  <span className={`int-badge int-badge-${p.status === 'default' ? 'purple' : 'gray'}`} style={{ marginLeft: 8 }}>
                     {p.status === 'default' ? 'default' : p.status}
                   </span>
                 </div>
               </div>
-              <p style={{ fontSize: '0.82rem', color: 'var(--docs-text-muted)', margin: 0 }}>{p.note}</p>
-              <code style={{ fontSize: '0.75rem', background: 'var(--docs-code-bg)', padding: '3px 6px', borderRadius: 4 }}>{p.env}</code>
-              <p style={{ fontSize: '0.78rem', color: 'var(--docs-text-muted)', margin: 0 }}>
+              <p className="int-subtitle" style={{ margin: '10px 0 6px' }}>{p.note}</p>
+              <p style={{ margin: 0 }}><code>{p.env}</code></p>
+              <p className="int-note">
                 <em>Models: {p.models}</em>
               </p>
             </div>

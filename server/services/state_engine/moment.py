@@ -83,7 +83,7 @@ def _ago(at: datetime | str | None, now: datetime) -> str:
 def build() -> dict:
     """{"at", "text", "facts"}: the moment as text plus the raw facts it was written from."""
     from server.services.away import mode as away_mode
-    from server.services.training import dataset_recorder
+    from server.services.perception import pc_report
     from server.services.perception import presence, scene_memory
     from server.services.activity.body_state import tracker as body_tracker
     from server.services.perception.faces import facebook
@@ -98,7 +98,7 @@ def build() -> dict:
     faces = facebook.in_view if facebook.in_view_at and now - facebook.in_view_at < timedelta(seconds=5) else []
     objects = object_tracker.current() or []
     scene = scene_memory.snapshot(events=4)
-    pc = dataset_recorder.pc_state() or {}
+    pc = pc_report.pc_state() or {}
     away = away_mode.status()
     moves = [e for e in body.get("history") or [] if e.get("kind") == "state"][-3:]
     touched = [e for e in body.get("history") or [] if e.get("kind") == "touch"][-2:]
