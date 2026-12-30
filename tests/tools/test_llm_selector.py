@@ -43,8 +43,10 @@ class LLMSelectorTests(unittest.TestCase):
         self.settings = settings
         self.selector = selector
         keys = ["llm_provider", "ollama_base_url", "ollama_model", "openai_model", "llm_auto_select",
-                "llm_ollama_servers", "llm_model_preference", "llm_fallback_provider"]
+                "llm_ollama_servers", "llm_model_preference", "llm_fallback_provider",
+                "openai_api_key", "openai_base_url"]
         self.original = {k: getattr(settings, k) for k in keys}
+        self.original_fields_set = set(settings.model_fields_set)
         settings.llm_auto_select = True
         settings.llm_ollama_servers = f"{self.PC},{self.FRIEND}"
         settings.llm_model_preference = ""
@@ -67,6 +69,60 @@ class LLMSelectorTests(unittest.TestCase):
         self._tmp.cleanup()
         for k, v in self.original.items():
             setattr(self.settings, k, v)
+        object.__setattr__(self.settings, "__pydantic_fields_set__", self.original_fields_set)
+
+    def _default_mode(self, *, ollama_model: str | None = None) -> None:
+        """llm_auto_select unset, one local server; ollama_model as if the user set it (None: left at default)."""
+        self.settings.llm_auto_select = None
+        self.settings.llm_provider = "ollama"
+        self.settings.llm_ollama_servers = self.PC
+        self.settings.openai_api_key = "sk-test"
+        self.settings.openai_base_url = "https://openrouter.ai/api/v1"
+        fields = set(self.settings.model_fields_set) - {"ollama_model"}
+        if ollama_model is not None:
+            self.settings.ollama_model = ollama_model
+            fields.add("ollama_model")
+        else:
+            self.settings.ollama_model = "qwen2.5:7b"
+        object.__setattr__(self.settings, "__pydantic_fields_set__", fields)
+
+    def test_default_on_for_ollama_picks_best_installed_model(self) -> None:
+        self._default_mode()
+        self.assertTrue(self.selector.enabled())
+        self._select({self.PC: [
+            {"name": "llama3.2:1b", "size": "1.2B", "caps": ["completion", "tools"]},
+            {"name": "llama3.1:8b", "size": "8.0B", "caps": ["completion", "tools"]},
+        ]})
+        self.assertEqual(self.active(), ("ollama", self.PC, "llama3.1:8b"))
+
+    def test_default_off_for_cloud_providers_and_when_disabled(self) -> None:
+        self._default_mode()
+        self.settings.llm_provider = "anthropic"
+        self.assertFalse(self.selector.enabled())
+        self.settings.llm_provider = "ollama"
+        self.settings.llm_auto_select = False
+        self.assertFalse(self.selector.enabled())
+
+    def test_user_set_model_wins_while_installed(self) -> None:
+        self._default_mode(ollama_model="llama3.2:1b")
+        self._select({self.PC: [
+            {"name": "llama3.2:1b", "size": "1.2B", "caps": ["completion", "tools"]},
+            {"name": "llama3.1:8b", "size": "8.0B", "caps": ["completion", "tools"]},
+        ]})
+        self.assertEqual(self.active()[2], "llama3.2:1b")
+
+    def test_user_set_model_not_installed_falls_back_to_best_installed(self) -> None:
+        self._default_mode(ollama_model="qwen2.5:7b")
+        self._select({self.PC: [{"name": "llama3.2:1b", "size": "1.2B", "caps": ["completion", "tools"]}]})
+        self.assertEqual(self.active()[2], "llama3.2:1b")
+
+    def test_default_mode_never_falls_back_to_cloud(self) -> None:
+        from server.services.llm.targets import chain
+        self._default_mode()
+        self._select({self.PC: []})
+        provider, _, model = self.active()
+        self.assertEqual((provider, model), ("ollama", "qwen2.5:7b"))   # as configured, not the cloud
+        self.assertEqual({t.provider for t in chain()}, {"ollama"})
 
     def _select(self, models, down=frozenset()):
         transport = _fake_ollama(models, set(down))

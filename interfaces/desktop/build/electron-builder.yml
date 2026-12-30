@@ -71,9 +71,8 @@ linux:
       to: uv/linux-x64
 nsis:
   artifactName: Luna-Setup.${ext}
-  oneClick: false
+  oneClick: true
   perMachine: false
-  allowToChangeInstallationDirectory: true
   createDesktopShortcut: true
   createStartMenuShortcut: true
   deleteAppDataOnUninstall: false

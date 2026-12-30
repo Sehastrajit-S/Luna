@@ -39,9 +39,9 @@ class ParseTests(unittest.TestCase):
     def test_pages_and_sites(self):
         news = P("put the news on the left monitor")
         self.assertEqual((news["action"], news["page"], news["monitor_ref"]), ("open_on", "news", "left"))
-        self.assertEqual(P("put the live news on the TV")["page"], "live")
-        self.assertEqual(P("put the dashboard on the side screen")["page"], "news,music,day")
-        self.assertEqual(P("show my day on the second monitor")["page"], "day")
+        self.assertEqual(P("put the live news on the TV")["page"], "news")
+        self.assertEqual(P("put the dashboard on the side screen")["page"], "home")
+        self.assertEqual(P("show my day on the second monitor")["page"], "tasks")
         yt = P("open youtube on the right screen")
         self.assertEqual((yt["action"], yt["url"]), ("open_on", "https://www.youtube.com"))
 

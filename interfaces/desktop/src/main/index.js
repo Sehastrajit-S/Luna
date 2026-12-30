@@ -32,7 +32,7 @@ const connectionStore = require('./services/connection-store')
 const pcService = require('./services/pc-service')
 const { currentToken } = require('./ipc/server.handlers')
 
-const { ensurePython } = require('./server/python-runtime')
+const { ensurePython, browserPath } = require('./server/python-runtime')
 const { resolveDataPaths } = require('./server/data-paths')
 const setupWindow = require('./windows/setup-window')
 
@@ -64,7 +64,7 @@ function startLocalServer() {
             pythonBin,
             scriptPath: path.join(ROOT, 'server', 'server.py'),
             env: { LUNA_DATA_DIR: DATA_DIR, LUNA_ENV_FILE: ENV_PATH,
-              ...(app.isPackaged ? { LUNA_MANAGE_LOCAL_MODELS: '1' } : {}),
+              ...(app.isPackaged ? { PLAYWRIGHT_BROWSERS_PATH: browserPath(), LUNA_MANAGE_LOCAL_MODELS: '1' } : {}),
             },
           })
         }

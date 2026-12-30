@@ -36,6 +36,9 @@ class RegistryToolTests(unittest.TestCase):
             "analyze_data",  # test_data_analysis.py
             "work_briefing",  # test_work_briefing.py
             "start_recipe", "recipe_control",  # test_hud.py
+            "expenses_record", "ledger_income", "ledger_transfer", "ledger_undo", "ledger_add_account",
+            "ledger_opening_balance", "budget_set", "budget_status", "ledger_report", "ledger_balances",
+            "ledger_entries",  # test_ledger.py
             "search_library", "save_to_library", "reference_search",  # test_knowledge.py
             "browser_open", "browser_read",
             "workspace_read", "workspace_write", "workspace_read_base64", "workspace_write_base64",

@@ -10,8 +10,8 @@ class PcOpenTests(unittest.TestCase):
     def test_on_my_pc(self):
         self.assertEqual(pc_control.parse_open("open chrome on my pc"), {"action": "launch", "target": "chrome", "label": "chrome"})
         self.assertEqual(pc_control.parse_open("open discord on pc")["target"], "discord")
-        self.assertEqual(pc_control.parse_open("pull up live news on pc")["page"], "live")
-        self.assertEqual(pc_control.parse_open("put live news on my pc")["page"], "live")
+        self.assertEqual(pc_control.parse_open("pull up live news on pc")["page"], "news")
+        self.assertEqual(pc_control.parse_open("put live news on my pc")["page"], "news")
         self.assertEqual(pc_control.parse_open("pull up the latest news on the computer")["page"], "news")
         self.assertEqual(pc_control.parse_open("open youtube on my pc")["url"], "https://www.youtube.com")
 
